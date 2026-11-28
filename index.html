@@ -51,6 +51,13 @@
       box-shadow: 0 1px 6px rgba(0,0,0,.25); font-size: 12px;
     }
     #legend i { display: inline-block; width: 18px; height: 4px; margin-right: 6px; vertical-align: middle; }
+    #speedBadge {
+      position: fixed; left: 8px; bottom: 150px; z-index: 1050;
+      min-width: 78px; padding: 6px 12px; border-radius: 10px; text-align: center;
+      background: rgba(15,23,42,.88); color: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.3);
+      font: 700 30px/1.1 sans-serif; font-variant-numeric: tabular-nums;
+    }
+    #speedBadge small { display: block; font-size: 12px; font-weight: 400; opacity: .85; margin-top: 1px; }
     #searchRow { display: flex; gap: 6px; width: 100%; }
     #q { flex: 1; min-width: 0; font-size: 16px; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; }
     #results {
@@ -86,6 +93,7 @@
     <i style="background:#eab308"></i>경계 (3m 이하)<br>
     <i style="background:#16a34a"></i>관심 (4m 이하)
   </div>
+  <div id="speedBadge"><span id="speedNum">--</span><small>km/h</small></div>
   <div id="bar">
     <div id="results"></div>
     <div id="searchRow">
@@ -146,8 +154,8 @@
 
     // 차종 6버튼 (엑셀 '앱 선택 구분' 시트 기준) - 전폭·축간거리 (mm, 전폭은 사이드미러 제외)
     const VEHICLES = {
-      carf:   { name: '카프',      widthMm: 1815, wheelbaseMm: 2415 },
-      amb:    { name: '구급·지휘', widthMm: 2038, wheelbaseMm: 3670 },
+      carf:   { name: '카프',      widthMm: 1820, wheelbaseMm: 2415 },
+      amb:    { name: '구급·지휘', widthMm: 2040, wheelbaseMm: 3670 },
       small:  { name: '소형',      widthMm: 2200, wheelbaseMm: 3950 },
       mid:    { name: '중형',      widthMm: 2500, wheelbaseMm: 4260 },
       large:  { name: '대형',      widthMm: 2500, wheelbaseMm: 4925 },
@@ -586,6 +594,15 @@
       return null;
     }
 
+    // ===== 현재 속도 표시 (GPS 속도 m/s x 3.6 = km/h) =====
+    const speedNum = document.getElementById('speedNum');
+    let lastSpeedAt = 0;
+    function showSpeed(ms) {
+      const kmh = ms * 3.6;
+      speedNum.textContent = kmh < 1 ? '0' : String(Math.round(kmh));   // GPS 잔떨림(1km/h 미만)은 0으로 표시
+      lastSpeedAt = Date.now();
+    }
+
     function onPosition(pos) {
       const { latitude: lat, longitude: lng, accuracy } = pos.coords;
       const now = pos.timestamp || Date.now();
@@ -609,6 +626,7 @@
         if (h !== null && h !== undefined && !isNaN(h)) curHeading = curHeading === null ? h : blendAngle(curHeading, h, w);
       }
       prevFix = { lat, lng, t: now };
+      showSpeed(spd);
       lastPos = [lat, lng];
       updateStopState(lat, lng, accuracy, devSpd);
 
@@ -637,7 +655,10 @@
       checkAhead(lat, lng, accuracy, spd);
     }
     // 위치 갱신이 없어도(멈춘 상태) 3분이 지나면 지도를 북쪽 위로 되돌리기 위한 점검
-    setInterval(syncMapRotation, 5000);
+    setInterval(() => {
+      syncMapRotation();
+      if (lastSpeedAt && Date.now() - lastSpeedAt > 8000) speedNum.textContent = '--';   // 8초 넘게 위치가 없으면 속도 모름
+    }, 5000);
 
     // ===== 급코너 통과 판정 (축간거리 기반) =====
     // 앞·뒤 차축 중심을 잇는 선(길이 = 축간거리)이 꺾인 길의 안쪽 모서리를 돌아 나갈 수 있는지 계산합니다.
@@ -673,9 +694,9 @@
       const tooNarrow = a <= 0 || best.bOut - v.width <= 0;
       let cls, verdict;
       if (tooNarrow) { cls = 'danger'; verdict = '도로폭이 전폭보다 좁음'; }
-      else if (margin < 0) { cls = 'danger'; verdict = '통과 어려움'; }
-      else if (margin < CORNER_TIGHT_M) { cls = 'warn'; verdict = '통과 빠듯함'; }
-      else { cls = 'caution'; verdict = '통과 가능'; }
+      else if (margin < 0) { cls = 'danger'; verdict = '협소 구간'; }
+      else if (margin < CORNER_TIGHT_M) { cls = 'warn'; verdict = '주의 구간'; }
+      else { cls = 'caution'; verdict = '여유 구간'; }
       return { cls, verdict, limit: best.limit, deg: best.deg };
     }
 
