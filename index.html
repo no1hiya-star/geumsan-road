@@ -23,6 +23,7 @@
     }
     #banner {
       position: fixed; top: 0; left: 0; right: 0; z-index: 1100;
+      box-sizing: border-box;
       padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 10px;
       font: 700 18px/1.3 sans-serif; text-align: center; color: #fff;
       background: #475569; transition: background .2s;
@@ -94,7 +95,7 @@
     #results .empty { padding: 14px; color: #64748b; font-size: 14px; }
     #windy { 
       position: fixed;
-      top: calc(env(safe-area-inset-top, 0px) + 68px);
+      top: var(--banner-height, 68px);
       left: 0;
       right: 0;
       bottom: 0;
@@ -285,16 +286,31 @@
       }, 2800);
     }
 
-    function setBanner(cls, title, sub, force) {
-      const sig = cls + '|' + title + '|' + (sub || '');
-      const now = Date.now();
-      if (!force && sig === lastBannerSig) return;
-      if (!force && now - lastBannerAt < 1800 && cls !== 'danger') return;
-      lastBannerSig = sig;
-      lastBannerAt = now;
-      banner.className = cls;
-      banner.innerHTML = title + (sub ? `<small>${sub}</small>` : '');
-    }
+function setBanner(cls, title, sub, force) {
+  const sig = cls + '|' + title + '|' + (sub || '');
+  const now = Date.now();
+
+  if (!force && sig === lastBannerSig) return;
+  if (!force && now - lastBannerAt < 1800 && cls !== 'danger') return;
+
+  lastBannerSig = sig;
+  lastBannerAt = now;
+  banner.className = cls;
+  banner.innerHTML = title + (sub ? `<small>${sub}</small>` : '');
+
+  requestAnimationFrame(updateWindyPosition);
+}
+
+function updateWindyPosition() {
+  const bannerHeight = banner.getBoundingClientRect().height;
+
+  document.documentElement.style.setProperty(
+    '--banner-height',
+    bannerHeight + 'px'
+  );
+}
+
+window.addEventListener('resize', updateWindyPosition);
 
     const soundEnabled = false;
     function onAlertTrigger(level, text, key) {
