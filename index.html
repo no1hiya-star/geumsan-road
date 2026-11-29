@@ -67,7 +67,7 @@
     }
     #legend i { display: inline-block; width: 18px; height: 4px; margin-right: 6px; vertical-align: middle; }
     #zoomCtl {
-      position: fixed; right: 8px; top: 45%; transform: translateY(-50%); z-index: 1050;
+      position: fixed; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 150px); z-index: 1050;
       display: flex; flex-direction: column; border-radius: 8px; overflow: hidden;
       box-shadow: 0 1px 6px rgba(0,0,0,.35); background: #fff;
     }
