@@ -1446,7 +1446,7 @@ window.addEventListener('resize', updateWindyPosition);
     // ===== 건축물대장 조회 (바텀시트 + 3탭 지연 조회 + 메모리 캐시) =====
     // 배포한 Cloudflare Worker 주소로 바꿔 주세요 (끝에 / 없이).
     // 아래 값을 그대로 두면 건축물 정보 조회는 건너뛰고, 나머지 기능은 평소처럼 동작합니다.
-    const BLDG_PROXY = 'https://still-waterfall-74f1.misty-mode-cd77.workers.dev';
+    const BLDG_PROXY = 'https://여기에-워커주소.workers.dev';
 
     // 검색 결과에서 법정동코드·번지를 얻는다. 장소 검색 결과는 지번주소로 한 번 더 조회해서 얻는다.
     function resolveLot(it, cb) {
@@ -1513,15 +1513,32 @@ window.addEventListener('resize', updateWindyPosition);
       bldgBodyEl.appendChild(box);
     }
 
+    function coordToLot(x, y) {
+      return new Promise(resolve => {
+        if (!kakao.maps || !kakao.maps.services) { resolve(null); return; }
+        new kakao.maps.services.Geocoder().coord2Address(x, y, (res, st) => {
+          const a = st === kakao.maps.services.Status.OK && res[0] && res[0].address;
+          resolve(a ? { b: a.b_code, bun: a.main_address_no, ji: a.sub_address_no, san: a.mountain_yn } : null);
+        });
+      });
+    }
+
     function ensureLotResolved(placeItem) {
       if (currentLotPromise) return currentLotPromise;
       currentLotPromise = new Promise(resolve => {
-        resolveLot(placeItem, lot => {
-          if (!lot || !/^\d{10}$/.test(lot.b || '') || !lot.bun) {
-            resolve(null);
-          } else {
+        resolveLot(placeItem, async lot => {
+          if (lot && /^\d{10}$/.test(lot.b || '') && lot.bun) {
             resolve(lot);
+            return;
           }
+          if (placeItem && isFinite(placeItem.x) && isFinite(placeItem.y)) {
+            const cLot = await coordToLot(placeItem.x, placeItem.y);
+            if (cLot && /^\d{10}$/.test(cLot.b || '') && cLot.bun) {
+              resolve(cLot);
+              return;
+            }
+          }
+          resolve(null);
         });
       });
       return currentLotPromise;
@@ -1575,19 +1592,22 @@ window.addEventListener('resize', updateWindyPosition);
         return;
       }
 
-      const params = new URLSearchParams({
-        op,
-        sigunguCd: lot.b.slice(0, 5),
-        bjdongCd: lot.b.slice(5),
-        platGbCd: lot.san === 'Y' ? '1' : '0',
-        bun: lot.bun,
-        ji: lot.ji || '0'
-      });
-      if (op === 'floor') params.set('numOfRows', '200');
+      const queryProxy = async (targetOp, targetLot) => {
+        const params = new URLSearchParams({
+          op: targetOp,
+          sigunguCd: targetLot.b.slice(0, 5),
+          bjdongCd: targetLot.b.slice(5),
+          platGbCd: targetLot.san === 'Y' ? '1' : '0',
+          bun: targetLot.bun,
+          ji: targetLot.ji || '0',
+          numOfRows: targetOp === 'floor' ? '200' : '100'
+        });
+        const res = await fetch(BLDG_PROXY + '/?' + params.toString());
+        return await res.json();
+      };
 
       try {
-        const res = await fetch(BLDG_PROXY + '/?' + params.toString());
-        const data = await res.json();
+        let data = await queryProxy(op, lot);
         if (seq !== bldgSessionSeq) return;
 
         if (!data || !data.ok) {
@@ -1598,7 +1618,42 @@ window.addEventListener('resize', updateWindyPosition);
           return;
         }
 
-        const list = Array.isArray(data.items) ? data.items : [];
+        let list = Array.isArray(data.items) ? data.items : [];
+
+        // 1) 좌표 기반 지번으로 재시도 (검색 지번과 실제 건물 필지가 다를 때 대비)
+        if (list.length === 0 && currentPlaceItem && isFinite(currentPlaceItem.x) && isFinite(currentPlaceItem.y)) {
+          const cLot = await coordToLot(currentPlaceItem.x, currentPlaceItem.y);
+          if (seq !== bldgSessionSeq) return;
+          if (cLot && /^\d{10}$/.test(cLot.b || '') && cLot.bun &&
+              (cLot.b !== lot.b || String(cLot.bun) !== String(lot.bun) || String(cLot.ji || '0') !== String(lot.ji || '0'))) {
+            const retryData = await queryProxy(op, cLot);
+            if (seq !== bldgSessionSeq) return;
+            if (retryData && retryData.ok && Array.isArray(retryData.items) && retryData.items.length > 0) {
+              data = retryData;
+              list = retryData.items;
+              currentLotPromise = Promise.resolve(cLot);
+            }
+          }
+        }
+
+        // 2) 표제부가 0건이면 같은 지번의 층별개요에서 동별 요약 자동 생성
+        if (list.length === 0 && op === 'title') {
+          let floorItems = (tabCache.floor && tabCache.floor.status === 'done') ? tabCache.floor.items : null;
+          if (!floorItems) {
+            const flrData = await queryProxy('floor', lot);
+            if (seq !== bldgSessionSeq) return;
+            if (flrData && flrData.ok && Array.isArray(flrData.items) && flrData.items.length > 0) {
+              floorItems = flrData.items;
+              console.log('건축물대장 [floor(자동보완)] items:', floorItems);
+              tabCache.floor = { status: 'done', items: floorItems, total: Number(flrData.total) || floorItems.length };
+            }
+          }
+          if (floorItems && floorItems.length > 0) {
+            list = buildTitleFallbackFromFloors(floorItems);
+            data = { ok: true, total: list.length, items: list };
+          }
+        }
+
         console.log('건축물대장 [' + op + '] items:', list);
 
         if (list.length === 0) {
@@ -1657,8 +1712,39 @@ window.addEventListener('resize', updateWindyPosition);
       else if (op === 'floor') renderFloorTab(list, total);
     }
 
+    function buildTitleFallbackFromFloors(floorItems) {
+      const mapByDong = new Map();
+      floorItems.forEach(f => {
+        const key = (f.dongNm || f.bldNm || '주건축물').trim();
+        let entry = mapByDong.get(key);
+        if (!entry) {
+          entry = {
+            bldNm: f.bldNm || '',
+            dongNm: f.dongNm || '주건축물',
+            mainPurpsCdNm: f.mainPurpsCdNm || '',
+            etcPurps: f.etcPurps || '',
+            strctCdNm: f.strctCdNm || '',
+            grndFlrCnt: 0,
+            ugrndFlrCnt: 0,
+            totArea: 0,
+            _fromFloor: true
+          };
+          mapByDong.set(key, entry);
+        }
+        const gb = String(f.flrGbCdNm || '');
+        const no = Number(f.flrNo);
+        if (isFinite(no)) {
+          if (gb.indexOf('지하') >= 0 || no < 0) entry.ugrndFlrCnt = Math.max(entry.ugrndFlrCnt, Math.abs(no));
+          else entry.grndFlrCnt = Math.max(entry.grndFlrCnt, no);
+        }
+        const ar = Number(f.area);
+        if (isFinite(ar) && ar > 0) entry.totArea = +(entry.totArea + ar).toFixed(2);
+      });
+      return Array.from(mapByDong.values());
+    }
+
     function renderTitleTab(list, total) {
-      const MAX = 10;
+      const MAX = 100;
       list.slice(0, MAX).forEach(b => {
         const card = document.createElement('div');
         card.className = 'bldg-card';
