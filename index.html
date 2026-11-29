@@ -63,7 +63,7 @@
       box-sizing: border-box; width: 116px;
       background: #fff; padding: 8px 10px; line-height: 1.6; border-radius: 6px;
       box-shadow: 0 1px 6px rgba(0,0,0,.25); font-size: 12px;
-      white-space: nowrap;
+      white-space: nowrap; text-align: center;
     }
     #legend i { display: inline-block; width: 18px; height: 4px; margin-right: 6px; vertical-align: middle; }
     #speedBadge {
@@ -1005,7 +1005,7 @@
 
     // ===== 용수시설: 소화전·비상소화장치 =====
     const FAC_MAX_LEVEL = 5;
-    function infoBox(props, label) {
+    function infoBox(props, label, lat, lng) {
       const box = document.createElement('div');
       box.style.cssText = 'padding:10px 12px;font-size:13px;line-height:1.55;min-width:220px;max-width:290px;box-sizing:border-box;word-break:break-word;';
       const addLine = (text, bold) => {
@@ -1022,6 +1022,29 @@
       if (props.pipe_diameter_mm !== null && props.pipe_diameter_mm !== undefined) spec.push('관경 ' + props.pipe_diameter_mm + 'mm');
       if (spec.length) addLine(spec.join(' · '));
       if (props.remark) addLine('비고: ' + props.remark);
+      if (lat !== undefined && lng !== undefined) {
+        const title = encodeURIComponent(props.name || label);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = '🧭 카카오맵 길찾기';
+        btn.style.cssText = 'margin-top:8px;width:100%;padding:7px 10px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-weight:700;font-size:12px;cursor:pointer;';
+        btn.addEventListener('click', ev => {
+          ev.stopPropagation();
+          const appUrl = `kakaomap://route?ep=${lat},${lng}&by=CAR`;
+          const webUrl = `https://map.kakao.com/link/to/${title},${lat},${lng}`;
+          const opened = window.open(appUrl, '_blank');
+          setTimeout(() => {
+            if (!document.hidden) {
+              if (opened && !opened.closed) {
+                opened.location.href = webUrl;
+              } else {
+                window.open(webUrl, '_blank', 'noopener');
+              }
+            }
+          }, 900);
+        });
+        box.appendChild(btn);
+      }
       return box;
     }
     function makeFacEl(icon) {
@@ -1045,7 +1068,7 @@
             const m = new kakao.maps.CustomOverlay({ position: pos, xAnchor: 0.5, yAnchor: 0.5, zIndex: 5, content: el });
             el.addEventListener('click', ev => {
               ev.stopPropagation();
-              infoWin.setContent(infoBox(f.properties || {}, label));
+              infoWin.setContent(infoBox(f.properties || {}, label, y, x));
               infoWin.setPosition(pos);
               infoWin.open(map);
             });
