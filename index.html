@@ -92,8 +92,27 @@
     #results .item { padding: 11px 14px; border-bottom: 1px solid #e2e8f0; font-size: 15px; cursor: pointer; }
     #results .item small { display: block; color: #64748b; font-size: 12px; margin-top: 2px; }
     #results .empty { padding: 14px; color: #64748b; font-size: 14px; }
-    #windy { position: fixed; inset: 0; z-index: 1300; background: #0f172a; display: none; flex-direction: column; }
-    #windy .top { display: flex; gap: 8px; align-items: center; padding: max(calc(env(safe-area-inset-top, 0px) + 12px), 36px) 12px 10px; background: #0f172a; color: #fff; font-size: 14px; flex-shrink: 0; }
+    #windy { 
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 76px);
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 1300;
+      background: #0f172a;
+      display: none;
+      flex-direction: column;
+    }
+    #windy .top {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 12px;
+      background: #0f172a;
+      color: #fff;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
     #windy .top span { flex: 1; font-weight: 700; }
     #windy select, #windy button { font-size: 15px; padding: 8px 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; }
     #windy iframe { flex: 1; border: 0; width: 100%; }
