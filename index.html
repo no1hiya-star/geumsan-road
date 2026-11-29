@@ -1169,13 +1169,16 @@ window.addEventListener('resize', updateWindyPosition);
         if (status === St.OK) res.slice(0, 5).forEach(r => list.push({
           name: r.address_name,
           sub: (r.road_address && r.road_address.address_name !== r.address_name) ? r.road_address.address_name : '주소',
-          x: Number(r.x), y: Number(r.y)
+          x: Number(r.x), y: Number(r.y),
+          addr: r.address_name,
+          lot: r.address ? { b: r.address.b_code, bun: r.address.main_address_no, ji: r.address.sub_address_no, san: r.address.mountain_yn } : null
         }));
         done();
       });
       new kakao.maps.services.Places().keywordSearch(q, (res, status) => {
         if (status === St.OK) res.slice(0, 8).forEach(r => list.push({
-          name: r.place_name, sub: r.road_address_name || r.address_name, x: Number(r.x), y: Number(r.y)
+          name: r.place_name, sub: r.road_address_name || r.address_name, x: Number(r.x), y: Number(r.y),
+          addr: r.address_name
         }));
         done();
       }, { location: map.getCenter(), size: 8 });
@@ -1212,6 +1215,99 @@ window.addEventListener('resize', updateWindyPosition);
       box.appendChild(document.createElement('br')); box.appendChild(document.createTextNode(it.sub));
       infoWin.setContent(box); infoWin.open(map, destMarker);
       resultsEl.style.display = 'none';
+      loadBuilding(it, box);
+    }
+
+    // ===== 건축물대장 조회 (건축HUB 표제부) =====
+    // 배포한 Cloudflare Worker 주소로 바꿔 주세요 (끝에 / 없이).
+    // 아래 값을 그대로 두면 건축물 정보 조회는 건너뛰고, 나머지 기능은 평소처럼 동작합니다.
+    const BLDG_PROXY = 'https://여기에-워커주소.workers.dev';
+    let bldgToken = 0;
+
+    // 검색 결과에서 법정동코드·번지를 얻는다. 장소 검색 결과는 지번주소로 한 번 더 조회해서 얻는다.
+    function resolveLot(it, cb) {
+      if (it.lot && it.lot.b && it.lot.bun) { cb(it.lot); return; }
+      if (!it.addr) { cb(null); return; }
+      new kakao.maps.services.Geocoder().addressSearch(it.addr, (res, st) => {
+        const a = st === kakao.maps.services.Status.OK && res[0] && res[0].address;
+        cb(a ? { b: a.b_code, bun: a.main_address_no, ji: a.sub_address_no, san: a.mountain_yn } : null);
+      });
+    }
+
+    function loadBuilding(it, box) {
+      if (!BLDG_PROXY || BLDG_PROXY.indexOf('여기에') >= 0) return;
+      const token = ++bldgToken;
+      const sec = document.createElement('div');
+      sec.style.cssText = 'margin-top:6px;padding-top:6px;border-top:1px solid #ddd;max-height:40vh;overflow:auto;';
+      box.appendChild(sec);
+      const say = t => {
+        sec.textContent = '';
+        const s = document.createElement('div'); s.style.color = '#666'; s.textContent = t; sec.appendChild(s);
+      };
+      const refresh = () => { if (token === bldgToken) infoWin.setContent(box); };
+      say('건축물 정보 조회 중...');
+      refresh();
+
+      resolveLot(it, async lot => {
+        if (token !== bldgToken) return;
+        if (!lot || !/^\d{10}$/.test(lot.b || '') || !lot.bun) { say('지번 정보를 찾지 못했어요'); refresh(); return; }
+        const p = new URLSearchParams({
+          op: 'title',
+          sigunguCd: lot.b.slice(0, 5),
+          bjdongCd: lot.b.slice(5),
+          platGbCd: lot.san === 'Y' ? '1' : '0',
+          bun: lot.bun,
+          ji: lot.ji || '0'
+        });
+        try {
+          const r = await fetch(BLDG_PROXY + '/?' + p.toString());
+          const j = await r.json();
+          if (token !== bldgToken) return;
+          if (!j.ok) { say('건축물 정보를 가져오지 못했어요'); console.warn('건축물대장 오류', j); }
+          else if (!j.items.length) say('건축물대장 정보가 없어요 (건물이 없는 지번일 수 있어요)');
+          else { console.log('건축물대장 표제부', j.items); renderBuilding(sec, j.items, j.total); }
+        } catch (e) {
+          if (token === bldgToken) say('건축물 정보 조회에 실패했어요 (네트워크)');
+        }
+        refresh();
+      });
+    }
+
+    function renderBuilding(sec, items, total) {
+      sec.textContent = '';
+      const num = v => { const n = Number(v); return isFinite(n) && n > 0 ? n.toLocaleString('ko-KR') : ''; };
+      const date = d => /^\d{8}$/.test(d || '') ? d.slice(0, 4) + '.' + d.slice(4, 6) + '.' + d.slice(6) : '';
+      const MAX = 6;
+
+      items.slice(0, MAX).forEach(b => {
+        const d = document.createElement('div'); d.style.cssText = 'margin:0 0 6px;';
+        const t = document.createElement('b');
+        t.textContent = [b.bldNm, b.dongNm].filter(Boolean).join(' ') || '건물';
+        d.appendChild(t);
+
+        const use = b.mainPurpsCdNm ? (b.etcPurps && b.etcPurps !== b.mainPurpsCdNm ? b.mainPurpsCdNm + ' (' + b.etcPurps + ')' : b.mainPurpsCdNm) : (b.etcPurps || '');
+        const up = Number(b.grndFlrCnt) > 0 ? '지상 ' + Number(b.grndFlrCnt) + '층' : '';
+        const down = Number(b.ugrndFlrCnt) > 0 ? '지하 ' + Number(b.ugrndFlrCnt) + '층' : '';
+        const rows = [
+          ['용도', use],
+          ['구조', b.strctCdNm || ''],
+          ['층수', [up, down].filter(Boolean).join(' / ')],
+          ['연면적', num(b.totArea) ? num(b.totArea) + '㎡' : ''],
+          ['사용승인', date(b.useAprDay)]
+        ];
+        rows.forEach(([k, v]) => {
+          if (!v) return;
+          d.appendChild(document.createElement('br'));
+          d.appendChild(document.createTextNode(k + ' ' + v));
+        });
+        sec.appendChild(d);
+      });
+
+      const more = Math.max(Number(total) || 0, items.length) - MAX;
+      if (more > 0) {
+        const m = document.createElement('div'); m.style.cssText = 'color:#666;margin-bottom:4px;'; m.textContent = '외 ' + more + '동'; sec.appendChild(m);
+      }
+      const note = document.createElement('div'); note.style.cssText = 'color:#999;font-size:11px;'; note.textContent = '건축물대장 기준 · 참고용'; sec.appendChild(note);
     }
 
     document.getElementById('searchBtn').onclick = runSearch;
