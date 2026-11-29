@@ -185,7 +185,7 @@
     // 차종 6버튼 (엑셀 '앱 선택 구분' 시트 기준) - 전폭·축간거리 (mm, 전폭은 사이드미러 제외)
     const VEHICLES = {
       carf:   { name: '카프',      widthMm: 1820, wheelbaseMm: 2415 },
-      amb:    { name: '구급·지휘', widthMm: 2040, wheelbaseMm: 3670 },
+      amb:    { name: '지휘·구급', widthMm: 2040, wheelbaseMm: 3670 },
       small:  { name: '소형',      widthMm: 2200, wheelbaseMm: 3950 },
       mid:    { name: '중형',      widthMm: 2500, wheelbaseMm: 4260 },
       large:  { name: '대형',      widthMm: 2500, wheelbaseMm: 4925 },
@@ -201,7 +201,7 @@
       for (const k in VEHICLES) {
         const o = document.createElement('option');
         o.value = k;
-        o.textContent = `🚒 ${VEHICLES[k].name} (전폭 ${fmtMm(VEHICLES[k].widthMm)}m)`;
+        o.textContent = `${k === 'amb' ? '🚑' : '🚒'} ${VEHICLES[k].name} (전폭 ${fmtMm(VEHICLES[k].widthMm)}m)`;
         sel.appendChild(o);
       }
     })();
