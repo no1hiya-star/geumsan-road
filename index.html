@@ -319,6 +319,7 @@
       color: #64748b;
       text-align: right;
     }
+    #bldgSheet { white-space: normal; }
   </style>
 </head>
 <body>
@@ -326,6 +327,22 @@
   <div id="centerPopup"></div>
   <div id="mapWrap"><div id="map"></div></div>
   <div id="zoomCtl"><button id="zoomIn" aria-label="확대">+</button><button id="zoomOut" aria-label="축소">−</button></div>
+  <div id="bldgSheet" role="dialog" aria-label="건축물대장">
+    <div id="bldgHandleArea">
+      <div id="bldgHandleBar"></div>
+      <div id="bldgSheetHeader">
+        <button id="bldgTitleBtn" type="button"></button>
+        <div id="bldgHeaderActions">
+          <button id="bldgExpandBtn" class="bldg-ctl-btn" type="button" aria-label="펼치기">▲</button>
+          <button id="bldgClose" class="bldg-ctl-btn" type="button" aria-label="닫기">✕</button>
+        </div>
+      </div>
+    </div>
+    <div id="bldgTabs"></div>
+    <div id="bldgBody"></div>
+    <div id="bldgFooter">건축물대장 기준 · 참고용</div>
+  </div>
+
   <div id="legend">
     <b>도로 폭</b><br>
     <div class="lgRow">
@@ -347,25 +364,8 @@
     <button id="northBtn">🧭 북쪽 고정</button>
     <button id="satBtn">🛰️ 위성지도</button>
     <button id="facBtn">🧯 용수시설</button>
-    <button id="bldgBtn">🏢 건축물대장</button>
     <span id="soundSlot" data-reserved="sound-control"></span>
     <button id="windBtn">🌬 기상</button>
-  </div>
-
-  <div id="bldgSheet" role="dialog" aria-label="건축물대장">
-    <div id="bldgHandleArea">
-      <div id="bldgHandleBar"></div>
-      <div id="bldgSheetHeader">
-        <button id="bldgTitleBtn" type="button"></button>
-        <div id="bldgHeaderActions">
-          <button id="bldgExpandBtn" class="bldg-ctl-btn" type="button" aria-label="펼치기">▲</button>
-          <button id="bldgClose" class="bldg-ctl-btn" type="button" aria-label="닫기">✕</button>
-        </div>
-      </div>
-    </div>
-    <div id="bldgTabs"></div>
-    <div id="bldgBody"></div>
-    <div id="bldgFooter">건축물대장 기준 · 참고용</div>
   </div>
 
   <div id="windy">
@@ -1422,16 +1422,17 @@ window.addEventListener('resize', updateWindyPosition);
       box.style.cssText = 'padding:6px 8px;font-size:12px;';
       const b = document.createElement('b'); b.textContent = it.name; box.appendChild(b);
       box.appendChild(document.createElement('br')); box.appendChild(document.createTextNode(it.sub));
-      window.setBldgTarget(it);
       const ob = document.createElement('button'); ob.className = 'bldg-open-btn'; ob.type = 'button';
-      ob.textContent = '🏢 건축물대장'; ob.onclick = () => window.openBldg(); box.appendChild(ob);
+      ob.textContent = '🏢 건축물대장'; ob.onclick = () => { try { window.openBldg(); } catch (e) { console.warn(e); } }; box.appendChild(ob);
       infoWin.setContent(box); infoWin.open(map, destMarker);
       resultsEl.style.display = 'none';
+      try { window.showBldg(it); } catch (e) { console.warn('건축물대장 열기 실패', e); }
     }
 
     // ===== 건축물대장 (건축HUB) =====
-    // 정보창의 "🏢 건축물대장" 버튼 또는 아래 버튼줄의 "🏢 건축물대장"을 누르면 아래에서 시트가 올라옵니다.
-    // 탭(표제부 / 총괄표제부 / 층별개요)은 처음 누를 때만 조회하고, 같은 건물에서는 결과를 보관해 다시 부르지 않습니다.
+    // 검색 결과를 선택하면 아래에서 시트가 자동으로 열리고 표제부를 조회합니다.
+    // 지번 기준: 검색된 주소로 먼저 찾고, 그 지번에 표제부가 없으면 지도 위 좌표의 지번으로 다시 찾습니다.
+    // 한 번 정해진 지번은 표제부 / 총괄표제부 / 층별개요 세 탭이 함께 씁니다. 탭은 처음 누를 때만 조회하고 결과는 보관합니다.
     (function () {
       // 배포한 Cloudflare Worker 주소 (끝에 / 없이)
       const PROXY = 'https://still-waterfall-74f1.misty-mode-cd77.workers.dev';
@@ -1578,7 +1579,16 @@ window.addEventListener('resize', updateWindyPosition);
         const op = curTab, c = cache[op], s = state[op];
         body.textContent = '';
         body.scrollTop = 0;
-        if (target && target.addr && target.addr !== target.name) body.appendChild(h('div', 'bldg-more-note', target.addr));
+        if (target) {
+          if (target._via === 'coord' && target._lotName) {
+            // 좌표로 다시 찾은 경우에만 눈에 띄게 알린다 (옆 필지일 수 있으니 현장에서 확인용)
+            const n = h('div', 'bldg-more-note', '📍 검색한 주소의 지번에는 건축물대장이 없어서, 지도 위 위치의 지번(' + target._lotName + ')으로 다시 찾았어요. 위치를 확인해 주세요.');
+            n.style.cssText = 'text-align:left;color:#92400e;background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:15px;line-height:1.45;font-weight:600;';
+            body.appendChild(n);
+          } else if (target.addr && target.addr !== target.name) {
+            body.appendChild(h('div', 'bldg-more-note', target.addr));
+          }
+        }
         if (c) {
           if (!c.items.length) msg(EMPTY_MSG[op]);
           else {
@@ -1608,19 +1618,78 @@ window.addEventListener('resize', updateWindyPosition);
         else load(op);
       }
 
-      // ---- 주소 → 법정동코드·번지 ----
+      // ---- 지번 얻기 ----
+      const validLot = l => !!(l && /^\d{10}$/.test(l.b || '') && l.bun);
+      const sameLot = (a, b) => a.b === b.b && String(a.bun) === String(b.bun) &&
+        String(a.ji || '0') === String(b.ji || '0') && (a.san || 'N') === (b.san || 'N');
+
+      // 검색 결과의 주소 → 법정동코드·번지. 장소 검색 결과는 지번주소로 한 번 더 조회한다.
       function resolveLot(it, cb) {
-        if (it._lot) { cb(it._lot); return; }
-        const done = lot => { if (lot) it._lot = lot; cb(lot); };
-        if (it.lot && it.lot.b && it.lot.bun) { done(it.lot); return; }
+        if (it.lot && it.lot.b && it.lot.bun) { cb(Object.assign({ name: it.addr }, it.lot)); return; }
         if (!it.addr) { cb(null); return; }
         new kakao.maps.services.Geocoder().addressSearch(it.addr, (res, st) => {
           const a = st === kakao.maps.services.Status.OK && res[0] && res[0].address;
-          done(a ? { b: a.b_code, bun: a.main_address_no, ji: a.sub_address_no, san: a.mountain_yn } : null);
+          cb(a ? { b: a.b_code, bun: a.main_address_no, ji: a.sub_address_no, san: a.mountain_yn, name: it.addr } : null);
         });
       }
 
-      // ---- 조회 ----
+      // 지도 위 좌표 → 그 지점이 놓인 필지의 지번 (좌표 → 지번주소 → 법정동코드·번지)
+      function coordToLot(x, y) {
+        return new Promise(resolve => {
+          if (!isFinite(x) || !isFinite(y)) { resolve(null); return; }
+          const S = kakao.maps.services, g = new S.Geocoder();
+          g.coord2Address(x, y, (res, st) => {
+            const a = st === S.Status.OK && res[0] && res[0].address;
+            if (!a || !a.address_name) { resolve(null); return; }
+            g.addressSearch(a.address_name, (r2, st2) => {
+              const b = st2 === S.Status.OK && r2[0] && r2[0].address;
+              resolve(b ? { b: b.b_code, bun: b.main_address_no, ji: b.sub_address_no, san: b.mountain_yn, name: a.address_name } : null);
+            });
+          });
+        });
+      }
+
+      // ---- 건축HUB 조회 (프록시 경유) ----
+      async function queryOp(op, lot) {
+        const p = new URLSearchParams({
+          op: op,
+          sigunguCd: lot.b.slice(0, 5),
+          bjdongCd: lot.b.slice(5),
+          platGbCd: lot.san === 'Y' ? '1' : '0',
+          bun: lot.bun,
+          ji: lot.ji || '0',
+          numOfRows: op === 'floor' ? '200' : '100'
+        });
+        const r = await fetch(PROXY + '/?' + p.toString());
+        const j = await r.json();
+        if (!j || !j.ok) { console.warn('건축물대장 오류', op, j); throw new Error('upstream'); }
+        return { items: Array.isArray(j.items) ? j.items : [], total: j.total };
+      }
+
+      // 검색 결과 하나당 한 번: 주소 지번으로 표제부를 찾고, 비면 좌표 지번으로 다시 찾아 지번을 확정한다.
+      function ensureLot(t) {
+        if (t._lotP) return t._lotP;
+        t._lotP = (async () => {
+          const addrLot = await new Promise(res => resolveLot(t, res));
+          let lot = validLot(addrLot) ? addrLot : null;
+          let via = 'address', title = null;
+          if (lot) title = await queryOp('title', lot);
+          if (!title || !title.items.length) {
+            const cLot = await coordToLot(Number(t.x), Number(t.y));
+            if (validLot(cLot) && (!lot || !sameLot(cLot, lot))) {
+              const t2 = await queryOp('title', cLot);
+              if (t2.items.length || !lot) { lot = cLot; via = 'coord'; title = t2; }
+            }
+          }
+          if (!lot) return null;
+          t._via = (via === 'coord' && title && title.items.length) ? 'coord' : 'address';
+          t._lotName = lot.name || t.addr || '';
+          console.log('건축물대장 지번 확정:', t._via === 'coord' ? '좌표 기준' : '주소 기준', lot);
+          return { lot: lot, title: title };
+        })();
+        return t._lotP;
+      }
+
       function fail(t, op, text) {
         if (t !== target) return;
         state[op] = { error: text };
@@ -1631,31 +1700,21 @@ window.addEventListener('resize', updateWindyPosition);
         const t = target;
         state[op] = 'loading';
         paint();
-        resolveLot(t, async lot => {
+        (async () => {
+          let r;
+          try { r = await ensureLot(t); }
+          catch (e) { t._lotP = null; fail(t, op, '건축물 정보를 가져오지 못했어요'); return; }
           if (t !== target) return;
-          if (!lot || !/^\d{10}$/.test(lot.b || '') || !lot.bun) { fail(t, op, '지번 정보를 찾지 못했어요'); return; }
-          const p = new URLSearchParams({
-            op: op,
-            sigunguCd: lot.b.slice(0, 5),
-            bjdongCd: lot.b.slice(5),
-            platGbCd: lot.san === 'Y' ? '1' : '0',
-            bun: lot.bun,
-            ji: lot.ji || '0'
-          });
-          if (op === 'floor') p.set('numOfRows', '200');
-          try {
-            const r = await fetch(PROXY + '/?' + p.toString());
-            const j = await r.json();
-            if (t !== target) return;
-            if (!j.ok) { console.warn('건축물대장 오류', op, j); fail(t, op, '건축물 정보를 가져오지 못했어요'); return; }
-            console.log('건축물대장', op, j.items);
-            cache[op] = { items: j.items, total: j.total };
-            delete state[op];
-            if (curTab === op) paint();
-          } catch (e) {
-            fail(t, op, '조회에 실패했어요. 네트워크를 확인해 주세요');
-          }
-        });
+          if (!r) { fail(t, op, '지번 정보를 찾지 못했어요'); return; }
+          let data;
+          try { data = op === 'title' ? r.title : await queryOp(op, r.lot); }
+          catch (e) { fail(t, op, '건축물 정보를 가져오지 못했어요'); return; }
+          if (t !== target) return;
+          console.log('건축물대장 [' + op + ']', data.items);
+          cache[op] = { items: data.items, total: data.total };
+          delete state[op];
+          if (curTab === op) paint();
+        })();
       }
 
       // ---- 시트 열고 닫기, 펼치기, 끌기 ----
@@ -1668,7 +1727,7 @@ window.addEventListener('resize', updateWindyPosition);
       const closeSheet = () => sheet.classList.remove('open');
 
       function openBldg() {
-        if (!target) { alert('먼저 주소나 장소를 검색해서 선택해 주세요.'); return; }
+        if (!target) return;
         titleBtn.textContent = target.name || target.addr || '건축물대장';
         sheet.classList.add('open');
         showTab(curTab);
@@ -1677,7 +1736,6 @@ window.addEventListener('resize', updateWindyPosition);
       titleBtn.onclick = toggleExpanded;
       expandBtn.onclick = toggleExpanded;
       document.getElementById('bldgClose').onclick = closeSheet;
-      document.getElementById('bldgBtn').onclick = openBldg;
 
       // 손잡이 영역을 위아래로 끌어서 높이 조절 (그냥 누르면 펼침/접힘)
       let dragY = null, dragH = 0, moved = false;
@@ -1705,11 +1763,13 @@ window.addEventListener('resize', updateWindyPosition);
       handle.addEventListener('pointerup', endDrag);
       handle.addEventListener('pointercancel', endDrag);
 
-      // 검색 결과를 선택할 때마다 호출: 조회 대상을 바꾸고 이전 결과는 비운다 (API는 부르지 않음)
-      window.setBldgTarget = function (it) {
+      // 검색 결과를 선택하면 호출: 조회 대상을 바꾸고 시트를 열어 표제부를 조회한다
+      window.showBldg = function (it) {
         target = it; cache = {}; state = {}; curTab = 'title';
-        closeSheet(); setExpanded(false);
+        setExpanded(false);
+        openBldg();
       };
+      // 정보창의 버튼: 닫은 시트를 다시 연다 (이미 조회한 결과는 다시 부르지 않음)
       window.openBldg = openBldg;
     })();
 
