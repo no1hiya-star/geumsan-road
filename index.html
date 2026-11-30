@@ -128,17 +128,19 @@
     }
     /* ===== 건축물대장 바텀시트 ===== */
     .bldg-open-btn {
-      margin-top: 8px;
-      width: 100%;
-      min-height: 44px;
-      padding: 10px 14px;
+      margin-top: 6px;
+      width: auto;
+      min-height: 32px;
+      padding: 6px 12px;
       border: 0;
-      border-radius: 8px;
+      border-radius: 6px;
       background: #0f172a;
       color: #fff;
-      font: 700 16px/1.25 sans-serif;
+      font: 700 13px/1.2 sans-serif;
       cursor: pointer;
-      display: block;
+      display: inline-block;
+      box-sizing: border-box;
+      max-width: 100%;
     }
     .bldg-open-btn:active { background: #1e293b; }
 
@@ -323,7 +325,7 @@
 </head>
 <body>
   <div id="banner" role="status" aria-live="polite">
-    출동길라잡이 · 공공데이터 참고용 안내
+    출동길라잡이 · 공공데이터 기준 참고
     <small>위치정보는 전방 도로 감시용으로 기기 내에만 임시 저장되며, 실제 도로 여건을 우선 확인하세요</small>
   </div>
   <div id="centerPopup" role="alert" aria-live="assertive"></div>
@@ -349,7 +351,7 @@
   </div>
 
   <div id="legend" aria-label="도로 폭 색상 범례">
-    <b>도로 폭 (공공데이터 참고용)</b><br>
+    <b>도로 폭 (공공데이터 기준 참고)</b><br>
     <div class="lgRow">
       <span><i style="background:#e11d48"></i>위험<br>2m 이하</span>
       <span><i style="background:#eab308"></i>경계<br>3m 이하</span>
@@ -822,7 +824,7 @@ function initMap() {
                 : '';
               infoWin.setContent(`<div style="padding:6px 8px;font-size:12px;">` +
                 `<b>${it.rn || '도로명 없음'}</b><br>도로폭: <b>${isNaN(it.bt) ? '정보 없음' : it.bt + ' m'}</b>${vLine}<br>${it.rbp || ''}` +
-                `<div style="margin-top:4px;color:#64748b;font-size:11px;">공공데이터 기준 참고용 · 현장 여건 우선 확인</div></div>`);
+                `<div style="margin-top:4px;color:#64748b;font-size:11px;">공공데이터 기준 참고</div></div>`);
               infoWin.setPosition(ev.latLng);
               infoWin.open(map);
             });
@@ -1268,7 +1270,7 @@ function initMap() {
           `도로폭: <b>${btTxt}</b><br>` +
           `${v.name} 전폭 <b>${fmtMm(v.widthMm)}m</b> · 축간거리 <b>${fmtMm(v.wheelbaseMm)}m</b><br>` +
           `판정: <b>${s.verdict}</b>${s.limit > 0 ? ` · 통과 한계 축간거리 ${s.limit.toFixed(2)}m` : ''}` +
-          `<div style="margin-top:4px;color:#64748b;font-size:11px;">공공데이터 기준 참고용 · 현장 여건 우선 확인</div></div>`;
+          `<div style="margin-top:4px;color:#64748b;font-size:11px;">공공데이터 기준 참고</div></div>`;
         showHazardMarker(s.lat, s.lng, badge, infoHtml, s.cls);
       } else {
         clearHazardMarker();
@@ -1384,7 +1386,7 @@ function initMap() {
       if (props.pipe_diameter_mm !== null && props.pipe_diameter_mm !== undefined) spec.push('관경 ' + props.pipe_diameter_mm + 'mm');
       if (spec.length) addLine(spec.join(' · '));
       if (props.remark) addLine('비고: ' + props.remark);
-      addLine('공공데이터 기준 참고용 · 현장 상태 우선 확인', false, true);
+      addLine('공공데이터 기준 참고', false, true);
 
       if (lat !== undefined && lng !== undefined) {
         const title = encodeURIComponent(props.name || label);
@@ -1557,15 +1559,13 @@ function initMap() {
       ob.type = 'button';
       ob.textContent = '🏢 건축물대장';
       ob.onclick = () => {
-        try { window.openBldg(); } catch (e) { console.warn(e); }
+        try { window.showBldg(it); } catch (e) { console.warn('건축물대장 열기 실패', e); }
       };
       box.appendChild(ob);
 
       infoWin.setContent(box);
       infoWin.open(map, destMarker);
       resultsEl.style.display = 'none';
-
-      try { window.showBldg(it); } catch (e) { console.warn('건축물대장 열기 실패', e); }
 
       // 상단 배너와 하단 건축물대장 시트를 제외한 실제 지도 가시 영역의 세로 중앙에 정렬
       requestAnimationFrame(() => {
