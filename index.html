@@ -1418,7 +1418,9 @@ function gotoPlace(it) {
   else { destMarker.setPosition(ll); destMarker.setMap(map); }
 
   if (typeof setTrackMode === 'function') setTrackMode('none');
-  if (typeof infoWin.setDisableAutoPan === 'function') infoWin.setDisableAutoPan(true);
+  if (infoWin && typeof infoWin.setDisableAutoPan === 'function') {
+    infoWin.setDisableAutoPan(true);
+  }
 
   map.setLevel(3);
   map.setCenter(ll);
@@ -1447,6 +1449,27 @@ function gotoPlace(it) {
   resultsEl.style.display = 'none';
 
   try { window.showBldg(it); } catch (e) { console.warn('건축물대장 열기 실패', e); }
+
+  // 상단 배너와 하단 건축물대장 시트를 제외한 '보이는 지도 영역'의 세로 중앙에 맞추기
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      if (!map) return;
+      map.relayout();
+      map.setCenter(ll);
+
+      const bannerEl = document.getElementById('banner');
+      const sheetEl = document.getElementById('bldgSheet');
+      const topH = bannerEl ? bannerEl.getBoundingClientRect().height : 0;
+      const sheetOpen = sheetEl && sheetEl.classList.contains('open');
+      const bottomH = sheetOpen ? sheetEl.getBoundingClientRect().height : 0;
+
+      // 전체 화면 중앙(50%)과 보이는 영역 중앙((topH + (vh - bottomH)) / 2)의 차이만큼 지도 이동
+      const vh = window.innerHeight;
+      const visibleCenterY = (topH + (vh - bottomH)) / 2;
+      const dy = Math.round(visibleCenterY - vh / 2);
+      if (dy !== 0) map.panBy(0, -dy);
+    }, 60);
+  });
 }
 
     // ===== 건축물대장 (건축HUB) =====
