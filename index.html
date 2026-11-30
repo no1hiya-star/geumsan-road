@@ -1463,7 +1463,7 @@ function initMap() {
       if (!location.protocol.startsWith('http') || facLoading) return;
       facLoading = true;
       fetch('./manifest.json').then(r => r.ok ? r.json() : null).then(m => {
-        if (Array.isArray(m) && m.length && m[0].bbox) { facManifest = m; ensureFacRegions(); }
+        if (Array.isArray(m) && m.length && m[0].bbox) { facManifest = m.filter(r => r.code !== '44710'); loadFacOld(); ensureFacRegions(); }
         else loadFacOld();
       }).catch(loadFacOld);
     }
@@ -1474,9 +1474,10 @@ function initMap() {
       const pad = 0.01;
       facManifest.forEach(r => {
         const key = r.kind + '/' + r.code;
-        if (facLoaded.has(key) || !r.bbox) return;
-        const [s, w, n, e] = r.bbox;
-        if (n < sw.getLat() - pad || s > ne.getLat() + pad || e < sw.getLng() - pad || w > ne.getLng() + pad) return;
+        if (facLoaded.has(key) || !(r.boxes || r.bbox)) return;
+        const hit = (r.boxes || [r.bbox]).some(([s, w, n, e]) =>
+          !(n < sw.getLat() - pad || s > ne.getLat() + pad || e < sw.getLng() - pad || w > ne.getLng() + pad));
+        if (!hit) return;
         facLoaded.add(key);
         const hy = r.kind === 'hydrants';
         loadFacFile('./' + key + '.geojson', hy ? ICON_HYDRANT : ICON_DEVICE, hy ? '소화전' : '비상소화장치').then(ok => {
