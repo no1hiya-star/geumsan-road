@@ -5,7 +5,6 @@
   <title>출동길라잡이</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="icon" href="data:," />
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -94,7 +93,7 @@
     #results .item { padding: 11px 14px; border-bottom: 1px solid #e2e8f0; font-size: 15px; cursor: pointer; }
     #results .item small { display: block; color: #64748b; font-size: 12px; margin-top: 2px; }
     #results .empty { padding: 14px; color: #64748b; font-size: 14px; }
-    #windy {
+    #windy { 
       position: fixed;
       top: var(--banner-height, 68px);
       left: 0;
@@ -128,8 +127,7 @@
       background: rgba(15,23,42,.92); color: #fff; font: 700 11px/1.2 sans-serif;
       white-space: nowrap;
     }
-
-    /* ===== 건축물대장 바텀시트 ===== */
+ /* ===== 건축물대장 바텀시트 ===== */
     .bldg-open-btn {
       margin-top: 8px;
       width: 100%;
@@ -349,8 +347,25 @@
     <button id="northBtn">🧭 북쪽 고정</button>
     <button id="satBtn">🛰️ 위성지도</button>
     <button id="facBtn">🧯 용수시설</button>
+    <button id="bldgBtn">🏢 건축물대장</button>
     <span id="soundSlot" data-reserved="sound-control"></span>
     <button id="windBtn">🌬 기상</button>
+  </div>
+
+  <div id="bldgSheet" role="dialog" aria-label="건축물대장">
+    <div id="bldgHandleArea">
+      <div id="bldgHandleBar"></div>
+      <div id="bldgSheetHeader">
+        <button id="bldgTitleBtn" type="button"></button>
+        <div id="bldgHeaderActions">
+          <button id="bldgExpandBtn" class="bldg-ctl-btn" type="button" aria-label="펼치기">▲</button>
+          <button id="bldgClose" class="bldg-ctl-btn" type="button" aria-label="닫기">✕</button>
+        </div>
+      </div>
+    </div>
+    <div id="bldgTabs"></div>
+    <div id="bldgBody"></div>
+    <div id="bldgFooter">건축물대장 기준 · 참고용</div>
   </div>
 
   <div id="windy">
@@ -366,27 +381,6 @@
     </div>
     <iframe id="windFrame" title="Windy"></iframe>
   </div>
-
-  <!-- 건축물대장 바텀시트 -->
-  <section id="bldgSheet" aria-label="건축물대장 조회">
-    <div id="bldgHandleArea">
-      <div id="bldgHandleBar"></div>
-      <div id="bldgSheetHeader">
-        <button id="bldgTitleBtn" type="button" title="눌러서 크기 조절">건축물대장</button>
-        <div id="bldgHeaderActions">
-          <button id="bldgExpandBtn" class="bldg-ctl-btn" type="button">넓게</button>
-          <button id="bldgCloseBtn" class="bldg-ctl-btn" type="button" aria-label="닫기">닫기</button>
-        </div>
-      </div>
-    </div>
-    <div id="bldgTabs" role="tablist">
-      <button id="tabTitle" class="bldg-tab active" type="button" role="tab" aria-selected="true" data-op="title">표제부</button>
-      <button id="tabRecap" class="bldg-tab" type="button" role="tab" aria-selected="false" data-op="recap">총괄표제부</button>
-      <button id="tabFloor" class="bldg-tab" type="button" role="tab" aria-selected="false" data-op="floor">층별개요</button>
-    </div>
-    <div id="bldgBody"></div>
-    <div id="bldgFooter">건축물대장 기준 · 참고용</div>
-  </section>
 
   <script>
     // ===== 설정 =====
@@ -1419,545 +1413,304 @@ window.addEventListener('resize', updateWindyPosition);
     }
 
     function gotoPlace(it) {
-      resetBuildingSession();
       const ll = new kakao.maps.LatLng(it.y, it.x);
-      setTrackMode('none');
-      if (mapRotation !== 0) applyMapRotation(0, true);
-      if (map) {
-        map.relayout();
-        map.setLevel(3);
-        map.setCenter(ll);
-      }
       if (!destMarker) destMarker = new kakao.maps.Marker({ position: ll, map });
       else { destMarker.setPosition(ll); destMarker.setMap(map); }
-      if (map) {
-        setTimeout(() => {
-          if (!map) return;
-          map.relayout();
-          map.setCenter(ll);
-          if (destMarker) destMarker.setPosition(ll);
-        }, 80);
-      }
+      setTrackMode('none');
+      map.setCenter(ll); map.setLevel(3);
       const box = document.createElement('div');
-      box.style.cssText = 'padding:8px 10px;font-size:13px;min-width:190px;';
+      box.style.cssText = 'padding:6px 8px;font-size:12px;';
       const b = document.createElement('b'); b.textContent = it.name; box.appendChild(b);
       box.appendChild(document.createElement('br')); box.appendChild(document.createTextNode(it.sub));
-
-      const bldgBtn = document.createElement('button');
-      bldgBtn.type = 'button';
-      bldgBtn.className = 'bldg-open-btn';
-      bldgBtn.textContent = '건축물대장';
-      bldgBtn.addEventListener('click', ev => {
-        ev.stopPropagation();
-        openBuildingSheet(it);
-      });
-      box.appendChild(bldgBtn);
-
+      window.setBldgTarget(it);
+      const ob = document.createElement('button'); ob.className = 'bldg-open-btn'; ob.type = 'button';
+      ob.textContent = '🏢 건축물대장'; ob.onclick = () => window.openBldg(); box.appendChild(ob);
       infoWin.setContent(box); infoWin.open(map, destMarker);
       resultsEl.style.display = 'none';
     }
 
-    // ===== 건축물대장 조회 (바텀시트 + 3탭 지연 조회 + 메모리 캐시) =====
-    // 배포한 Cloudflare Worker 주소로 바꿔 주세요 (끝에 / 없이).
-    // 아래 값을 그대로 두면 건축물 정보 조회는 건너뛰고, 나머지 기능은 평소처럼 동작합니다.
-    const BLDG_PROXY = 'https://still-waterfall-74f1.misty-mode-cd77.workers.dev';
-
-    // 검색 결과에서 법정동코드·번지를 얻는다. 장소 검색 결과는 지번주소로 한 번 더 조회해서 얻는다.
-    function resolveLot(it, cb) {
-      if (it.lot && it.lot.b && it.lot.bun) { cb(it.lot); return; }
-      if (!it.addr) { cb(null); return; }
-      new kakao.maps.services.Geocoder().addressSearch(it.addr, (res, st) => {
-        const a = st === kakao.maps.services.Status.OK && res[0] && res[0].address;
-        cb(a ? { b: a.b_code, bun: a.main_address_no, ji: a.sub_address_no, san: a.mountain_yn } : null);
-      });
-    }
-
-    const bldgSheetEl = document.getElementById('bldgSheet');
-    const bldgTitleBtn = document.getElementById('bldgTitleBtn');
-    const bldgExpandBtn = document.getElementById('bldgExpandBtn');
-    const bldgCloseBtn = document.getElementById('bldgCloseBtn');
-    const bldgBodyEl = document.getElementById('bldgBody');
-    const bldgTabEls = Array.from(document.querySelectorAll('.bldg-tab'));
-
-    let bldgSessionSeq = 0;
-    let currentPlaceItem = null;
-    let currentLotPromise = null;
-    let activeOp = 'title';
-    let sheetExpanded = false;
-    // 탭별 캐시: { title: { status, items, total }, recap: ..., floor: ... }
-    let tabCache = Object.create(null);
-
-    function setSheetExpanded(exp) {
-      sheetExpanded = !!exp;
-      bldgSheetEl.style.height = '';
-      bldgSheetEl.classList.toggle('expanded', sheetExpanded);
-      bldgExpandBtn.textContent = sheetExpanded ? '낮게' : '넓게';
-    }
-
-    function setActiveTabUI(op) {
-      activeOp = op;
-      bldgTabEls.forEach(btn => {
-        const isSel = btn.dataset.op === op;
-        btn.classList.toggle('active', isSel);
-        btn.setAttribute('aria-selected', isSel ? 'true' : 'false');
-      });
-    }
-
-    function resetBuildingSession() {
-      bldgSessionSeq++;
-      currentPlaceItem = null;
-      currentLotPromise = null;
-      tabCache = Object.create(null);
-      setActiveTabUI('title');
-      setSheetExpanded(false);
-      bldgBodyEl.textContent = '';
-      bldgSheetEl.classList.remove('open');
-    }
-
-    function closeBuildingSheet() {
-      setSheetExpanded(false);
-      bldgSheetEl.classList.remove('open');
-    }
-
-    function showStatusMessage(text, isError) {
-      bldgBodyEl.textContent = '';
-      const box = document.createElement('div');
-      box.className = 'bldg-status' + (isError ? ' err' : '');
-      box.textContent = text;
-      bldgBodyEl.appendChild(box);
-    }
-
-    function coordToLot(x, y) {
-      return new Promise(resolve => {
-        if (!kakao.maps || !kakao.maps.services) { resolve(null); return; }
-        new kakao.maps.services.Geocoder().coord2Address(x, y, (res, st) => {
-          const a = st === kakao.maps.services.Status.OK && res[0] && res[0].address;
-          resolve(a ? { b: a.b_code, bun: a.main_address_no, ji: a.sub_address_no, san: a.mountain_yn } : null);
-        });
-      });
-    }
-
-    function ensureLotResolved(placeItem) {
-      if (currentLotPromise) return currentLotPromise;
-      currentLotPromise = new Promise(resolve => {
-        resolveLot(placeItem, async lot => {
-          if (lot && /^\d{10}$/.test(lot.b || '') && lot.bun) {
-            resolve(lot);
-            return;
-          }
-          if (placeItem && isFinite(placeItem.x) && isFinite(placeItem.y)) {
-            const cLot = await coordToLot(placeItem.x, placeItem.y);
-            if (cLot && /^\d{10}$/.test(cLot.b || '') && cLot.bun) {
-              resolve(cLot);
-              return;
-            }
-          }
-          resolve(null);
-        });
-      });
-      return currentLotPromise;
-    }
-
-    function openBuildingSheet(placeItem) {
-      const samePlace = currentPlaceItem === placeItem;
-      if (!samePlace) {
-        bldgSessionSeq++;
-        currentPlaceItem = placeItem;
-        currentLotPromise = null;
-        tabCache = Object.create(null);
-        setActiveTabUI('title');
-        setSheetExpanded(false);
-      }
-      bldgTitleBtn.textContent = (placeItem && placeItem.name) ? placeItem.name : '건축물대장';
-      bldgSheetEl.classList.add('open');
-      loadTabData(activeOp, bldgSessionSeq);
-    }
-
-    async function loadTabData(op, seq) {
-      setActiveTabUI(op);
-      bldgBodyEl.scrollTop = 0;
-
-      if (tabCache[op]) {
-        const cached = tabCache[op];
-        if (cached.status === 'done') {
-          renderTabContent(op, cached.items, cached.total);
-        } else {
-          showStatusMessage(cached.message, cached.isError);
-        }
-        return;
-      }
-
-      if (!BLDG_PROXY || BLDG_PROXY.indexOf('여기에') >= 0) {
-        const msg = '건축물대장 프록시 주소가 아직 설정되지 않았어요.';
-        tabCache[op] = { status: 'message', message: msg, isError: true };
-        if (seq === bldgSessionSeq && activeOp === op) showStatusMessage(msg, true);
-        return;
-      }
-
-      showStatusMessage('건축물대장 조회 중...', false);
-
-      const lot = await ensureLotResolved(currentPlaceItem);
-      if (seq !== bldgSessionSeq) return;
-
-      if (!lot) {
-        const msg = '지번 정보를 찾지 못했어요.';
-        tabCache[op] = { status: 'message', message: msg, isError: true };
-        if (activeOp === op) showStatusMessage(msg, true);
-        return;
-      }
-
-      const queryProxy = async (targetOp, targetLot) => {
-        const params = new URLSearchParams({
-          op: targetOp,
-          sigunguCd: targetLot.b.slice(0, 5),
-          bjdongCd: targetLot.b.slice(5),
-          platGbCd: targetLot.san === 'Y' ? '1' : '0',
-          bun: targetLot.bun,
-          ji: targetLot.ji || '0',
-          numOfRows: targetOp === 'floor' ? '200' : '100'
-        });
-        const res = await fetch(BLDG_PROXY + '/?' + params.toString());
-        return await res.json();
+    // ===== 건축물대장 (건축HUB) =====
+    // 정보창의 "🏢 건축물대장" 버튼 또는 아래 버튼줄의 "🏢 건축물대장"을 누르면 아래에서 시트가 올라옵니다.
+    // 탭(표제부 / 총괄표제부 / 층별개요)은 처음 누를 때만 조회하고, 같은 건물에서는 결과를 보관해 다시 부르지 않습니다.
+    (function () {
+      // 배포한 Cloudflare Worker 주소 (끝에 / 없이)
+      const PROXY = 'https://still-waterfall-74f1.misty-mode-cd77.workers.dev';
+      const TABS = [
+        { op: 'title', label: '표제부' },
+        { op: 'recap', label: '총괄표제부' },
+        { op: 'floor', label: '층별개요' }
+      ];
+      const EMPTY_MSG = {
+        title: '건축물대장 정보가 없어요. 건물이 없는 지번일 수 있어요.',
+        recap: '총괄표제부가 없어요. 한 대지에 건물이 한 동이면 총괄표제부가 없는 게 정상이에요.',
+        floor: '층별 정보가 없어요.'
       };
 
-      try {
-        let data = await queryProxy(op, lot);
-        if (seq !== bldgSessionSeq) return;
+      let target = null;      // 마지막으로 선택한 검색 결과
+      let cache = {};         // 탭(op)별 조회 성공 결과 { items, total }
+      let state = {};         // 탭(op)별 상태: 'loading' 또는 { error }
+      let curTab = 'title';
 
-        if (!data || !data.ok) {
-          console.warn('건축물대장 조회 오류 (' + op + ')', data);
-          const msg = '건축물대장 정보를 가져오지 못했어요.';
-          tabCache[op] = { status: 'message', message: msg, isError: true };
-          if (activeOp === op) showStatusMessage(msg, true);
-          return;
-        }
-
-        let list = Array.isArray(data.items) ? data.items : [];
-
-        // 1) 좌표 기반 지번으로 재시도 (검색 지번과 실제 건물 필지가 다를 때 대비)
-        if (list.length === 0 && currentPlaceItem && isFinite(currentPlaceItem.x) && isFinite(currentPlaceItem.y)) {
-          const cLot = await coordToLot(currentPlaceItem.x, currentPlaceItem.y);
-          if (seq !== bldgSessionSeq) return;
-          if (cLot && /^\d{10}$/.test(cLot.b || '') && cLot.bun &&
-              (cLot.b !== lot.b || String(cLot.bun) !== String(lot.bun) || String(cLot.ji || '0') !== String(lot.ji || '0'))) {
-            const retryData = await queryProxy(op, cLot);
-            if (seq !== bldgSessionSeq) return;
-            if (retryData && retryData.ok && Array.isArray(retryData.items) && retryData.items.length > 0) {
-              data = retryData;
-              list = retryData.items;
-              currentLotPromise = Promise.resolve(cLot);
-            }
-          }
-        }
-
-        // 2) 표제부가 0건이면 같은 지번의 층별개요에서 동별 요약 자동 생성
-        if (list.length === 0 && op === 'title') {
-          let floorItems = (tabCache.floor && tabCache.floor.status === 'done') ? tabCache.floor.items : null;
-          if (!floorItems) {
-            const flrData = await queryProxy('floor', lot);
-            if (seq !== bldgSessionSeq) return;
-            if (flrData && flrData.ok && Array.isArray(flrData.items) && flrData.items.length > 0) {
-              floorItems = flrData.items;
-              console.log('건축물대장 [floor(자동보완)] items:', floorItems);
-              tabCache.floor = { status: 'done', items: floorItems, total: Number(flrData.total) || floorItems.length };
-            }
-          }
-          if (floorItems && floorItems.length > 0) {
-            list = buildTitleFallbackFromFloors(floorItems);
-            data = { ok: true, total: list.length, items: list };
-          }
-        }
-
-        console.log('건축물대장 [' + op + '] items:', list);
-
-        if (list.length === 0) {
-          const emptyMsg = op === 'recap'
-            ? '해당 없음(단독 건물은 총괄표제부가 없어요)'
-            : '조회된 건축물대장 정보가 없어요.';
-          tabCache[op] = { status: 'message', message: emptyMsg, isError: false };
-          if (activeOp === op) showStatusMessage(emptyMsg, false);
-          return;
-        }
-
-        const totalNum = Number(data.total) || list.length;
-        tabCache[op] = { status: 'done', items: list, total: totalNum };
-        if (activeOp === op) renderTabContent(op, list, totalNum);
-      } catch (err) {
-        console.warn('건축물대장 네트워크 오류 (' + op + ')', err);
-        if (seq !== bldgSessionSeq) return;
-        const msg = '건축물대장 조회 중 오류가 발생했어요.';
-        tabCache[op] = { status: 'message', message: msg, isError: true };
-        if (activeOp === op) showStatusMessage(msg, true);
-      }
-    }
-
-    function fmtNumPositive(v) {
-      if (v === null || v === undefined || v === '') return '';
-      const n = Number(v);
-      return isFinite(n) && n > 0 ? n.toLocaleString('ko-KR') : '';
-    }
-    function fmtCountZeroOk(v) {
-      if (v === null || v === undefined || v === '') return '';
-      const n = Number(v);
-      return isFinite(n) && n >= 0 ? n.toLocaleString('ko-KR') : '';
-    }
-    function fmtYmd(d) {
-      const s = String(d || '').trim();
-      return /^\d{8}$/.test(s) ? s.slice(0, 4) + '.' + s.slice(4, 6) + '.' + s.slice(6) : '';
-    }
-    function fmtPurpose(item) {
-      const main = item.mainPurpsCdNm ? String(item.mainPurpsCdNm).trim() : '';
-      const etc = item.etcPurps ? String(item.etcPurps).trim() : '';
-      if (main && etc && etc !== main) return main + ' (' + etc + ')';
-      return main || etc || '';
-    }
-    function appendRowIfValue(parent, label, value) {
-      if (!value) return;
-      const div = document.createElement('div');
-      div.className = 'bldg-row';
-      div.textContent = label + ': ' + value;
-      parent.appendChild(div);
-    }
-
-    function renderTabContent(op, list, total) {
-      bldgBodyEl.textContent = '';
-      if (op === 'title') renderTitleTab(list, total);
-      else if (op === 'recap') renderRecapTab(list, total);
-      else if (op === 'floor') renderFloorTab(list, total);
-    }
-
-    function buildTitleFallbackFromFloors(floorItems) {
-      const mapByDong = new Map();
-      floorItems.forEach(f => {
-        const key = (f.dongNm || f.bldNm || '주건축물').trim();
-        let entry = mapByDong.get(key);
-        if (!entry) {
-          entry = {
-            bldNm: f.bldNm || '',
-            dongNm: f.dongNm || '주건축물',
-            mainPurpsCdNm: f.mainPurpsCdNm || '',
-            etcPurps: f.etcPurps || '',
-            strctCdNm: f.strctCdNm || '',
-            grndFlrCnt: 0,
-            ugrndFlrCnt: 0,
-            totArea: 0,
-            _fromFloor: true
-          };
-          mapByDong.set(key, entry);
-        }
-        const gb = String(f.flrGbCdNm || '');
-        const no = Number(f.flrNo);
-        if (isFinite(no)) {
-          if (gb.indexOf('지하') >= 0 || no < 0) entry.ugrndFlrCnt = Math.max(entry.ugrndFlrCnt, Math.abs(no));
-          else entry.grndFlrCnt = Math.max(entry.grndFlrCnt, no);
-        }
-        const ar = Number(f.area);
-        if (isFinite(ar) && ar > 0) entry.totArea = +(entry.totArea + ar).toFixed(2);
-      });
-      return Array.from(mapByDong.values());
-    }
-
-    function renderTitleTab(list, total) {
-      const MAX = 100;
-      list.slice(0, MAX).forEach(b => {
-        const card = document.createElement('div');
-        card.className = 'bldg-card';
-
-        const title = document.createElement('div');
-        title.className = 'bldg-card-title';
-        title.textContent = [b.bldNm, b.dongNm].filter(Boolean).join(' ') || '건물';
-        card.appendChild(title);
-
-        const up = Number(b.grndFlrCnt) > 0 ? '지상 ' + Number(b.grndFlrCnt) + '층' : '';
-        const down = Number(b.ugrndFlrCnt) > 0 ? '지하 ' + Number(b.ugrndFlrCnt) + '층' : '';
-        const floors = [up, down].filter(Boolean).join(' / ');
-
-        const hhld = fmtNumPositive(b.hhldCnt);
-        const fmly = fmtNumPositive(b.fmlyCnt);
-        const ho = fmtNumPositive(b.hoCnt);
-        const units = [
-          hhld ? '세대 ' + hhld : '',
-          fmly ? '가구 ' + fmly : '',
-          ho ? '호 ' + ho : ''
-        ].filter(Boolean).join(' · ');
-
-        const ride = fmtNumPositive(b.rideUseElvtCnt);
-        const emgen = fmtNumPositive(b.emgenUseElvtCnt);
-        const elvt = [
-          ride ? '승용 ' + ride + '대' : '',
-          emgen ? '비상용 ' + emgen + '대' : ''
-        ].filter(Boolean).join(' · ');
-
-        appendRowIfValue(card, '주용도', fmtPurpose(b));
-        appendRowIfValue(card, '구조', b.strctCdNm ? String(b.strctCdNm) : '');
-        appendRowIfValue(card, '층수', floors);
-        appendRowIfValue(card, '연면적', fmtNumPositive(b.totArea) ? fmtNumPositive(b.totArea) + '㎡' : '');
-        appendRowIfValue(card, '건축면적', fmtNumPositive(b.archArea) ? fmtNumPositive(b.archArea) + '㎡' : '');
-        appendRowIfValue(card, '높이', fmtNumPositive(b.heit) ? fmtNumPositive(b.heit) + 'm' : '');
-        appendRowIfValue(card, '지붕구조', b.roofCdNm ? String(b.roofCdNm) : '');
-        appendRowIfValue(card, '세대·가구·호', units);
-        appendRowIfValue(card, '승강기', elvt);
-        appendRowIfValue(card, '사용승인일', fmtYmd(b.useAprDay));
-
-        bldgBodyEl.appendChild(card);
-      });
-
-      const rem = Math.max(total, list.length) - MAX;
-      if (rem > 0) {
-        const more = document.createElement('div');
-        more.className = 'bldg-more-note';
-        more.textContent = '외 ' + rem + '개 동이 더 있습니다.';
-        bldgBodyEl.appendChild(more);
-      }
-    }
-
-    function renderRecapTab(list, total) {
-      const MAX = 10;
-      list.slice(0, MAX).forEach(b => {
-        const card = document.createElement('div');
-        card.className = 'bldg-card';
-
-        const title = document.createElement('div');
-        title.className = 'bldg-card-title';
-        title.textContent = b.bldNm ? String(b.bldNm) : '총괄표제부';
-        card.appendChild(title);
-
-        const bcRat = fmtNumPositive(b.bcRat);
-        const vlRat = fmtNumPositive(b.vlRat);
-
-        const parkParts = [];
-        const indrAuto = fmtCountZeroOk(b.indrAutoUtcnt);
-        const indrMech = fmtCountZeroOk(b.indrMechUtcnt);
-        const oudrAuto = fmtCountZeroOk(b.oudrAutoUtcnt);
-        const oudrMech = fmtCountZeroOk(b.oudrMechUtcnt);
-        const totPk = fmtCountZeroOk(b.totPkngCnt);
-        if (totPk) parkParts.push('합계 ' + totPk + '대');
-        if (indrAuto) parkParts.push('옥내자주식 ' + indrAuto + '대');
-        if (indrMech) parkParts.push('옥내기계식 ' + indrMech + '대');
-        if (oudrAuto) parkParts.push('옥외자주식 ' + oudrAuto + '대');
-        if (oudrMech) parkParts.push('옥외기계식 ' + oudrMech + '대');
-
-        appendRowIfValue(card, '대지면적', fmtNumPositive(b.platArea) ? fmtNumPositive(b.platArea) + '㎡' : '');
-        appendRowIfValue(card, '건축면적', fmtNumPositive(b.archArea) ? fmtNumPositive(b.archArea) + '㎡' : '');
-        appendRowIfValue(card, '연면적', fmtNumPositive(b.totArea) ? fmtNumPositive(b.totArea) + '㎡' : '');
-        appendRowIfValue(card, '건폐율', bcRat ? bcRat + '%' : '');
-        appendRowIfValue(card, '용적률', vlRat ? vlRat + '%' : '');
-        appendRowIfValue(card, '주건축물 수', fmtNumPositive(b.mainBldCnt) ? fmtNumPositive(b.mainBldCnt) + '동' : '');
-        appendRowIfValue(card, '세대수', fmtNumPositive(b.hhldCnt) ? fmtNumPositive(b.hhldCnt) + '세대' : '');
-        appendRowIfValue(card, '주차 대수', parkParts.join(' · '));
-
-        bldgBodyEl.appendChild(card);
-      });
-
-      const rem = Math.max(total, list.length) - MAX;
-      if (rem > 0) {
-        const more = document.createElement('div');
-        more.className = 'bldg-more-note';
-        more.textContent = '외 ' + rem + '건이 더 있습니다.';
-        bldgBodyEl.appendChild(more);
-      }
-    }
-
-    function floorSortKey(item) {
-      const gb = String(item.flrGbCdNm || '');
-      const no = Number(item.flrNo);
-      const validNo = isFinite(no) ? Math.abs(no) : 9999;
-      if (gb.indexOf('지하') >= 0 || (isFinite(no) && no < 0)) {
-        return { group: 0, order: -validNo };
-      }
-      if (gb.indexOf('지상') >= 0 || (isFinite(no) && no >= 0)) {
-        return { group: 1, order: validNo };
-      }
-      return { group: 2, order: validNo };
-    }
-
-    function renderFloorTab(list) {
-      const sorted = list.slice().sort((a, b) => {
-        const ka = floorSortKey(a);
-        const kb = floorSortKey(b);
-        if (ka.group !== kb.group) return ka.group - kb.group;
-        return ka.order - kb.order;
-      });
-
-      sorted.forEach(f => {
-        const itemBox = document.createElement('div');
-        itemBox.className = 'bldg-flr-item';
-
-        const gbText = f.flrGbCdNm ? String(f.flrGbCdNm).trim() : '';
-        const noText = (f.flrNo !== undefined && f.flrNo !== null && String(f.flrNo).trim() !== '')
-          ? String(f.flrNo).trim() + '층'
-          : '';
-        const heading = [f.dongNm, gbText, noText].filter(Boolean).join(' ') || '층 정보';
-
-        const headEl = document.createElement('div');
-        headEl.className = 'bldg-flr-head';
-        headEl.textContent = heading;
-        itemBox.appendChild(headEl);
-
-        appendRowIfValue(itemBox, '용도', fmtPurpose(f));
-        appendRowIfValue(itemBox, '구조', f.strctCdNm ? String(f.strctCdNm) : '');
-        appendRowIfValue(itemBox, '면적', fmtNumPositive(f.area) ? fmtNumPositive(f.area) + '㎡' : '');
-
-        bldgBodyEl.appendChild(itemBox);
-      });
-    }
-
-    bldgTabEls.forEach(btn => {
-      btn.addEventListener('click', () => {
-        const op = btn.dataset.op;
-        if (!op || !currentPlaceItem) return;
-        loadTabData(op, bldgSessionSeq);
-      });
-    });
-
-    bldgExpandBtn.addEventListener('click', () => setSheetExpanded(!sheetExpanded));
-    bldgTitleBtn.addEventListener('click', () => setSheetExpanded(!sheetExpanded));
-    bldgCloseBtn.addEventListener('click', closeBuildingSheet);
-
-    (function initSheetDrag() {
+      const sheet = document.getElementById('bldgSheet');
       const handle = document.getElementById('bldgHandleArea');
-      let startY = 0;
-      let startHeight = 0;
-      let dragging = false;
+      const titleBtn = document.getElementById('bldgTitleBtn');
+      const expandBtn = document.getElementById('bldgExpandBtn');
+      const tabsEl = document.getElementById('bldgTabs');
+      const body = document.getElementById('bldgBody');
 
+      // ---- 작은 도구들 (API 값은 모두 textContent로만 넣는다) ----
+      function h(tag, cls, text) {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text !== undefined && text !== null && text !== '') e.textContent = text;
+        return e;
+      }
+      const pos = v => { const n = Number(v); return isFinite(n) && n > 0 ? n : 0; };
+      const num = (v, unit) => pos(v) ? pos(v).toLocaleString('ko-KR', { maximumFractionDigits: 2 }) + unit : '';
+      const date = d => /^\d{8}$/.test(d || '') ? d.slice(0, 4) + '.' + d.slice(4, 6) + '.' + d.slice(6) : '';
+      const join = (arr, sep) => arr.filter(Boolean).join(sep);
+      const useText = b => b.mainPurpsCdNm
+        ? (b.etcPurps && b.etcPurps !== b.mainPurpsCdNm ? b.mainPurpsCdNm + ' (' + b.etcPurps + ')' : b.mainPurpsCdNm)
+        : (b.etcPurps || '');
+      const households = b => join([
+        pos(b.hhldCnt) ? '세대 ' + pos(b.hhldCnt) : '',
+        pos(b.fmlyCnt) ? '가구 ' + pos(b.fmlyCnt) : '',
+        pos(b.hoCnt) ? '호 ' + pos(b.hoCnt) : ''
+      ], ' · ');
+
+      function row(parent, k, v) {
+        if (!v) return;
+        const r = h('div', 'bldg-row');
+        r.appendChild(h('b', '', k + ' '));
+        r.appendChild(document.createTextNode(v));
+        parent.appendChild(r);
+      }
+      function card(title, rows) {
+        const c = h('div', 'bldg-card');
+        c.appendChild(h('div', 'bldg-card-title', title));
+        rows.forEach(r => row(c, r[0], r[1]));
+        return c;
+      }
+
+      // ---- 탭별 표시 ----
+      function renderTitle(c) {
+        c.items.forEach((b, i) => {
+          const up = pos(b.grndFlrCnt) ? '지상 ' + pos(b.grndFlrCnt) + '층' : '';
+          const down = pos(b.ugrndFlrCnt) ? '지하 ' + pos(b.ugrndFlrCnt) + '층' : '';
+          body.appendChild(card(join([b.bldNm, b.dongNm], ' ') || ('건물 ' + (i + 1)), [
+            ['구분', b.mainAtchGbCdNm],
+            ['용도', useText(b)],
+            ['구조', b.strctCdNm],
+            ['층수', join([up, down], ' / ')],
+            ['연면적', num(b.totArea, '㎡')],
+            ['건축면적', num(b.archArea, '㎡')],
+            ['높이', num(b.heit, 'm')],
+            ['지붕구조', b.roofCdNm],
+            ['세대·가구·호', households(b)],
+            ['승강기', join([pos(b.rideUseElvtCnt) ? '승용 ' + pos(b.rideUseElvtCnt) + '대' : '', pos(b.emgenUseElvtCnt) ? '비상용 ' + pos(b.emgenUseElvtCnt) + '대' : ''], ' / ')],
+            ['사용승인', date(b.useAprDay)]
+          ]));
+        });
+      }
+
+      function renderRecap(c) {
+        c.items.forEach((b, i) => {
+          const parking = pos(b.indrMechUtcnt) + pos(b.indrAutoUtcnt) + pos(b.oudrMechUtcnt) + pos(b.oudrAutoUtcnt);
+          body.appendChild(card(b.bldNm || ('대지 ' + (i + 1)), [
+            ['용도', useText(b)],
+            ['동 수', join([pos(b.mainBldCnt) ? '주건축물 ' + pos(b.mainBldCnt) + '동' : '', pos(b.atchBldCnt) ? '부속 ' + pos(b.atchBldCnt) + '동' : ''], ' / ')],
+            ['대지면적', num(b.platArea, '㎡')],
+            ['건축면적', num(b.archArea, '㎡')],
+            ['연면적', num(b.totArea, '㎡')],
+            ['건폐율', num(b.bcRat, '%')],
+            ['용적률', num(b.vlRat, '%')],
+            ['세대·가구·호', households(b)],
+            ['주차', parking ? parking + '대' : ''],
+            ['사용승인', date(b.useAprDay)]
+          ]));
+        });
+      }
+
+      function renderFloor(c) {
+        const groups = [], idx = {};
+        c.items.forEach(f => {
+          const key = join([f.bldNm, f.dongNm], ' ');
+          if (!(key in idx)) { idx[key] = groups.length; groups.push({ key: key, list: [] }); }
+          groups[idx[key]].list.push(f);
+        });
+        // 위층 → 아래층 (옥탑이 맨 위, 지하는 아래)
+        const rank = f => {
+          const n = Number(f.flrNo) || 0, g = f.flrGbCdNm || '';
+          if (/지하/.test(g)) return -n;
+          if (/옥탑/.test(g)) return 1000 + n;
+          return n;
+        };
+        groups.forEach(g => {
+          g.list.sort((a, b) => rank(b) - rank(a));
+          if (groups.length > 1) body.appendChild(h('div', 'bldg-more-note', g.key || '(이름 없음)'));
+          g.list.forEach(f => {
+            const it = h('div', 'bldg-flr-item');
+            it.appendChild(h('div', 'bldg-flr-head', f.flrNoNm || join([f.flrGbCdNm, f.flrNo ? f.flrNo + '층' : ''], ' ') || '층'));
+            row(it, '용도', useText(f) || '미상');
+            row(it, '구조', f.strctCdNm);
+            row(it, '면적', num(f.area, '㎡'));
+            body.appendChild(it);
+          });
+        });
+      }
+
+      const RENDER = { title: renderTitle, recap: renderRecap, floor: renderFloor };
+
+      // ---- 화면 그리기 ----
+      function msg(text, retryOp) {
+        const m = h('div', 'bldg-status' + (retryOp ? ' err' : ''), text);
+        if (retryOp) {
+          m.appendChild(document.createElement('br'));
+          const b = h('button', 'bldg-ctl-btn', '다시 시도');
+          b.style.marginTop = '10px';
+          b.onclick = () => load(retryOp);
+          m.appendChild(b);
+        }
+        body.appendChild(m);
+      }
+
+      function paint() {
+        const op = curTab, c = cache[op], s = state[op];
+        body.textContent = '';
+        body.scrollTop = 0;
+        if (target && target.addr && target.addr !== target.name) body.appendChild(h('div', 'bldg-more-note', target.addr));
+        if (c) {
+          if (!c.items.length) msg(EMPTY_MSG[op]);
+          else {
+            RENDER[op](c);
+            if (Number(c.total) > c.items.length) body.appendChild(h('div', 'bldg-more-note', '전체 ' + c.total + '건 중 ' + c.items.length + '건만 표시했어요'));
+          }
+        } else if (s && s.error) {
+          msg(s.error, op);
+        } else {
+          msg('조회 중...');
+        }
+      }
+
+      function paintTabs() {
+        tabsEl.textContent = '';
+        TABS.forEach(t => {
+          const b = h('button', 'bldg-tab' + (t.op === curTab ? ' active' : ''), t.label);
+          b.onclick = () => showTab(t.op);
+          tabsEl.appendChild(b);
+        });
+      }
+
+      function showTab(op) {
+        curTab = op;
+        paintTabs();
+        if (cache[op] || state[op]) paint();
+        else load(op);
+      }
+
+      // ---- 주소 → 법정동코드·번지 ----
+      function resolveLot(it, cb) {
+        if (it._lot) { cb(it._lot); return; }
+        const done = lot => { if (lot) it._lot = lot; cb(lot); };
+        if (it.lot && it.lot.b && it.lot.bun) { done(it.lot); return; }
+        if (!it.addr) { cb(null); return; }
+        new kakao.maps.services.Geocoder().addressSearch(it.addr, (res, st) => {
+          const a = st === kakao.maps.services.Status.OK && res[0] && res[0].address;
+          done(a ? { b: a.b_code, bun: a.main_address_no, ji: a.sub_address_no, san: a.mountain_yn } : null);
+        });
+      }
+
+      // ---- 조회 ----
+      function fail(t, op, text) {
+        if (t !== target) return;
+        state[op] = { error: text };
+        if (curTab === op) paint();
+      }
+
+      function load(op) {
+        const t = target;
+        state[op] = 'loading';
+        paint();
+        resolveLot(t, async lot => {
+          if (t !== target) return;
+          if (!lot || !/^\d{10}$/.test(lot.b || '') || !lot.bun) { fail(t, op, '지번 정보를 찾지 못했어요'); return; }
+          const p = new URLSearchParams({
+            op: op,
+            sigunguCd: lot.b.slice(0, 5),
+            bjdongCd: lot.b.slice(5),
+            platGbCd: lot.san === 'Y' ? '1' : '0',
+            bun: lot.bun,
+            ji: lot.ji || '0'
+          });
+          if (op === 'floor') p.set('numOfRows', '200');
+          try {
+            const r = await fetch(PROXY + '/?' + p.toString());
+            const j = await r.json();
+            if (t !== target) return;
+            if (!j.ok) { console.warn('건축물대장 오류', op, j); fail(t, op, '건축물 정보를 가져오지 못했어요'); return; }
+            console.log('건축물대장', op, j.items);
+            cache[op] = { items: j.items, total: j.total };
+            delete state[op];
+            if (curTab === op) paint();
+          } catch (e) {
+            fail(t, op, '조회에 실패했어요. 네트워크를 확인해 주세요');
+          }
+        });
+      }
+
+      // ---- 시트 열고 닫기, 펼치기, 끌기 ----
+      function setExpanded(on) {
+        sheet.classList.toggle('expanded', on);
+        expandBtn.textContent = on ? '▼' : '▲';
+        expandBtn.setAttribute('aria-label', on ? '접기' : '펼치기');
+      }
+      const toggleExpanded = () => setExpanded(!sheet.classList.contains('expanded'));
+      const closeSheet = () => sheet.classList.remove('open');
+
+      function openBldg() {
+        if (!target) { alert('먼저 주소나 장소를 검색해서 선택해 주세요.'); return; }
+        titleBtn.textContent = target.name || target.addr || '건축물대장';
+        sheet.classList.add('open');
+        showTab(curTab);
+      }
+
+      titleBtn.onclick = toggleExpanded;
+      expandBtn.onclick = toggleExpanded;
+      document.getElementById('bldgClose').onclick = closeSheet;
+      document.getElementById('bldgBtn').onclick = openBldg;
+
+      // 손잡이 영역을 위아래로 끌어서 높이 조절 (그냥 누르면 펼침/접힘)
+      let dragY = null, dragH = 0, moved = false;
       handle.addEventListener('pointerdown', e => {
         if (e.target.closest('button')) return;
-        dragging = true;
-        startY = e.clientY;
-        startHeight = bldgSheetEl.getBoundingClientRect().height;
-        bldgSheetEl.classList.add('dragging');
-        handle.setPointerCapture(e.pointerId);
+        dragY = e.clientY; dragH = sheet.getBoundingClientRect().height; moved = false;
+        sheet.classList.add('dragging');
+        try { handle.setPointerCapture(e.pointerId); } catch (err) {}
       });
-
       handle.addEventListener('pointermove', e => {
-        if (!dragging) return;
-        const deltaY = startY - e.clientY;
-        const maxH = Math.floor(window.innerHeight * 0.86);
-        const minH = 140;
-        const nextH = Math.max(minH, Math.min(maxH, startHeight + deltaY));
-        bldgSheetEl.style.height = nextH + 'px';
+        if (dragY === null) return;
+        const dy = dragY - e.clientY;
+        if (Math.abs(dy) > 4) moved = true;
+        sheet.style.height = Math.max(240, Math.min(window.innerHeight * 0.86, dragH + dy)) + 'px';
       });
+      const endDrag = () => {
+        if (dragY === null) return;
+        const hgt = sheet.getBoundingClientRect().height;
+        dragY = null;
+        sheet.classList.remove('dragging');
+        sheet.style.height = '';
+        if (!moved) toggleExpanded();
+        else setExpanded(hgt > window.innerHeight * 0.55);
+      };
+      handle.addEventListener('pointerup', endDrag);
+      handle.addEventListener('pointercancel', endDrag);
 
-      function finishDrag(e) {
-        if (!dragging) return;
-        dragging = false;
-        bldgSheetEl.classList.remove('dragging');
-        const curH = bldgSheetEl.getBoundingClientRect().height;
-        const vh = window.innerHeight;
-        if (curH < vh * 0.18) {
-          closeBuildingSheet();
-        } else if (curH > vh * 0.56) {
-          setSheetExpanded(true);
-        } else {
-          setSheetExpanded(false);
-        }
-        if (handle.hasPointerCapture(e.pointerId)) {
-          handle.releasePointerCapture(e.pointerId);
-        }
-      }
-
-      handle.addEventListener('pointerup', finishDrag);
-      handle.addEventListener('pointercancel', finishDrag);
+      // 검색 결과를 선택할 때마다 호출: 조회 대상을 바꾸고 이전 결과는 비운다 (API는 부르지 않음)
+      window.setBldgTarget = function (it) {
+        target = it; cache = {}; state = {}; curTab = 'title';
+        closeSheet(); setExpanded(false);
+      };
+      window.openBldg = openBldg;
     })();
 
     document.getElementById('searchBtn').onclick = runSearch;
