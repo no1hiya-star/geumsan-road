@@ -1424,87 +1424,39 @@ function initMap() {
     }
 
     let facLoading = false;
-    let facManifest = null;
-    const facLoaded = new Set();
-
-    function addFacFeatures(d, icon, label) {
-      (d.features || []).forEach(f => {
-        if (!f.geometry || f.geometry.type !== 'Point') return;
-        const [x, y] = f.geometry.coordinates;
-        const pos = new kakao.maps.LatLng(y, x);
-        const el = makeFacEl(icon, label);
-        const m = new kakao.maps.CustomOverlay({ position: pos, xAnchor: 0.5, yAnchor: 0.5, zIndex: 5, content: el });
-        el.addEventListener('click', ev => {
-          ev.stopPropagation();
-          infoWin.setContent(infoBox(f.properties || {}, label, y, x));
-          infoWin.setPosition(pos);
-          infoWin.open(map);
-        });
-        facMarkers.push({ m, el, shown: false, lat: y, lng: x });
-      });
-    }
-
-    function loadFacFile(url, icon, label) {
-      return fetch(url).then(r => r.ok ? r.json() : null).then(d => {
-        if (!d) return false;
-        addFacFeatures(d, icon, label);
-        return true;
-      }).catch(() => false);
-    }
-
-    // 전국 소방용수: manifest.json(시군구별 파일 목록+범위)을 받아 화면에 걸친 시군구 파일만 불러옴
-    function loadFacOld() {
-      [['./hydrants_1.geojson', ICON_HYDRANT, '소화전'], ['./emergency_devices_1.geojson', ICON_DEVICE, '비상소화장치']].forEach(([url, icon, label]) => {
-        loadFacFile(url, icon, label).then(renderFacilities);
-      });
-    }
-
     function loadFacilities() {
       if (!location.protocol.startsWith('http') || facLoading) return;
       facLoading = true;
-      fetch('./manifest.json').then(r => r.ok ? r.json() : null).then(m => {
-        if (Array.isArray(m) && m.length && m[0].bbox) { facManifest = m.filter(r => r.code !== '44710'); loadFacOld(); ensureFacRegions(); }
-        else loadFacOld();
-      }).catch(loadFacOld);
-    }
-
-    function ensureFacRegions() {
-      if (!facManifest || !map || !facOn || map.getLevel() > FAC_MAX_LEVEL) return;
-      const bd = map.getBounds(), sw = bd.getSouthWest(), ne = bd.getNorthEast();
-      const pad = 0.01;
-      facManifest.forEach(r => {
-        const key = r.kind + '/' + r.code;
-        if (facLoaded.has(key) || !(r.boxes || r.bbox)) return;
-        const hit = (r.boxes || [r.bbox]).some(([s, w, n, e]) =>
-          !(n < sw.getLat() - pad || s > ne.getLat() + pad || e < sw.getLng() - pad || w > ne.getLng() + pad));
-        if (!hit) return;
-        facLoaded.add(key);
-        const hy = r.kind === 'hydrants';
-        loadFacFile('./' + key + '.geojson', hy ? ICON_HYDRANT : ICON_DEVICE, hy ? '소화전' : '비상소화장치').then(ok => {
-          if (!ok) facLoaded.delete(key);
-          renderFacilities();
-        });
-      });
-    }
-
-    function renderFacilities() {
-      if (!map) return;
-      const show = facOn && map.getLevel() <= FAC_MAX_LEVEL;
-      let sw = null, ne = null;
-      if (show) { const bd = map.getBounds(); sw = bd.getSouthWest(); ne = bd.getNorthEast(); }
-      const pad = 0.01;
-      facMarkers.forEach(o => {
-        if (o.el) o.el.style.transform = 'rotate(' + mapRotation + 'deg)';
-        const vis = show && o.lat >= sw.getLat() - pad && o.lat <= ne.getLat() + pad && o.lng >= sw.getLng() - pad && o.lng <= ne.getLng() + pad;
-        if (vis && !o.shown) { o.m.setMap(map); o.shown = true; }
-        else if (!vis && o.shown) { o.m.setMap(null); o.shown = false; }
+      [['./hydrants_1.geojson', ICON_HYDRANT, '소화전'], ['./emergency_devices_1.geojson', ICON_DEVICE, '비상소화장치']].forEach(([url, icon, label]) => {
+        fetch(url).then(r => r.ok ? r.json() : null).then(d => {
+          if (!d) return;
+          (d.features || []).forEach(f => {
+            if (!f.geometry || f.geometry.type !== 'Point') return;
+            const [x, y] = f.geometry.coordinates;
+            const pos = new kakao.maps.LatLng(y, x);
+            const el = makeFacEl(icon, label);
+            const m = new kakao.maps.CustomOverlay({ position: pos, xAnchor: 0.5, yAnchor: 0.5, zIndex: 5, content: el });
+            el.addEventListener('click', ev => {
+              ev.stopPropagation();
+              infoWin.setContent(infoBox(f.properties || {}, label, y, x));
+              infoWin.setPosition(pos);
+              infoWin.open(map);
+            });
+            facMarkers.push({ m, el, shown: false });
+          });
+          updateFacilities();
+        }).catch(() => {});
       });
     }
 
     function updateFacilities() {
       if (!map) return;
-      ensureFacRegions();
-      renderFacilities();
+      const show = facOn && map.getLevel() <= FAC_MAX_LEVEL;
+      facMarkers.forEach(o => {
+        if (o.el) o.el.style.transform = 'rotate(' + mapRotation + 'deg)';
+        if (show && !o.shown) { o.m.setMap(map); o.shown = true; }
+        else if (!show && o.shown) { o.m.setMap(null); o.shown = false; }
+      });
     }
 
     function startWatch(high) {
@@ -1605,15 +1557,13 @@ function initMap() {
       ob.type = 'button';
       ob.textContent = '🏢 건축물대장';
       ob.onclick = () => {
-        try { window.openBldg(); } catch (e) { console.warn(e); }
+        try { window.showBldg(it); } catch (e) { console.warn('건축물대장 열기 실패', e); }
       };
       box.appendChild(ob);
 
       infoWin.setContent(box);
       infoWin.open(map, destMarker);
       resultsEl.style.display = 'none';
-
-      try { window.showBldg(it); } catch (e) { console.warn('건축물대장 열기 실패', e); }
 
       // 상단 배너와 하단 건축물대장 시트를 제외한 실제 지도 가시 영역의 세로 중앙에 정렬
       requestAnimationFrame(() => {
