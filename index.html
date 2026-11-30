@@ -372,8 +372,6 @@
     <button id="facBtn" type="button" aria-label="소방용수시설 표시 전환">🧯 용수시설</button>
     <button id="soundBtn" type="button" aria-label="위험 구간 경고음 켜기 또는 끄기">🔇 경고음</button>
     <button id="windBtn" type="button" aria-label="기상 정보 보기">🌬 기상</button>
-    <button id="clearPosBtn" type="button" aria-label="기기에 저장된 마지막 위치 삭제">🗑️ 위치삭제</button>
-  </div>
 
   <div id="windy" role="dialog" aria-label="Windy 기상 지도">
     <div class="top">
@@ -649,7 +647,7 @@
       document.head.appendChild(s);
     }
 
-    function initMap() {
+function initMap() {
       const saved = loadSavedPos();
       const startPos = saved || { lat: 36.107, lng: 127.488 };
       map = new kakao.maps.Map(document.getElementById('map'), {
@@ -659,7 +657,6 @@
       infoWin = new kakao.maps.InfoWindow({ removable: true, zIndex: 20 });
       kakao.maps.event.addListener(map, 'idle', () => { updateVisible(); updateFacilities(); });
       kakao.maps.event.addListener(map, 'dragstart', () => setTrackMode('none'));
-      setBanner('', '지도 준비됨', '위치와 도로 데이터를 불러오는 중...');
 
       if (saved) {
         placeOrMoveTruck(startPos.lat, startPos.lng, 30, false);
@@ -988,10 +985,6 @@
       lastSave = now;
       try { localStorage.setItem(SAVE_KEY, JSON.stringify({ lat, lng, t: now })); } catch (e) {}
     }
-    document.getElementById('clearPosBtn').addEventListener('click', () => {
-      try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
-      setBanner('ok', '기기에 저장된 마지막 위치를 삭제했습니다', '실시간 GPS 위치 추적은 계속 유지됩니다', true);
-    });
 
     function blendAngle(a, b, w) {
       const d = ((b - a + 540) % 360) - 180;
