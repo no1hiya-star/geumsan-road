@@ -1292,12 +1292,6 @@
       savePos(lat, lng);
       ensureTilesForBox(lng - TILE_EDGE, lat - TILE_EDGE, lng + TILE_EDGE, lat + TILE_EDGE);
       checkAhead(lat, lng, accuracy, spd);
-      if (typeof activeRouteDest !== 'undefined' && activeRouteDest && typeof runRouteGuidance === 'function') {
-        if (!window._lastRouteAutoAt || Date.now() - window._lastRouteAutoAt > 8000) {
-          window._lastRouteAutoAt = Date.now();
-          runRouteGuidance(activeRouteDest);
-        }
-      }
     }
     setInterval(() => {
       syncMapRotation();
@@ -1790,16 +1784,30 @@
       ob.className = 'bldg-open-btn';
       ob.type = 'button';
       ob.textContent = '🏢 건축물대장';
-      ob.onclick = () => {
+      ob.onclick = ev => {
+        ev.stopPropagation();
         try { window.showBldg(it); } catch (e) { console.warn('건축물대장 열기 실패', e); }
       };
       box.appendChild(ob);
+
+      const rvb = document.createElement('button');
+      rvb.className = 'bldg-open-btn';
+      rvb.type = 'button';
+      rvb.style.background = '#0284c7';
+      rvb.textContent = '📷 로드뷰';
+      rvb.onclick = ev => {
+        ev.stopPropagation();
+        if (typeof window.openRoadviewAt === 'function') {
+          window.openRoadviewAt(ll);
+        }
+      };
+      box.appendChild(rvb);
 
       const rb = document.createElement('button');
       rb.className = 'bldg-open-btn';
       rb.type = 'button';
       rb.style.background = '#2563eb';
-      rb.textContent = '🧭 경로 · 병목 탐색';
+      rb.textContent = '🧭 출동경로';
       rb.onclick = ev => {
         ev.stopPropagation();
         runRouteGuidance(it);
@@ -1809,9 +1817,6 @@
       infoWin.setContent(box);
       infoWin.open(map, destMarker);
       resultsEl.style.display = 'none';
-      if (typeof runRouteGuidance === 'function') {
-        runRouteGuidance(it);
-      }
 
       // 상단 배너와 하단 건축물대장 시트를 제외한 실제 지도 가시 영역의 세로 중앙에 정렬
       requestAnimationFrame(() => {
@@ -1834,10 +1839,11 @@
       });
     }
 
-    // ===== 실시간 경로 탐색 및 경로 상 병목 판정 (기존 조건 로직 재사용) =====
+    // ===== 출동경로 탐색 및 경로 위 협소·코너 판정 (기존 조건 로직 재사용) =====
     const ROUTE_API_BASE = 'https://still-waterfall-74f1.misty-mode-cd77.workers.dev/route';
-    const ROUTE_CORRIDOR_M = 12;   // 경로 선 좌우 이 거리 안의 협소 도로/노드를 병목 후보로 검사 (m)
-    const ROUTE_STEP_M = 15;       // 경로 좌표를 훑는 샘플링 간격 (m)
+    const ROUTE_ON_PATH_M = 4.5;   // 실제 최적경로 선 위(좌우 4.5m 이내)에 걸리는 구간만 판정
+    const ROUTE_ALIGN_DEG = 38;    // 경로 진행 방향과 38도 이내로 일치하는 도로만 판정 (교차 옆길 제외)
+    const ROUTE_STEP_M = 8;        // 경로 선을 훑는 간격 (m)
 
     let routePolyline = null;
     let routeMarkers = [];
@@ -1882,30 +1888,44 @@
       }
     }
 
-    function sampleRoutePoints(path, stepM) {
+    // 경로 폴리라인을 일정 간격으로 보간하면서 각 지점의 진행 방위각(dir)과 누적거리(cumDist) 계산
+    function interpolateRoutePoints(path, stepM) {
       if (!Array.isArray(path) || path.length === 0) return [];
-      const sampled = [{ lat: path[0].lat, lng: path[0].lng, cumDist: 0 }];
+      const out = [];
       let cum = 0;
-      let acc = 0;
 
-      for (let i = 1; i < path.length; i++) {
-        const prev = path[i - 1];
-        const curr = path[i];
-        const segLen = dist(prev.lat, prev.lng, curr.lat, curr.lng);
+      for (let i = 0; i < path.length - 1; i++) {
+        const a = path[i];
+        const b = path[i + 1];
+        const segLen = dist(a.lat, a.lng, b.lat, b.lng);
         if (segLen <= 0.1) continue;
-        cum += segLen;
-        acc += segLen;
-        if (acc >= stepM || i === path.length - 1) {
-          sampled.push({ lat: curr.lat, lng: curr.lng, cumDist: cum });
-          acc = 0;
+        const dir = bearing(a.lat, a.lng, b.lat, b.lng);
+        const steps = Math.max(1, Math.ceil(segLen / stepM));
+        for (let s = 0; s < steps; s++) {
+          const t = s / steps;
+          out.push({
+            lat: a.lat + (b.lat - a.lat) * t,
+            lng: a.lng + (b.lng - a.lng) * t,
+            cumDist: cum + segLen * t,
+            dir
+          });
         }
+        cum += segLen;
       }
-      return sampled;
+      const last = path[path.length - 1];
+      const prev = path.length >= 2 ? path[path.length - 2] : last;
+      out.push({
+        lat: last.lat,
+        lng: last.lng,
+        cumDist: cum,
+        dir: dist(prev.lat, prev.lng, last.lat, last.lng) > 0.1 ? bearing(prev.lat, prev.lng, last.lat, last.lng) : 0
+      });
+      return out;
     }
 
     function analyzeRouteBottlenecks(path) {
       const v = VEHICLES[selectedVehicleKey] || null;
-      const points = sampleRoutePoints(path, ROUTE_STEP_M);
+      const points = interpolateRoutePoints(path, ROUTE_STEP_M);
       const seenSeg = new Set();
       const seenSpot = new Set();
       const hazards = [];
@@ -1913,12 +1933,20 @@
       for (const pt of points) {
         const ky = 110540;
         const kx = 111320 * Math.cos(toRad(pt.lat));
-        const segs = nearbySegs(pt.lat, pt.lng, ROUTE_CORRIDOR_M + 6);
+        const segs = nearbySegs(pt.lat, pt.lng, ROUTE_ON_PATH_M + 4);
 
         for (const sg of segs) {
           if (isNaN(sg.bt) || sg.bt > 4) continue;
+
+          // 1) 실제 최적경로 선 위(4.5m 이내)인지 확인
           const d = segDist(sg, pt.lat, pt.lng, kx, ky);
-          if (d > ROUTE_CORRIDOR_M) continue;
+          if (d > ROUTE_ON_PATH_M) continue;
+
+          // 2) 최적경로 진행 방향과 도로 방향이 실제로 일치하는지 확인 (교차하는 옆길/골목 배제)
+          const alignForward = angDiff(pt.dir, sg.dir12);
+          const alignReverse = angDiff(pt.dir, sg.dir21);
+          const minAlign = Math.min(alignForward, alignReverse);
+          if (minAlign > ROUTE_ALIGN_DEG) continue;
 
           const segKey = `${sg.featId || sg.rn || ''}_${sg.bt}_${Math.round(sg.x1 * 10000)}_${Math.round(sg.y1 * 10000)}`;
           if (!seenSeg.has(segKey)) {
@@ -1934,11 +1962,12 @@
                 : `도로폭 ${sg.bt.toFixed(1)}m · ${v.name} 여유 +${margin.toFixed(2)}m`;
             }
 
+            // 마커는 옆 도로 중심이 아니라 실제 최적경로 선 위(pt.lat, pt.lng)에 정확히 표시
             hazards.push({
               kind: 'road',
               cls,
-              lat: (sg.y1 + sg.y2) / 2,
-              lng: (sg.x1 + sg.x2) / 2,
+              lat: pt.lat,
+              lng: pt.lng,
               distFromStart: Math.round(pt.cumDist),
               rn: sg.rn || '도로명 없음',
               bt: sg.bt,
@@ -1947,37 +1976,37 @@
             });
           }
 
-          // 차종 선택 시 급코너 / 회차(막다른 길) 판정 (기존 evalCorner 재사용)
+          // 3) 차종 선택 시, 실제 경로 진행 방향 앞쪽 끝점에 걸리는 급코너 / 막다른 길만 판정
           if (v) {
-            const ends = [
-              { x: sg.x2, y: sg.y2, dir: sg.dir12 },
-              { x: sg.x1, y: sg.y1, dir: sg.dir21 }
-            ];
-            for (const end of ends) {
-              const ed = dist(pt.lat, pt.lng, end.y, end.x);
-              if (ed > ROUTE_CORRIDOR_M) continue;
-              const spotKey = `${ptKey(end.x, end.y)}_${v.wheelbaseMm}`;
-              if (seenSpot.has(spotKey)) continue;
+            const forward12 = alignForward <= alignReverse;
+            const endX = forward12 ? sg.x2 : sg.x1;
+            const endY = forward12 ? sg.y2 : sg.y1;
+            const arriveDir = forward12 ? sg.dir12 : sg.dir21;
 
-              const info = analyzeNodeAhead(end.x, end.y, end.dir);
-              if (!info) continue;
-
-              const ev = evalCorner(v, info, sg.bt);
-              if (ev.cls === 'danger' || ev.cls === 'warn') {
-                seenSpot.add(spotKey);
-                const typeTxt = ev.dead ? '막다른 길 끝점' : `급코너 ${ev.deg}°`;
-                hazards.push({
-                  kind: 'spot',
-                  cls: ev.cls,
-                  lat: end.y,
-                  lng: end.x,
-                  distFromStart: Math.round(pt.cumDist),
-                  rn: sg.rn || '도로명 없음',
-                  bt: sg.bt,
-                  title: `${typeTxt} · ${ev.verdict}`,
-                  sub: `${sg.rn || '도로명 없음'} · ${v.name} 축간거리 ${fmtMm(v.wheelbaseMm)}m${ev.limit > 0 ? ` / 한계 ${ev.limit.toFixed(2)}m` : ''}`,
-                  badge: `${Math.round(pt.cumDist)}m · ${typeTxt}`
-                });
+            const ed = dist(pt.lat, pt.lng, endY, endX);
+            if (ed <= ROUTE_ON_PATH_M + 1.5) {
+              const spotKey = `${ptKey(endX, endY)}_${v.wheelbaseMm}`;
+              if (!seenSpot.has(spotKey)) {
+                const info = analyzeNodeAhead(endX, endY, arriveDir);
+                if (info) {
+                  const ev = evalCorner(v, info, sg.bt);
+                  if (ev.cls === 'danger' || ev.cls === 'warn') {
+                    seenSpot.add(spotKey);
+                    const typeTxt = ev.dead ? '막다른 길 끝점' : `급코너 ${ev.deg}°`;
+                    hazards.push({
+                      kind: 'spot',
+                      cls: ev.cls,
+                      lat: pt.lat,
+                      lng: pt.lng,
+                      distFromStart: Math.round(pt.cumDist),
+                      rn: sg.rn || '도로명 없음',
+                      bt: sg.bt,
+                      title: `${typeTxt} · ${ev.verdict}`,
+                      sub: `${sg.rn || '도로명 없음'} · ${v.name} 축간거리 ${fmtMm(v.wheelbaseMm)}m${ev.limit > 0 ? ` / 한계 ${ev.limit.toFixed(2)}m` : ''}`,
+                      badge: `${Math.round(pt.cumDist)}m · ${typeTxt}`
+                    });
+                  }
+                }
               }
             }
           }
@@ -2029,7 +2058,7 @@
             `<div style="padding:8px 10px;font-size:12px;line-height:1.5;">` +
             `<b>${hz.title}</b><br>` +
             (hz.sub ? `${hz.sub}<br>` : `출발 기준 약 ${hz.distFromStart}m · ${hz.rn}<br>`) +
-            `<div style="margin-top:4px;color:#64748b;font-size:11px;">공공데이터 및 경로 기준 참고</div></div>`;
+            `<div style="margin-top:4px;color:#64748b;font-size:11px;">공공데이터 및 출동경로 기준 참고</div></div>`;
           infoWin.setContent(html);
           infoWin.setPosition(new kakao.maps.LatLng(hz.lat, hz.lng));
           infoWin.open(map);
@@ -2045,7 +2074,6 @@
         ov.setMap(map);
         routeMarkers.push({ ov, el });
       });
-
     }
 
     function refreshActiveRouteAnalysis() {
@@ -2053,20 +2081,17 @@
       const hazards = analyzeRouteBottlenecks(activeRouteData.path);
       renderRouteOnMap(activeRouteData.path, hazards, false);
 
-      const distKm = (Number(activeRouteData.distance || 0) / 1000).toFixed(1);
-      const mins = Math.max(1, Math.round(Number(activeRouteData.duration || 0) / 60));
       const top = hazards[0];
-
       if (top && (top.cls === 'danger' || top.cls === 'warn')) {
-        const sub = `${activeRouteDest.name} · ${distKm}km · 약 ${mins}분 (경로 내 병목 ${hazards.length}곳)`;
-        setBanner(top.cls, `경로 병목 · ${top.title}`, sub, true);
-        showCenterPopup(top.cls, top.title, sub, true);
+        const sub = `${activeRouteDest.name} · 출동경로 내 주의 구간 ${hazards.length}곳`;
+        setBanner(top.cls, `출동경로 · ${top.title}`, sub, true);
+        showCenterPopup(top.cls, `출동경로 · ${top.title}`, sub, true);
         onAlertTrigger(top.cls, top.title, `route_${top.rn}_${top.distFromStart}`);
       } else {
         setBanner(
           'caution',
-          `경로 안내 · ${distKm}km · 약 ${mins}분`,
-          `${activeRouteDest.name} · 경로 내 주요 협소·코너 병목 ${hazards.length}곳 표시됨`,
+          `출동경로 · ${activeRouteDest.name}`,
+          `경로 위 4m 이하 협소·급코너 구간 ${hazards.length}곳 확인됨`,
           true
         );
       }
@@ -2096,7 +2121,7 @@
       }
 
       if (infoWin) infoWin.close();
-      setBanner('ok', '경로 탐색 중...', `${destItem.name || '목적지'}까지 경로 및 협소 구간 확인 중`, true);
+      setBanner('ok', '출동경로 탐색 중...', `${destItem.name || '목적지'}까지 출동경로 확인 중`, true);
 
       try {
         const params = new URLSearchParams({
@@ -2122,21 +2147,21 @@
         const top = hazards[0];
 
         if (top && (top.cls === 'danger' || top.cls === 'warn')) {
-          const sub = `${destItem.name} · ${distKm}km · 약 ${mins}분 (경로 내 병목 ${hazards.length}곳)`;
-          setBanner(top.cls, `경로 병목 · ${top.title}`, sub, true);
-          showCenterPopup(top.cls, top.title, sub, true);
+          const sub = `${destItem.name} · ${distKm}km · 약 ${mins}분 (주의 구간 ${hazards.length}곳)`;
+          setBanner(top.cls, `출동경로 · ${top.title}`, sub, true);
+          showCenterPopup(top.cls, `출동경로 · ${top.title}`, sub, true);
           onAlertTrigger(top.cls, top.title, `route_${top.rn}_${top.distFromStart}`);
         } else {
           setBanner(
             'caution',
-            `경로 안내 · ${distKm}km · 약 ${mins}분`,
-            `${destItem.name} · 경로 내 주요 협소·코너 병목 ${hazards.length}곳 표시됨`,
+            `출동경로 · ${distKm}km · 약 ${mins}분`,
+            `${destItem.name} · 경로 위 주의 구간 ${hazards.length}곳 표시됨`,
             true
           );
         }
       } catch (err) {
-        console.warn('경로 탐색 오류:', err);
-        setBanner('warn', '실시간 경로를 불러오지 못했습니다', '기존 지도·도로폭·용수시설 안내는 계속 이용 가능합니다', true);
+        console.warn('출동경로 탐색 오류:', err);
+        setBanner('warn', '출동경로를 불러오지 못했습니다', '기존 지도·도로폭·용수시설 안내는 계속 이용 가능합니다', true);
       }
     }
 
@@ -2225,6 +2250,8 @@
           }, 120);
         });
       }
+
+      window.openRoadviewAt = openRoadviewAt;
 
       function movePickerTo(ll) {
         pickerPos = ll;
