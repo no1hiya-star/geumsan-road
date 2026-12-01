@@ -134,10 +134,6 @@
       transform: translate(-10px, 2px);
       cursor: pointer;
     }
-    /* 검색 정보창에는 큰 X 버튼이 있으므로 카카오 기본 작은 X는 숨김 */
-    #map div:has(.iw-big-close) img[src*="iw_close"] {
-      display: none !important;
-    }
     .iw-big-close {
       position: absolute;
       top: 4px;
@@ -1218,6 +1214,7 @@
 
     function setTrackMode(mode) {
       trackMode = mode;
+      if (mode !== 'follow') document.getElementById('goBtn').classList.remove('on');
       document.getElementById('followBtn').classList.toggle('on', mode === 'follow');
       document.getElementById('northBtn').classList.toggle('on', mode === 'north');
       if (mode !== 'none' && map) {
@@ -1752,17 +1749,6 @@
       const box = document.createElement('div');
       box.style.cssText = 'position:relative;padding:8px 38px 8px 10px;font-size:12px;line-height:1.4;width:230px;box-sizing:border-box;word-break:keep-all;';
 
-      const closeX = document.createElement('button');
-      closeX.type = 'button';
-      closeX.className = 'iw-big-close';
-      closeX.setAttribute('aria-label', '정보창 닫기');
-      closeX.textContent = '✕';
-      closeX.onclick = ev => {
-        ev.stopPropagation();
-        if (infoWin) infoWin.close();
-      };
-      box.appendChild(closeX);
-
       const b = document.createElement('b');
       b.textContent = it.name;
       box.appendChild(b);
@@ -2144,6 +2130,7 @@
       clearTimeout(routeFollowTimer); routeFollowTimer = null; routeUserTouched = false;
       if (!lastPos || !map) return;
       setTrackMode('follow');
+      document.getElementById('goBtn').classList.add('on');
       map.setLevel(3);
       map.panTo(new kakao.maps.LatLng(lastPos[0], lastPos[1]));
     }
@@ -2156,6 +2143,7 @@
     }
     function routeStartUi() {
       routeBarEl.style.display = 'flex';
+      document.getElementById('goBtn').classList.remove('on');
       routeUserTouched = false; routeUiAt = Date.now(); routeWarned = new Set(); offSince = 0;
       scheduleRouteFollow();
     }
@@ -2163,6 +2151,7 @@
       clearTimeout(routeFollowTimer); routeFollowTimer = null;
       clearRouteOverlay();
       routeBarEl.style.display = 'none';
+      document.getElementById('goBtn').classList.remove('on');
       offSince = 0; routeWarned = new Set();
     }
     document.getElementById('goBtn').addEventListener('click', routeFollowNow);
