@@ -153,6 +153,23 @@
     }
     .iw-big-close:active { background: #cbd5e1; }
 
+    /* ===== 지도가 돌아가도 똑바로 서 있는 정보창 ===== */
+    .uw-frame {
+      position: relative; display: inline-block; min-width: 120px; max-width: min(320px, 82vw);
+      padding-right: 30px; background: #fff; border: 1px solid #94a3b8; border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.3); color: #0f172a;
+    }
+    .uw-arrow {
+      position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; margin-left: -6px;
+      background: #fff; border: solid #94a3b8; border-width: 0 1px 1px 0; transform: rotate(45deg);
+    }
+    .uw-x {
+      position: absolute; top: 3px; right: 3px; width: 28px; height: 28px; border: 0; border-radius: 6px;
+      background: #e2e8f0; color: #0f172a; font: 700 16px/1 sans-serif; cursor: pointer; padding: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .uw-x:active { background: #cbd5e1; }
+
     /* ===== 건축물대장 바텀시트 ===== */
     .bldg-open-btn {
       margin-top: 8px;
@@ -441,7 +458,7 @@
 <body>
   <div id="banner" role="status" aria-live="polite">
     출동길라잡이
-    <small>(출처) 공공데이터<br>위치정보는 기기에만 임시 저장<br>실제 도로 여건 우선 확인</small>
+    <small>(출처) 공공데이터<br>위치정보는 기기에만 임시 저장됩니다.<br>실제 도로 여건을 우선 확인하세요.</small>
   </div>
   <div id="centerPopup" role="alert" aria-live="assertive"></div>
   <div id="mapWrap"><div id="map" aria-label="출동 지원 지도"></div></div>
@@ -587,6 +604,43 @@
     let gpsOverlay = null, gpsCircle = null, infoWin = null;
     let facOn = false, truckEl = null, prevFix = null, lastSave = 0;
     let mapRotation = 0;
+
+    // 카카오 기본 정보창은 지도와 같이 돌아가 글씨가 눕기 때문에, 직접 만든 정보창(CustomOverlay)으로 대신함
+    function UprightInfo() { this.overlay = null; this.el = null; this.pos = null; this.content = ''; this.withMarker = false; }
+    UprightInfo.prototype.setContent = function (c) { this.content = c; };
+    UprightInfo.prototype.setPosition = function (ll) { this.pos = ll; this.withMarker = false; };
+    UprightInfo.prototype.setDisableAutoPan = function () {};
+    UprightInfo.prototype.open = function (m, marker) {
+      if (marker && marker.getPosition) { this.pos = marker.getPosition(); this.withMarker = true; }
+      if (!this.pos) return;
+      const self = this;
+      const el = document.createElement('div');
+      el.style.cssText = 'transform-origin:50% 100%;padding-bottom:' + (this.withMarker ? 46 : 9) + 'px;transform:rotate(' + mapRotation + 'deg);';
+      const frame = document.createElement('div');
+      frame.className = 'uw-frame';
+      const body = document.createElement('div');
+      if (typeof this.content === 'string') body.innerHTML = this.content;
+      else if (this.content) body.appendChild(this.content);
+      const x = document.createElement('button');
+      x.type = 'button'; x.className = 'uw-x'; x.setAttribute('aria-label', '닫기'); x.textContent = '✕';
+      x.addEventListener('click', ev => { ev.stopPropagation(); self.close(); });
+      const arrow = document.createElement('div');
+      arrow.className = 'uw-arrow';
+      frame.appendChild(body); frame.appendChild(x); frame.appendChild(arrow);
+      el.appendChild(frame);
+      this.el = el;
+      if (!this.overlay) {
+        this.overlay = new kakao.maps.CustomOverlay({ position: this.pos, xAnchor: 0.5, yAnchor: 1, zIndex: 20, clickable: true, content: el });
+      } else {
+        this.overlay.setContent(el);
+        this.overlay.setPosition(this.pos);
+      }
+      this.overlay.setMap(m);
+    };
+    UprightInfo.prototype.close = function () {
+      if (this.overlay) this.overlay.setMap(null);
+      this.el = null;
+    };
     let stopAnchor = null;      // 멈춤 판정 기준점 {lat, lng, t}
     const trail = [];           // 최근 위치 (진행 방향 계산용)
     const facMarkers = [];
@@ -809,7 +863,7 @@
         center: new kakao.maps.LatLng(startPos.lat, startPos.lng), level: 4
       });
       setTimeout(() => { if (map) map.relayout(); }, 150);
-      infoWin = new kakao.maps.InfoWindow({ removable: true, zIndex: 20 });
+      infoWin = new UprightInfo();
       kakao.maps.event.addListener(map, 'idle', () => { updateVisible(); updateFacilities(); });
       bindRouteMapEvents();
       kakao.maps.event.addListener(map, 'dragstart', () => setTrackMode('none'));
@@ -1203,6 +1257,7 @@
       mapEl.style.transform = 'rotate(' + (-mapRotation) + 'deg)';
       facMarkers.forEach(o => { if (o.el) o.el.style.transform = 'rotate(' + mapRotation + 'deg)'; });
       if (hazardEl) hazardEl.style.transform = 'rotate(' + mapRotation + 'deg)';
+      if (infoWin && infoWin.el) infoWin.el.style.transform = 'rotate(' + mapRotation + 'deg)';
       if (typeof routeMarkers !== 'undefined') {
         routeMarkers.forEach(item => { if (item.el) item.el.style.transform = 'rotate(' + mapRotation + 'deg)'; });
       }
@@ -1691,7 +1746,6 @@
     const resultsEl = document.getElementById('results');
 
     function runSearch() {
-      document.getElementById('q').blur();
       const q = document.getElementById('q').value.trim();
       if (!q) return;
       if (!map || !(kakao.maps && kakao.maps.services)) { alert('지도가 아직 준비되지 않았어요.'); return; }
@@ -1750,7 +1804,7 @@
       const ll = destMarker.getPosition();
 
       const box = document.createElement('div');
-      box.style.cssText = 'position:relative;padding:8px 38px 8px 10px;font-size:12px;line-height:1.4;width:230px;box-sizing:border-box;word-break:keep-all;';
+      box.style.cssText = 'position:relative;padding:8px 10px;font-size:12px;line-height:1.4;width:230px;box-sizing:border-box;word-break:keep-all;';
 
       const b = document.createElement('b');
       b.textContent = it.name;
@@ -2163,7 +2217,8 @@
     // ===== 모의주행: 출동경로를 따라 가짜 GPS를 흘려보내 경고가 뜨는 모습을 시연 =====
     const SIM_KMH = { narrow: 20, mid: 30, wide: 50, unknown: 40 }; // 4m 이하 / 4~6m / 6m 초과 / 도로 정보 없음
     const SIM_MID_MAX_BT = 6;     // 이 폭(m) 이하의 4m 초과 도로는 mid 속도
-    const SIM_LOOK_M = 60;        // 앞쪽 이 거리 안에서 가장 느린 구간에 맞춰 미리 감속
+    const SIM_MOVE_X = 1.5;       // 화면에서 차가 움직이는 빠르기 배율 (표시 속도·경고 기준 속도는 그대로)
+    const SIM_LOOK_M = 90;        // 앞쪽 이 거리 안에서 가장 느린 구간에 맞춰 미리 감속
     const SIM_ACCEL = 2, SIM_DECEL = 3;  // 가속·감속 (m/s²)
     const SIM_PRE_ROLL_M = 500;   // 경로에 위험·경계 구간이 있으면 그 첫 구간 500m 전부터 시작 (0이면 처음부터)
     let simActive = false, simPaused = false, simTimer = null;
@@ -2225,7 +2280,7 @@
       }
       const tv = target / 3.6;
       simV = tv > simV ? Math.min(tv, simV + SIM_ACCEL) : Math.max(tv, simV - SIM_DECEL);
-      simS = Math.min(total, simS + simV);   // 1초마다 이동
+      simS = Math.min(total, simS + simV * SIM_MOVE_X);   // 1초마다 이동 (표시 속도 x 배율만큼 움직임)
 
       const p = simPoint(simS);
       onPosition({
@@ -2904,7 +2959,7 @@
 
     document.getElementById('searchBtn').onclick = runSearch;
     document.getElementById('q').addEventListener('keydown', e => { if (e.key === 'Enter') runSearch(); });
-    document.getElementById('map').addEventListener('touchstart', () => document.getElementById('q').blur(), { passive: true });
+
     let wakeLock = null;
     async function requestWakeLock() {
       try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
