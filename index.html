@@ -126,68 +126,6 @@
       background: rgba(15,23,42,.92); color: #fff; font: 700 11px/1.2 sans-serif;
       white-space: nowrap;
     }
-    /* ===== 하단 바 경로 전용 버튼 (경로 활성 시에만 노출) ===== */
-    #bar .route-ctl-btn {
-      display: none;
-      font-weight: 700;
-      color: #fff;
-    }
-    #bar.has-route .route-ctl-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-    #routeStartNowBtn {
-      background: #16a34a !important;
-      border-color: #15803d !important;
-    }
-    #routeCancelBtn {
-      background: #dc2626 !important;
-      border-color: #b91c1c !important;
-    }
-
-    /* ===== 흰색 말풍선(InfoWindow) 내부 콘텐츠 넘침·잘림 방지 ===== */
-    #map div[style*="border: 1px solid rgb(118, 129, 168)"],
-    #map div[style*="border:1px solid #7681a8"] {
-      border-radius: 12px !important;
-      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.25) !important;
-      max-width: 84vw !important;
-      box-sizing: border-box !important;
-    }
-    .iw-card-wrap {
-      box-sizing: border-box;
-      width: 248px;
-      max-width: 78vw;
-      padding: 10px 12px;
-      font-size: 13px;
-      line-height: 1.48;
-      color: #0f172a;
-      background: #ffffff;
-      white-space: normal;
-      word-break: keep-all;
-      overflow-wrap: break-word;
-    }
-    .iw-card-wrap.has-close {
-      padding-right: 42px;
-      position: relative;
-    }
-    .iw-card-title {
-      display: block;
-      font-size: 14px;
-      font-weight: 700;
-      color: #0f172a;
-      margin-bottom: 3px;
-    }
-    .iw-card-sub {
-      color: #334155;
-      font-size: 12.5px;
-    }
-    .iw-card-note {
-      margin-top: 5px;
-      color: #64748b;
-      font-size: 11px;
-    }
-
     /* ===== 말풍선 우측 X 닫기 버튼 2배 확대 ===== */
     #map img[src*="iw_close"] {
       width: 28px !important;
@@ -554,6 +492,7 @@
     <select id="vehicleSelect" aria-label="소방차 차종 선택">
       <option value="">🚒 차종 미선택</option>
     </select>
+    <div id="routeBar" style="display:none;gap:8px;width:100%"><button id="goBtn" type="button" style="flex:1">▶ 바로안내</button><button id="cancelRouteBtn" type="button" style="flex:1">✕ 경로취소</button></div>
     <button id="followBtn" type="button" aria-label="내 위치 따라가기 모드">🎯 내 위치 따라가기</button>
     <button id="northBtn" type="button" aria-label="지도 북쪽 고정 모드">🧭 북쪽 고정</button>
     <button id="satBtn" type="button" aria-label="위성지도 전환">🛰️ 위성지도</button>
@@ -561,8 +500,6 @@
     <button id="soundBtn" class="on" type="button" aria-label="위험 구간 경고음 켜기 또는 끄기">🔊 경고음</button>
     <button id="rvModeBtn" type="button" aria-label="로드뷰 위치 선택 마커 표시">📷 로드뷰</button>
     <button id="windBtn" type="button" aria-label="기상 정보 보기">🌬 기상</button>
-    <button id="routeStartNowBtn" class="route-ctl-btn" type="button" aria-label="바로안내 시작">🧭 바로안내</button>
-    <button id="routeCancelBtn" class="route-ctl-btn" type="button" aria-label="출동경로 취소">✕ 경로취소</button>
   </div>
 
   <div id="windy" role="dialog" aria-label="Windy 기상 지도">
@@ -602,17 +539,7 @@
     const CORNER_TIGHT_M = 0.5;  // 급코너 통과 한계 축간거리와 차량 축간거리 차이가 이보다 작으면 "빠듯함"
 
     // 소방 아이콘
-    const ICON_TRUCK = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="58" height="58" viewBox="0 0 58 58">' +
-        '<circle cx="29" cy="29" r="26" fill="#dc2626" fill-opacity="0.22"/>' +
-        '<circle cx="29" cy="29" r="21" fill="#dc2626" stroke="#ffffff" stroke-width="3"/>' +
-        '<rect x="17" y="21" width="24" height="14" rx="3" fill="#ffffff"/>' +
-        '<rect x="31" y="23" width="7.5" height="6" rx="1.2" fill="#0f172a"/>' +
-        '<rect x="20" y="17.5" width="9" height="3.2" rx="1.2" fill="#fde047"/>' +
-        '<circle cx="22.5" cy="36.5" r="3" fill="#0f172a" stroke="#ffffff" stroke-width="1.4"/>' +
-        '<circle cx="35.5" cy="36.5" r="3" fill="#0f172a" stroke="#ffffff" stroke-width="1.4"/>' +
-      '</svg>'
-    );
+    const ICON_TRUCK = 'data:image/png;base64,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';
     const ICON_DEVICE = './Emergency.png';
     const ICON_HYDRANT = './hydrant.png';
 
@@ -884,6 +811,7 @@
       setTimeout(() => { if (map) map.relayout(); }, 150);
       infoWin = new kakao.maps.InfoWindow({ removable: true, zIndex: 20 });
       kakao.maps.event.addListener(map, 'idle', () => { updateVisible(); updateFacilities(); });
+      bindRouteMapEvents();
       kakao.maps.event.addListener(map, 'dragstart', () => setTrackMode('none'));
 
       if (saved) {
@@ -1052,10 +980,9 @@
               const vLine = v && !isNaN(it.bt)
                 ? `<br>여유 폭(${v.name}): <b>${(it.bt - v.width).toFixed(2)} m</b>`
                 : '';
-              infoWin.setContent(`<div class="iw-card-wrap">` +
-                `<span class="iw-card-title">${it.rn || '도로명 없음'}</span>` +
-                `<div class="iw-card-sub">도로폭: <b>${isNaN(it.bt) ? '정보 없음' : it.bt + ' m'}</b>${vLine}${it.rbp ? '<br>' + it.rbp : ''}</div>` +
-                `<div class="iw-card-note">공공데이터 기준 참고</div></div>`);
+              infoWin.setContent(`<div style="padding:6px 8px;font-size:12px;">` +
+                `<b>${it.rn || '도로명 없음'}</b><br>도로폭: <b>${isNaN(it.bt) ? '정보 없음' : it.bt + ' m'}</b>${vLine}<br>${it.rbp || ''}` +
+                `<div style="margin-top:4px;color:#64748b;font-size:11px;">공공데이터 기준 참고</div></div>`);
               infoWin.setPosition(ev.latLng);
               infoWin.open(map);
             });
@@ -1364,12 +1291,10 @@
         if (trackMode !== 'none') map.panTo(new kakao.maps.LatLng(lat, lng));
       }
       lastFix = { accuracy, speed: spd };
+      if (typeof routeTick === 'function') routeTick(lat, lng, spd);
       savePos(lat, lng);
       ensureTilesForBox(lng - TILE_EDGE, lat - TILE_EDGE, lng + TILE_EDGE, lat + TILE_EDGE);
       checkAhead(lat, lng, accuracy, spd);
-      if (typeof monitorActiveRouteProgress === 'function') {
-        monitorActiveRouteProgress(lat, lng, accuracy, spd, now);
-      }
     }
     setInterval(() => {
       syncMapRotation();
@@ -1506,12 +1431,12 @@
         const badge = `${Math.round(s.dist)}m · ${typeTxt}`;
         const btTxt = isNaN(s.bt) ? '정보 없음' : `${s.bt.toFixed(1)}m`;
         const infoHtml =
-          `<div class="iw-card-wrap">` +
-          `<span class="iw-card-title">${typeTxt} (${s.rn})</span>` +
-          `<div class="iw-card-sub">도로폭: <b>${btTxt}</b><br>` +
+          `<div style="padding:8px 10px;font-size:12px;line-height:1.5;">` +
+          `<b>${typeTxt}</b> (${s.rn})<br>` +
+          `도로폭: <b>${btTxt}</b><br>` +
           `${v.name} 전폭 <b>${fmtMm(v.widthMm)}m</b> · 축간거리 <b>${fmtMm(v.wheelbaseMm)}m</b><br>` +
-          `판정: <b>${s.verdict}</b>${s.limit > 0 ? ` · 통과 한계 축간거리 ${s.limit.toFixed(2)}m` : ''}</div>` +
-          `<div class="iw-card-note">공공데이터 기준 참고</div></div>`;
+          `판정: <b>${s.verdict}</b>${s.limit > 0 ? ` · 통과 한계 축간거리 ${s.limit.toFixed(2)}m` : ''}` +
+          `<div style="margin-top:4px;color:#64748b;font-size:11px;">공공데이터 기준 참고</div></div>`;
         showHazardMarker(s.lat, s.lng, badge, infoHtml, s.cls);
       } else {
         clearHazardMarker();
@@ -1609,17 +1534,15 @@
     const FAC_MAX_LEVEL = 5;
     function infoBox(props, label, lat, lng) {
       const box = document.createElement('div');
-      box.className = 'iw-card-wrap';
+      box.style.cssText = 'padding:10px 12px;font-size:13px;line-height:1.55;min-width:220px;max-width:290px;box-sizing:border-box;word-break:break-word;';
       const addLine = (text, bold, muted) => {
-        const d = document.createElement(bold ? 'span' : 'div');
-        if (bold) d.className = 'iw-card-title';
-        else if (muted) d.className = 'iw-card-note';
-        else d.className = 'iw-card-sub';
+        const d = document.createElement(bold ? 'b' : 'div');
         d.textContent = text;
+        if (muted) d.style.cssText = 'margin-top:4px;color:#64748b;font-size:11px;';
         box.appendChild(d);
+        if (bold) box.appendChild(document.createElement('br'));
       };
-      const facName = props.name || label;
-      addLine(facName, true);
+      addLine(props.name || label, true);
       addLine(label + (props.facility_type ? ' · ' + props.facility_type : '') + (props.taken_over === false ? ' · 미인수' : ''));
       const addr = props.address_road || props.address_jibun;
       if (addr) addLine(addr);
@@ -1634,18 +1557,11 @@
       if (lat !== undefined && lng !== undefined) {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'bldg-open-btn';
-        btn.style.background = '#2563eb';
-        btn.textContent = '🧭 출동경로 (앱 내 안내)';
+        btn.textContent = '🧭 출동경로';
+        btn.style.cssText = 'margin-top:8px;width:100%;padding:7px 10px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-weight:700;font-size:12px;cursor:pointer;';
         btn.addEventListener('click', ev => {
           ev.stopPropagation();
-          runRouteGuidance({
-            name: `${label} · ${facName}`,
-            sub: addr || label,
-            x: Number(lng),
-            y: Number(lat),
-            isHydrant: true
-          });
+          runRouteGuidance({ name: props.name || label, x: lng, y: lat });
         });
         box.appendChild(btn);
       }
@@ -1835,7 +1751,7 @@
       map.setCenter(ll);
 
       const box = document.createElement('div');
-      box.className = 'iw-card-wrap has-close';
+      box.style.cssText = 'position:relative;padding:8px 38px 8px 10px;font-size:12px;line-height:1.4;width:230px;box-sizing:border-box;word-break:keep-all;';
 
       const closeX = document.createElement('button');
       closeX.type = 'button';
@@ -1914,56 +1830,19 @@
       });
     }
 
-    // ===== 출동경로 탐색 및 경로 위 협소·코너 판정 (30m 샘플링 · 도로 진입 1회 대표 마커 · 자동 재탐색) =====
+    // ===== 출동경로 탐색 및 경로 위 협소·코너 판정 (기존 조건 로직 재사용) =====
     const ROUTE_API_BASE = 'https://still-waterfall-74f1.misty-mode-cd77.workers.dev/route';
-    const ROUTE_ON_PATH_M = 4.5;     // 실제 최적경로 선 위(좌우 4.5m 이내) 구간만 판정
-    const ROUTE_ALIGN_DEG = 38;      // 경로 진행 방향과 38도 이내로 일치하는 도로만 판정
-    const ROUTE_STEP_M = 30;         // 경로 샘플링 간격 (30m)
-    const ROUTE_OVERVIEW_MS = 5000;  // 최초 경로 탐색 후 전체경로 조망 시간 (5초)
-    const OFF_ROUTE_BASE_M = 45;     // 기본 이탈 판정 거리 (m)
-    const OFF_ROUTE_HOLD_MS = 2500;  // 이탈 확정 유지 시간 (2.5초)
-    const REROUTE_COOLDOWN_MS = 12000; // 재탐색 쿨다운 (12초)
-    const ARRIVAL_RADIUS_M = 30;     // 목적지 도착 자동 종료 반경 (30m)
-    const ROUTE_APPROACH_M = 120;    // 경로 위 위험·경계 구간 접근 팝업 거리 (m)
+    const ROUTE_ON_PATH_M = 4.5;   // 실제 최적경로 선 위(좌우 4.5m 이내)에 걸리는 구간만 판정
+    const ROUTE_ALIGN_DEG = 38;    // 경로 진행 방향과 38도 이내로 일치하는 도로만 판정 (교차 옆길 제외)
+    const ROUTE_STEP_M = 8;        // 경로 선을 훑는 간격 (m)
 
     let routePolyline = null;
     let routeMarkers = [];
     let activeRouteDest = null;
     let activeRouteData = null;
     let activeRouteHazards = [];
-    let routeOverviewTimer = null;
-    let routeManualResumeTimer = null;
-    let isRouteOverviewPhase = false;
-    let offRouteSince = null;
-    let lastRerouteAt = 0;
-    let isReroutingNow = false;
-    let triggeredRouteAlertKeys = new Set();
 
-    function fmtDistKm(meters) {
-      const m = Math.max(0, Number(meters) || 0);
-      return (m / 1000).toFixed(2) + 'km';
-    }
-
-    function setRouteControlsVisible(visible) {
-      const barEl = document.getElementById('bar');
-      if (barEl) barEl.classList.toggle('has-route', !!visible);
-      if (typeof placeLegend === 'function') placeLegend();
-    }
-
-    function clearRouteTimers() {
-      if (routeOverviewTimer) {
-        clearTimeout(routeOverviewTimer);
-        routeOverviewTimer = null;
-      }
-      if (routeManualResumeTimer) {
-        clearTimeout(routeManualResumeTimer);
-        routeManualResumeTimer = null;
-      }
-      isRouteOverviewPhase = false;
-    }
-
-    function clearRouteOverlay(silent) {
-      clearRouteTimers();
+    function clearRouteOverlay() {
       if (routePolyline) {
         routePolyline.setMap(null);
         routePolyline = null;
@@ -1975,80 +1854,7 @@
       activeRouteDest = null;
       activeRouteData = null;
       activeRouteHazards = [];
-      offRouteSince = null;
-      triggeredRouteAlertKeys.clear();
-      setRouteControlsVisible(false);
-      if (infoWin) infoWin.close();
-      hideCenterPopup();
-      if (!silent) {
-        if (lastPos) {
-          checkAhead(lastPos[0], lastPos[1], lastFix.accuracy, lastFix.speed);
-        } else {
-          setBanner('ok', '출동경로 안내가 취소되었습니다', '전방 도로 감시 모드로 유지됩니다', true);
-        }
-      }
     }
-
-    function startImmediateRouteFollow(announce) {
-      clearRouteTimers();
-      if (!activeRouteDest) return;
-      setTrackMode('follow');
-      if (map) {
-        const target = lastPos ? { lat: lastPos[0], lng: lastPos[1] } : loadSavedPos();
-        if (target) {
-          map.setLevel(3);
-          map.panTo(new kakao.maps.LatLng(target.lat, target.lng));
-        }
-      }
-      if (announce) {
-        const top = activeRouteHazards[0];
-        const distKm = ((Number(activeRouteData?.distance || 0)) / 1000).toFixed(2);
-        const mins = Math.max(1, Math.round(Number(activeRouteData?.duration || 0) / 60));
-        if (top && (top.cls === 'danger' || top.cls === 'warn')) {
-          setBanner(top.cls, `길안내 중 · ${top.title}`, `${activeRouteDest.name} · 총 ${distKm}km · 약 ${mins}분`, true);
-        } else {
-          setBanner('caution', `길안내 중 · ${activeRouteDest.name}`, `총 ${distKm}km · 약 ${mins}분 · 주의 구간 ${activeRouteHazards.length}곳`, true);
-        }
-      }
-    }
-
-    // 5초 전체경로 대기 중 또는 주행 중 사용자 수동 지도 조작 감지
-    (function bindRouteMapInteraction() {
-      const bind = () => {
-        if (!map) { setTimeout(bind, 200); return; }
-        const onManualMapControl = () => {
-          if (!activeRouteDest) return;
-          if (routeOverviewTimer) {
-            clearTimeout(routeOverviewTimer);
-            routeOverviewTimer = null;
-          }
-          isRouteOverviewPhase = false;
-          if (routeManualResumeTimer) clearTimeout(routeManualResumeTimer);
-          routeManualResumeTimer = setTimeout(() => {
-            if (!activeRouteDest) return;
-            const movingNow = (lastFix && (lastFix.speed || 0) >= MOVING_MS) ||
-              (stopAnchor && (Date.now() - stopAnchor.t) < 10000);
-            if (movingNow || trackMode === 'none') {
-              startImmediateRouteFollow(false);
-            }
-          }, ROUTE_OVERVIEW_MS);
-        };
-        kakao.maps.event.addListener(map, 'dragstart', onManualMapControl);
-        kakao.maps.event.addListener(map, 'zoom_changed', () => {
-          if (!isRouteOverviewPhase && activeRouteDest && trackMode === 'none') {
-            onManualMapControl();
-          }
-        });
-      };
-      bind();
-    })();
-
-    document.getElementById('routeStartNowBtn').addEventListener('click', () => {
-      startImmediateRouteFollow(true);
-    });
-    document.getElementById('routeCancelBtn').addEventListener('click', () => {
-      clearRouteOverlay(false);
-    });
 
     async function ensureTilesForPath(path) {
       if (!tileIndex || !Array.isArray(path) || path.length === 0) return;
@@ -2075,7 +1881,7 @@
       }
     }
 
-    // 경로 폴리라인을 30m(stepM) 간격으로 샘플링하면서 방위각(dir)과 누적거리(cumDist) 계산
+    // 경로 폴리라인을 일정 간격으로 보간하면서 각 지점의 진행 방위각(dir)과 누적거리(cumDist) 계산
     function interpolateRoutePoints(path, stepM) {
       if (!Array.isArray(path) || path.length === 0) return [];
       const out = [];
@@ -2110,13 +1916,12 @@
       return out;
     }
 
-    // 동일 도로 진입 시 1개 대표 마커만 생성 + 연속·중복 조각 통합 + km 단위 통일
     function analyzeRouteBottlenecks(path) {
       const v = VEHICLES[selectedVehicleKey] || null;
       const points = interpolateRoutePoints(path, ROUTE_STEP_M);
-      const roadGroups = new Map();
+      const seenSeg = new Set();
       const seenSpot = new Set();
-      const spotHazards = [];
+      const hazards = [];
 
       for (const pt of points) {
         const ky = 110540;
@@ -2130,56 +1935,41 @@
           const d = segDist(sg, pt.lat, pt.lng, kx, ky);
           if (d > ROUTE_ON_PATH_M) continue;
 
-          // 2) 최적경로 진행 방향과 도로 방향이 실제로 일치하는지 확인 (교차 옆길 배제)
+          // 2) 최적경로 진행 방향과 도로 방향이 실제로 일치하는지 확인 (교차하는 옆길/골목 배제)
           const alignForward = angDiff(pt.dir, sg.dir12);
           const alignReverse = angDiff(pt.dir, sg.dir21);
           const minAlign = Math.min(alignForward, alignReverse);
           if (minAlign > ROUTE_ALIGN_DEG) continue;
 
-          let cls = tierOf(sg.bt);
-          let detail = `도로폭 ${sg.bt.toFixed(1)}m (${TIERS[cls].name})`;
-          if (v) {
-            const margin = +(sg.bt - v.width).toFixed(2);
-            cls = margin < 0 ? 'danger' : (margin < 0.5 ? 'warn' : 'caution');
-            detail = margin < 0
-              ? `도로폭 ${sg.bt.toFixed(1)}m · ${v.name} 전폭(${fmtMm(v.widthMm)}m)보다 ${Math.abs(margin).toFixed(2)}m 좁음`
-              : `도로폭 ${sg.bt.toFixed(1)}m · ${v.name} 여유 +${margin.toFixed(2)}m`;
-          }
+          const segKey = `${sg.featId || sg.rn || ''}_${sg.bt}_${Math.round(sg.x1 * 10000)}_${Math.round(sg.y1 * 10000)}`;
+          if (!seenSeg.has(segKey)) {
+            seenSeg.add(segKey);
+            let cls = tierOf(sg.bt);
+            let detail = `도로폭 ${sg.bt.toFixed(1)}m (${TIERS[cls].name})`;
 
-          // 동일 도로명(또는 동일 피처 ID) 연속/중복 구간 통합: 진입 지점 1개 마커만 유지
-          const roadName = (sg.rn || '').trim();
-          const groupKey = roadName ? `rn:${roadName}` : `fid:${sg.featId || Math.round(sg.x1 * 1000) + '_' + Math.round(sg.y1 * 1000)}`;
+            if (v) {
+              const margin = +(sg.bt - v.width).toFixed(2);
+              cls = margin < 0 ? 'danger' : (margin < 0.5 ? 'warn' : 'caution');
+              detail = margin < 0
+                ? `도로폭 ${sg.bt.toFixed(1)}m · ${v.name} 전폭(${fmtMm(v.widthMm)}m)보다 ${Math.abs(margin).toFixed(2)}m 좁음`
+                : `도로폭 ${sg.bt.toFixed(1)}m · ${v.name} 여유 +${margin.toFixed(2)}m`;
+            }
 
-          if (!roadGroups.has(groupKey)) {
-            roadGroups.set(groupKey, {
+            // 마커는 옆 도로 중심이 아니라 실제 최적경로 선 위(pt.lat, pt.lng)에 정확히 표시
+            hazards.push({
               kind: 'road',
               cls,
               lat: pt.lat,
               lng: pt.lng,
               distFromStart: Math.round(pt.cumDist),
-              lastCumDist: Math.round(pt.cumDist),
-              rn: roadName || '도로명 없음',
+              rn: sg.rn || '도로명 없음',
               bt: sg.bt,
-              minBt: sg.bt,
-              detail,
-              title: `${roadName || '협소 도로'} · ${detail}`,
-              badge: `${fmtDistKm(pt.cumDist)} · ${sg.bt.toFixed(1)}m`
+              title: `${sg.rn || '협소 도로'} · ${detail}`,
+              badge: `${Math.round(pt.cumDist)}m · ${sg.bt.toFixed(1)}m`
             });
-          } else {
-            const grp = roadGroups.get(groupKey);
-            grp.lastCumDist = Math.round(pt.cumDist);
-            // 동일 도로 내 더 좁거나 위험 등급이 높은 구간이 있으면 대표 등급·폭을 최악 기준으로 갱신(마커 위치는 진입점 1개 유지)
-            if (RANK[cls] < RANK[grp.cls] || sg.bt < grp.minBt) {
-              grp.cls = cls;
-              grp.minBt = sg.bt;
-              grp.bt = sg.bt;
-              grp.detail = detail;
-              grp.title = `${grp.rn} · ${detail}`;
-              grp.badge = `${fmtDistKm(grp.distFromStart)} · ${sg.bt.toFixed(1)}m`;
-            }
           }
 
-          // 3) 차종 선택 시, 실제 경로 진행 방향 앞쪽 끝점에 걸리는 급코너 / 막다른 길 판정
+          // 3) 차종 선택 시, 실제 경로 진행 방향 앞쪽 끝점에 걸리는 급코너 / 막다른 길만 판정
           if (v) {
             const forward12 = alignForward <= alignReverse;
             const endX = forward12 ? sg.x2 : sg.x1;
@@ -2187,7 +1977,7 @@
             const arriveDir = forward12 ? sg.dir12 : sg.dir21;
 
             const ed = dist(pt.lat, pt.lng, endY, endX);
-            if (ed <= ROUTE_ON_PATH_M + 2.0) {
+            if (ed <= ROUTE_ON_PATH_M + 1.5) {
               const spotKey = `${ptKey(endX, endY)}_${v.wheelbaseMm}`;
               if (!seenSpot.has(spotKey)) {
                 const info = analyzeNodeAhead(endX, endY, arriveDir);
@@ -2196,17 +1986,17 @@
                   if (ev.cls === 'danger' || ev.cls === 'warn') {
                     seenSpot.add(spotKey);
                     const typeTxt = ev.dead ? '막다른 길 끝점' : `급코너 ${ev.deg}°`;
-                    spotHazards.push({
+                    hazards.push({
                       kind: 'spot',
                       cls: ev.cls,
                       lat: pt.lat,
                       lng: pt.lng,
                       distFromStart: Math.round(pt.cumDist),
-                      rn: roadName || '도로명 없음',
+                      rn: sg.rn || '도로명 없음',
                       bt: sg.bt,
                       title: `${typeTxt} · ${ev.verdict}`,
-                      sub: `${roadName || '도로명 없음'} · 출발 ${fmtDistKm(pt.cumDist)} · ${v.name} 축간거리 ${fmtMm(v.wheelbaseMm)}m${ev.limit > 0 ? ` / 한계 ${sLim(ev.limit)}m` : ''}`,
-                      badge: `${fmtDistKm(pt.cumDist)} · ${typeTxt}`
+                      sub: `${sg.rn || '도로명 없음'} · ${v.name} 축간거리 ${fmtMm(v.wheelbaseMm)}m${ev.limit > 0 ? ` / 한계 ${ev.limit.toFixed(2)}m` : ''}`,
+                      badge: `${Math.round(pt.cumDist)}m · ${typeTxt}`
                     });
                   }
                 }
@@ -2216,16 +2006,12 @@
         }
       }
 
-      const mergedList = [...roadGroups.values(), ...spotHazards];
-      mergedList.sort((a, b) => (RANK[a.cls] - RANK[b.cls]) || (a.distFromStart - b.distFromStart));
-      return mergedList;
-    }
-
-    function sLim(v) {
-      return Number(v).toFixed(2);
+      hazards.sort((a, b) => (RANK[a.cls] - RANK[b.cls]) || (a.distFromStart - b.distFromStart));
+      return hazards;
     }
 
     function renderRouteOnMap(path, hazards, fitBounds) {
+      activeRouteHazards = hazards || [];
       if (routePolyline) {
         routePolyline.setMap(null);
         routePolyline = null;
@@ -2239,28 +2025,21 @@
       routePolyline = new kakao.maps.Polyline({
         path: latLngs,
         strokeWeight: 6,
-        strokeColor: activeRouteDest && activeRouteDest.isHydrant ? '#0284c7' : '#2563eb',
-        strokeOpacity: 0.88,
+        strokeColor: '#2563eb',
+        strokeOpacity: 0.85,
         strokeStyle: 'solid',
         zIndex: 8
       });
       routePolyline.setMap(map);
 
       if (fitBounds && kakao.maps.LatLngBounds) {
-        clearRouteTimers();
-        isRouteOverviewPhase = true;
-        setTrackMode('none');
         const bounds = new kakao.maps.LatLngBounds();
         latLngs.forEach(ll => bounds.extend(ll));
         map.setBounds(bounds);
-
-        routeOverviewTimer = setTimeout(() => {
-          startImmediateRouteFollow(true);
-        }, ROUTE_OVERVIEW_MS);
       }
 
-      // 통합된 주의/위험 구간 수와 정확히 일치하도록 모든 대표 마커를 표시
-      hazards.forEach(hz => {
+      const topHazards = hazards.slice(0, 6);
+      topHazards.forEach(hz => {
         const color = ({ danger: '#dc2626', warn: '#ca8a04', caution: '#16a34a' })[hz.cls] || '#2563eb';
         const el = makeHazardEl(hz.badge, color);
         el.addEventListener('click', ev => {
@@ -2269,14 +2048,11 @@
             window.moveRvPickerTo(new kakao.maps.LatLng(hz.lat, hz.lng));
             return;
           }
-          const spanNote = (hz.lastCumDist && hz.lastCumDist > hz.distFromStart)
-            ? ` (약 ${fmtDistKm(hz.distFromStart)} ~ ${fmtDistKm(hz.lastCumDist)} 구간)`
-            : ` (출발 기준 약 ${fmtDistKm(hz.distFromStart)})`;
           const html =
-            `<div class="iw-card-wrap">` +
-            `<span class="iw-card-title">${hz.title}</span>` +
-            `<div class="iw-card-sub">${hz.sub ? hz.sub : `${hz.rn}${spanNote}`}</div>` +
-            `<div class="iw-card-note">공공데이터 및 출동경로 기준 참고</div></div>`;
+            `<div style="padding:8px 10px;font-size:12px;line-height:1.5;">` +
+            `<b>${hz.title}</b><br>` +
+            (hz.sub ? `${hz.sub}<br>` : `출발 기준 약 ${(hz.distFromStart / 1000).toFixed(1)}km · ${hz.rn}<br>`) +
+            `<div style="margin-top:4px;color:#64748b;font-size:11px;">공공데이터 및 출동경로 기준 참고</div></div>`;
           infoWin.setContent(html);
           infoWin.setPosition(new kakao.maps.LatLng(hz.lat, hz.lng));
           infoWin.open(map);
@@ -2297,7 +2073,6 @@
     function refreshActiveRouteAnalysis() {
       if (!activeRouteDest || !activeRouteData) return;
       const hazards = analyzeRouteBottlenecks(activeRouteData.path);
-      activeRouteHazards = hazards;
       renderRouteOnMap(activeRouteData.path, hazards, false);
 
       const top = hazards[0];
@@ -2316,84 +2091,96 @@
       }
     }
 
-    // 주행 중 경로 위 위험·경계 접근 팝업 + 이탈 자동 재탐색(45m/2.5초/12초 쿨다운) + 목적지 30m 도착 종료
-    function closestPointOnRoute(lat, lng, path) {
-      let minDist = Infinity;
-      let segBearing = null;
-      for (let i = 0; i < path.length - 1; i++) {
-        const a = path[i];
-        const b = path[i + 1];
-        const ky = 110540;
-        const kx = 111320 * Math.cos(toRad(lat));
-        const ax = (a.lng - lng) * kx, ay = (a.lat - lat) * ky;
-        const bx = (b.lng - lng) * kx, by = (b.lat - lat) * ky;
-        const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
-        let t = len2 > 0 ? -(ax * dx + ay * dy) / len2 : 0;
-        t = Math.max(0, Math.min(1, t));
-        const d = Math.hypot(ax + t * dx, ay + t * dy);
-        if (d < minDist) {
-          minDist = d;
-          segBearing = bearing(a.lat, a.lng, b.lat, b.lng);
-        }
-      }
-      return { minDist, segBearing };
+    // ===== 경로 안내 제어: 줌아웃 후 내 위치 전환 / 경로취소 / 이탈 재탐색 / 도착 종료 / 접근 경고 =====
+    const routeBarEl = document.getElementById('routeBar');
+    let routeFollowTimer = null, routeUserTouched = false, routeUiAt = 0;
+    let offSince = 0, lastReroute = 0, rerouting = false, routeWarned = new Set();
+
+    function routeFollowNow() {
+      clearTimeout(routeFollowTimer); routeFollowTimer = null; routeUserTouched = false;
+      if (!lastPos || !map) return;
+      setTrackMode('follow');
+      map.setLevel(3);
+      map.panTo(new kakao.maps.LatLng(lastPos[0], lastPos[1]));
+    }
+    function scheduleRouteFollow() {
+      clearTimeout(routeFollowTimer);
+      routeFollowTimer = setTimeout(() => {
+        if (!activeRouteData) return;
+        if (!routeUserTouched || (lastFix && lastFix.speed >= MOVING_MS)) routeFollowNow();
+      }, 5000);
+    }
+    function routeStartUi() {
+      routeBarEl.style.display = 'flex';
+      routeUserTouched = false; routeUiAt = Date.now(); routeWarned = new Set(); offSince = 0;
+      scheduleRouteFollow();
+    }
+    function cancelRoute() {
+      clearTimeout(routeFollowTimer); routeFollowTimer = null;
+      clearRouteOverlay();
+      routeBarEl.style.display = 'none';
+      offSince = 0; routeWarned = new Set();
+    }
+    document.getElementById('goBtn').addEventListener('click', routeFollowNow);
+    document.getElementById('cancelRouteBtn').addEventListener('click', () => {
+      cancelRoute();
+      setBanner('ok', '출동경로를 취소했습니다', '경로 안내를 종료했습니다', true);
+    });
+    // 지도가 만들어진 뒤(initMap)에 호출됨
+    function bindRouteMapEvents() {
+      ['dragstart', 'zoom_start'].forEach(ev => kakao.maps.event.addListener(map, ev, () => {
+        if (activeRouteData && Date.now() - routeUiAt > 800) { routeUserTouched = true; clearTimeout(routeFollowTimer); }
+      }));
+      kakao.maps.event.addListener(map, 'idle', () => { if (activeRouteData && routeUserTouched) scheduleRouteFollow(); });
     }
 
-    function monitorActiveRouteProgress(lat, lng, accuracy, speedMs, nowTs) {
-      if (!activeRouteDest || !activeRouteData || !Array.isArray(activeRouteData.path)) return;
+    function distToPath(lat, lng, path) {
+      const ky = 110540, kx = 111320 * Math.cos(lat * Math.PI / 180);
+      let best = 1e9, bh = null;
+      for (let i = 0; i < path.length - 1; i++) {
+        const ax = (path[i].lng - lng) * kx, ay = (path[i].lat - lat) * ky;
+        const bx = (path[i + 1].lng - lng) * kx, by = (path[i + 1].lat - lat) * ky;
+        const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+        const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+        const d = Math.hypot(ax + t * dx, ay + t * dy);
+        if (d < best) { best = d; bh = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360; }
+      }
+      return { d: best, h: bh };
+    }
 
-      // 1) 목적지 반경 30m 이내 진입 시 도착 안내 후 자동 종료
-      const destDistM = dist(lat, lng, Number(activeRouteDest.y), Number(activeRouteDest.x));
-      if (destDistM <= ARRIVAL_RADIUS_M) {
-        const arrivedName = activeRouteDest.name || '목적지';
-        clearRouteOverlay(true);
-        setBanner('caution', `🏁 ${arrivedName} 인근 도착`, '목적지 반경 30m 이내 진입으로 경로 안내를 종료합니다', true);
-        showCenterPopup('caution', `🏁 ${arrivedName} 인근 도착`, '경로 안내 자동 종료', true);
+    function routeTick(lat, lng, spd) {
+      if (!activeRouteDest || !activeRouteData || !map) return;
+      const now = Date.now();
+      if (dist(lat, lng, activeRouteDest.y, activeRouteDest.x) <= 30) {
+        const nm = activeRouteDest.name || '목적지';
+        cancelRoute();
+        setBanner('ok', '목적지에 도착했습니다', nm + ' · 경로 안내를 종료합니다', true);
+        showCenterPopup('caution', '목적지 도착', nm, true);
         return;
       }
-
-      // 2) 경로 위 위험(danger)·경계(warn) 구간 근접 시 중앙 팝업 + 경고음 (관심 구간 제외)
       for (const hz of activeRouteHazards) {
         if (hz.cls !== 'danger' && hz.cls !== 'warn') continue;
-        const dHz = dist(lat, lng, hz.lat, hz.lng);
-        const alertKey = `${hz.kind}_${hz.rn}_${hz.distFromStart}`;
-        if (dHz <= ROUTE_APPROACH_M && !triggeredRouteAlertKeys.has(alertKey)) {
-          triggeredRouteAlertKeys.add(alertKey);
-          const popupTitle = `전방 약 ${Math.round(dHz)}m · ${hz.title}`;
-          const popupSub = `${hz.rn} · 출발 기준 ${fmtDistKm(hz.distFromStart)}`;
-          showCenterPopup(hz.cls, popupTitle, popupSub, true);
-          onAlertTrigger(hz.cls, popupTitle, `approach_${alertKey}`);
+        const key = hz.rn + '_' + hz.distFromStart;
+        if (routeWarned.has(key)) continue;
+        const d = dist(lat, lng, hz.lat, hz.lng);
+        if (d <= 150) {
+          routeWarned.add(key);
+          showCenterPopup(hz.cls, '전방 ' + (Math.round(d / 10) * 10) + 'm ' + hz.title, '출동경로 위 주의 구간', true);
+          onAlertTrigger(hz.cls, hz.title, 'near_' + key);
         }
       }
-
-      // 3) 경로 이탈 판정 및 자동 재탐색 (45m + GPS 오차 보정 / 30m+50도 / 2.5초 유지 / 12초 쿨다운)
-      if (isReroutingNow) return;
-      const { minDist, segBearing } = closestPointOnRoute(lat, lng, activeRouteData.path);
-      const offThresholdM = Math.max(OFF_ROUTE_BASE_M, (accuracy || 0) * 1.2);
-      const headingMismatch = (curHeading !== null && segBearing !== null && speedMs >= MOVING_MS)
-        ? (minDist >= 30 && angDiff(curHeading, segBearing) >= 50)
-        : false;
-      const isOffRoute = (minDist >= offThresholdM) || headingMismatch;
-
-      const tNow = nowTs || Date.now();
-      if (isOffRoute) {
-        if (!offRouteSince) offRouteSince = tNow;
-        if ((tNow - offRouteSince) >= OFF_ROUTE_HOLD_MS && (tNow - lastRerouteAt) >= REROUTE_COOLDOWN_MS) {
-          offRouteSince = null;
-          lastRerouteAt = tNow;
-          isReroutingNow = true;
-          runRouteGuidance(activeRouteDest, { isReroute: true }).finally(() => {
-            isReroutingNow = false;
-          });
-        }
-      } else {
-        offRouteSince = null;
+      const r = distToPath(lat, lng, activeRouteData.path);
+      const off = r.d >= 45 || (r.d >= 30 && spd >= MOVING_MS && curHeading !== null && r.h !== null && angDiff(curHeading, r.h) >= 50);
+      if (off) { if (!offSince) offSince = now; } else offSince = 0;
+      if (offSince && now - offSince >= 2500 && now - lastReroute >= 12000 && !rerouting) {
+        lastReroute = now; rerouting = true;
+        setBanner('warn', '경로를 벗어났습니다', '현재 위치에서 재탐색합니다', true);
+        runRouteGuidance(activeRouteDest, true).finally(() => { rerouting = false; offSince = 0; });
       }
     }
 
-    async function runRouteGuidance(destItem, opts) {
+    async function runRouteGuidance(destItem, isReroute) {
       if (!destItem || !isFinite(destItem.x) || !isFinite(destItem.y)) return;
-      const isReroute = !!(opts && opts.isReroute);
 
       let originLat, originLng;
       if (lastPos) {
@@ -2416,12 +2203,7 @@
       }
 
       if (infoWin) infoWin.close();
-      setBanner(
-        'ok',
-        isReroute ? '🔄 경로 이탈 감지 · 자동 재탐색 중...' : '출동경로 탐색 중...',
-        `${destItem.name || '목적지'}까지 출동경로 확인 중`,
-        true
-      );
+      setBanner('ok', '출동경로 탐색 중...', `${destItem.name || '목적지'}까지 출동경로 확인 중`, true);
 
       try {
         const params = new URLSearchParams({
@@ -2438,22 +2220,12 @@
         await ensureTilesForPath(data.path);
         activeRouteDest = destItem;
         activeRouteData = data;
-        if (!isReroute) {
-          triggeredRouteAlertKeys.clear();
-          offRouteSince = null;
-        }
 
         const hazards = analyzeRouteBottlenecks(data.path);
-        activeRouteHazards = hazards;
-        setRouteControlsVisible(true);
-
-        // 최초 탐색 시에는 5초간 전체경로 줌아웃 후 follow 전환, 재탐색 시에는 현재 follow 시점 유지
         renderRouteOnMap(data.path, hazards, !isReroute);
-        if (isReroute) {
-          setTrackMode('follow');
-        }
+        if (!isReroute) routeStartUi();
 
-        const distKm = (Number(data.distance || 0) / 1000).toFixed(2);
+        const distKm = (Number(data.distance || 0) / 1000).toFixed(1);
         const mins = Math.max(1, Math.round(Number(data.duration || 0) / 60));
         const top = hazards[0];
 
