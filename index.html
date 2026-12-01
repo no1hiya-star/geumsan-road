@@ -178,15 +178,16 @@
       cursor: grab;
       user-select: none;
       filter: drop-shadow(0 3px 6px rgba(0,0,0,.45));
+      touch-action: manipulation;
     }
     .rv-picker-marker:active { cursor: grabbing; }
     .rv-picker-pill {
-      padding: 6px 10px;
+      padding: 8px 12px;
       border-radius: 999px;
       background: #2563eb;
       color: #fff;
       border: 2px solid #ffffff;
-      font: 700 13px/1.2 sans-serif;
+      font: 700 14px/1.2 sans-serif;
       white-space: nowrap;
     }
     .rv-picker-pin {
@@ -542,6 +543,7 @@
     const ICON_HYDRANT = './hydrant.png';
 
     let map = null;
+    let rvPickerActive = false;
 
     // 차종 6버튼 (엑셀 '앱 선택 구분' 시트 기준) - 전폭·축간거리 (mm, 전폭은 사이드미러 제외)
     const VEHICLES = {
@@ -965,6 +967,10 @@
               strokeWeight: st.weight, strokeColor: st.color, strokeOpacity: 0.95, strokeStyle: st.style
             });
             kakao.maps.event.addListener(it.pl, 'click', ev => {
+              if (rvPickerActive) {
+                if (typeof window.moveRvPickerTo === 'function') window.moveRvPickerTo(ev.latLng);
+                return;
+              }
               const v = VEHICLES[selectedVehicleKey];
               const vLine = v && !isNaN(it.bt)
                 ? `<br>여유 폭(${v.name}): <b>${(it.bt - v.width).toFixed(2)} m</b>`
@@ -1097,6 +1103,10 @@
       const el = makeHazardEl(badgeText, color);
       el.addEventListener('click', ev => {
         ev.stopPropagation();
+        if (rvPickerActive) {
+          if (typeof window.moveRvPickerTo === 'function') window.moveRvPickerTo(pos);
+          return;
+        }
         infoWin.setContent(infoHtml);
         infoWin.setPosition(pos);
         infoWin.open(map);
@@ -1585,6 +1595,10 @@
         const m = new kakao.maps.CustomOverlay({ position: pos, xAnchor: 0.5, yAnchor: 0.5, zIndex: 5, content: el });
         el.addEventListener('click', ev => {
           ev.stopPropagation();
+          if (rvPickerActive) {
+            if (typeof window.moveRvPickerTo === 'function') window.moveRvPickerTo(pos);
+            return;
+          }
           infoWin.setContent(infoBox(f.properties || {}, label, y, x));
           infoWin.setPosition(pos);
           infoWin.open(map);
@@ -1803,9 +1817,9 @@
       const container = document.getElementById('rvContainer');
       const closeBtn = document.getElementById('rvClose');
 
-      let pickerActive = false;
       let pickerMarker = null;
       let pickerPos = null;
+      let lastMovedAt = 0;
       let mapClickListener = null;
       let rv = null;
       let rvClient = null;
@@ -1834,6 +1848,9 @@
       }
 
       function openRoadviewAt(ll) {
+        if (infoWin) infoWin.close();
+        hideCenterPopup();
+
         if (!kakao || !kakao.maps || !kakao.maps.Roadview || !kakao.maps.RoadviewClient) {
           showCenterPopup('warn', '🚫 등록된 로드뷰 없음', '', true);
           return;
@@ -1844,9 +1861,12 @@
 
         rvClient.getNearestPanoId(ll, 50, panoId => {
           if (!panoId) {
-            showCenterPopup('warn', '🚫 등록된 로드뷰 없음', '도로 위 지점으로 마커를 옮긴 뒤 다시 눌러주세요', true);
+            showCenterPopup('warn', '🚫 등록된 로드뷰 없음', '', true);
             return;
           }
+
+          if (infoWin) infoWin.close();
+          hideCenterPopup();
 
           activeLat = targetLat;
           activeLng = targetLng;
@@ -1876,26 +1896,37 @@
 
       function movePickerTo(ll) {
         pickerPos = ll;
+        lastMovedAt = Date.now();
+        if (infoWin) infoWin.close();
         if (pickerMarker) pickerMarker.setPosition(ll);
       }
+      window.moveRvPickerTo = movePickerTo;
 
       function enablePicker() {
         if (!map) return;
-        pickerActive = true;
+        rvPickerActive = true;
         modeBtn.classList.add('on');
         if (typeof setTrackMode === 'function') setTrackMode('none');
+        if (infoWin) infoWin.close();
 
         const center = map.getCenter();
         pickerPos = center;
+        lastMovedAt = Date.now();
 
         if (!pickerMarker) {
           const el = document.createElement('div');
           el.className = 'rv-picker-marker';
           el.setAttribute('role', 'button');
-          el.setAttribute('aria-label', '로드뷰 열기 (지도를 탭해 위치 이동)');
+          el.setAttribute('aria-label', '여기 로드뷰 보기');
           el.innerHTML = '<div class="rv-picker-pill">📷 여기 로드뷰 보기</div><div class="rv-picker-pin"></div><div class="rv-picker-dot"></div>';
+
+          ['pointerdown', 'mousedown', 'touchstart'].forEach(evName => {
+            el.addEventListener(evName, ev => ev.stopPropagation(), { passive: true });
+          });
           el.addEventListener('click', ev => {
             ev.stopPropagation();
+            ev.preventDefault();
+            if (Date.now() - lastMovedAt < 350) return;
             if (pickerPos) openRoadviewAt(pickerPos);
           });
 
@@ -1913,26 +1944,26 @@
 
         if (!mapClickListener) {
           mapClickListener = kakao.maps.event.addListener(map, 'click', mouseEvent => {
-            if (!pickerActive) return;
+            if (!rvPickerActive) return;
             movePickerTo(mouseEvent.latLng);
           });
         }
-        showCenterPopup('ok', '📷 지도를 탭해 로드뷰 위치 선택', '마커를 원하는 도로에 맞춘 뒤 [📷 여기 로드뷰 보기]를 누르세요', true);
       }
 
       function disablePicker() {
-        pickerActive = false;
+        rvPickerActive = false;
         modeBtn.classList.remove('on');
         if (pickerMarker) pickerMarker.setMap(null);
       }
 
       modeBtn.addEventListener('click', () => {
-        if (pickerActive) disablePicker();
+        if (rvPickerActive) disablePicker();
         else enablePicker();
       });
 
       closeBtn.addEventListener('click', () => {
         wrap.classList.remove('open');
+        if (infoWin) infoWin.close();
       });
     })();
 
