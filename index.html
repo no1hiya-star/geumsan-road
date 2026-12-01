@@ -1691,6 +1691,7 @@
     const resultsEl = document.getElementById('results');
 
     function runSearch() {
+      document.getElementById('q').blur();
       const q = document.getElementById('q').value.trim();
       if (!q) return;
       if (!map || !(kakao.maps && kakao.maps.services)) { alert('지도가 아직 준비되지 않았어요.'); return; }
@@ -2903,7 +2904,7 @@
 
     document.getElementById('searchBtn').onclick = runSearch;
     document.getElementById('q').addEventListener('keydown', e => { if (e.key === 'Enter') runSearch(); });
-
+    document.getElementById('map').addEventListener('touchstart', () => document.getElementById('q').blur(), { passive: true });
     let wakeLock = null;
     async function requestWakeLock() {
       try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
