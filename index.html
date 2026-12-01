@@ -1834,7 +1834,7 @@
     const ROUTE_API_BASE = 'https://still-waterfall-74f1.misty-mode-cd77.workers.dev/route';
     const ROUTE_ON_PATH_M = 4.5;   // 실제 최적경로 선 위(좌우 4.5m 이내)에 걸리는 구간만 판정
     const ROUTE_ALIGN_DEG = 38;    // 경로 진행 방향과 38도 이내로 일치하는 도로만 판정 (교차 옆길 제외)
-    const ROUTE_STEP_M = 8;        // 경로 선을 훑는 간격 (m)
+    const ROUTE_STEP_M = 30;       // 경로 선을 훑는 간격 (m). 작을수록 짧은 구간까지 잡지만 주의 구간이 많아짐
 
     let routePolyline = null;
     let routeMarkers = [];
@@ -2006,8 +2006,27 @@
         }
       }
 
-      hazards.sort((a, b) => (RANK[a.cls] - RANK[b.cls]) || (a.distFromStart - b.distFromStart));
-      return hazards;
+      // 같은 도로의 연속된 조각은 대표 1개로 통합 (더 위험한 쪽 내용으로 표시)
+      const roads = hazards.filter(h => h.kind === 'road').sort((a, b) => a.distFromStart - b.distFromStart);
+      const spots = hazards.filter(h => h.kind !== 'road');
+      const merged = [];
+      for (const h of roads) {
+        const prev = merged[merged.length - 1];
+        const gap = prev ? h.distFromStart - prev.lastDist : 1e9;
+        if (prev && prev.rn === h.rn && gap <= (h.rn === '도로명 없음' ? 60 : 150)) {
+          prev.lastDist = h.distFromStart;
+          if (RANK[h.cls] < RANK[prev.cls] || (RANK[h.cls] === RANK[prev.cls] && h.bt < prev.bt)) {
+            prev.cls = h.cls; prev.bt = h.bt; prev.title = h.title;
+          }
+          prev.badge = `${prev.distFromStart}m · ${prev.bt.toFixed(1)}m`;
+        } else {
+          h.lastDist = h.distFromStart;
+          merged.push(h);
+        }
+      }
+      const out = merged.concat(spots);
+      out.sort((a, b) => (RANK[a.cls] - RANK[b.cls]) || (a.distFromStart - b.distFromStart));
+      return out;
     }
 
     function renderRouteOnMap(path, hazards, fitBounds) {
