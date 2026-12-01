@@ -439,10 +439,10 @@
   </style>
 </head>
 <body>
-<div id="banner" role="status" aria-live="polite">
+  <div id="banner" role="status" aria-live="polite">
     출동길라잡이
     <small>(출처) 공공데이터<br>위치정보는 기기에만 임시 저장<br>실제 도로 여건 우선 확인</small>
-</div>
+  </div>
   <div id="centerPopup" role="alert" aria-live="assertive"></div>
   <div id="mapWrap"><div id="map" aria-label="출동 지원 지도"></div></div>
   <div id="zoomCtl">
@@ -492,7 +492,7 @@
     <select id="vehicleSelect" aria-label="소방차 차종 선택">
       <option value="">🚒 차종 미선택</option>
     </select>
-    <div id="routeBar" style="display:none;gap:8px;width:100%"><button id="goBtn" type="button" style="flex:1">▶ 바로안내</button><button id="cancelRouteBtn" type="button" style="flex:1">✕ 경로취소</button></div>
+    <div id="routeBar" style="display:none;gap:8px;width:100%"><button id="goBtn" type="button" style="flex:1">▶ 바로안내</button><button id="simBtn" type="button" style="flex:1">🎬 모의주행</button><button id="cancelRouteBtn" type="button" style="flex:1">✕ 경로취소</button></div>
     <button id="followBtn" type="button" aria-label="내 위치 따라가기 모드">🎯 내 위치 따라가기</button>
     <button id="northBtn" type="button" aria-label="지도 북쪽 고정 모드">🧭 북쪽 고정</button>
     <button id="satBtn" type="button" aria-label="위성지도 전환">🛰️ 위성지도</button>
@@ -1259,6 +1259,7 @@
 
     let firstGpsFix = true;
     function onPosition(pos) {
+      if (simActive && !pos.__sim) return;   // 모의주행 중에는 실제 GPS 무시
       const { latitude: lat, longitude: lng, accuracy } = pos.coords;
       const now = pos.timestamp || Date.now();
       const rawSpd = pos.coords.speed;
@@ -1293,7 +1294,7 @@
       }
       lastFix = { accuracy, speed: spd };
       if (typeof routeTick === 'function') routeTick(lat, lng, spd);
-      savePos(lat, lng);
+      if (!pos.__sim) savePos(lat, lng);
       ensureTilesForBox(lng - TILE_EDGE, lat - TILE_EDGE, lng + TILE_EDGE, lat + TILE_EDGE);
       checkAhead(lat, lng, accuracy, spd);
     }
@@ -1671,6 +1672,7 @@
     function startWatch(high) {
       if (watchId !== null) navigator.geolocation.clearWatch(watchId);
       watchId = navigator.geolocation.watchPosition(onPosition, err => {
+        if (simActive) return;
         if (err.code === 1) {
           setBanner('danger', '위치 권한이 허용되지 않았습니다', '도로 폭 실시간 감시를 위해 브라우저 설정에서 위치 권한을 허용해 주세요 (지도·검색·대장 조회는 이용 가능)', true);
           return;
@@ -2149,12 +2151,141 @@
     }
     function cancelRoute() {
       clearTimeout(routeFollowTimer); routeFollowTimer = null;
+      if (typeof simStop === 'function') simStop();
       clearRouteOverlay();
       routeBarEl.style.display = 'none';
       document.getElementById('goBtn').classList.remove('on');
       offSince = 0; routeWarned = new Set();
     }
     document.getElementById('goBtn').addEventListener('click', routeFollowNow);
+
+    // ===== 모의주행: 출동경로를 따라 가짜 GPS를 흘려보내 경고가 뜨는 모습을 시연 =====
+    const SIM_KMH = { narrow: 20, mid: 30, wide: 50, unknown: 40 }; // 4m 이하 / 4~6m / 6m 초과 / 도로 정보 없음
+    const SIM_MID_MAX_BT = 6;     // 이 폭(m) 이하의 4m 초과 도로는 mid 속도
+    const SIM_LOOK_M = 60;        // 앞쪽 이 거리 안에서 가장 느린 구간에 맞춰 미리 감속
+    const SIM_ACCEL = 2, SIM_DECEL = 3;  // 가속·감속 (m/s²)
+    const SIM_PRE_ROLL_M = 500;   // 경로에 위험·경계 구간이 있으면 그 첫 구간 500m 전부터 시작 (0이면 처음부터)
+    let simActive = false, simPaused = false, simTimer = null;
+    let simPath = null, simCum = null, simS = 0, simV = 0, simPrevPos = null;
+
+    const simBtn = document.getElementById('simBtn');
+    const simBadge = document.createElement('div');
+    simBadge.style.cssText = 'display:none;position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--banner-height, 70px) + 8px);z-index:1150;padding:6px 14px;border-radius:999px;background:#7c3aed;color:#fff;font:700 13px/1.3 sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer;white-space:nowrap;';
+    document.body.appendChild(simBadge);
+
+    function simBadgeText() {
+      simBadge.textContent = simPaused ? '⏸ 일시정지 · 터치하면 계속' : '🎬 모의주행 중 · 실제 위치 아님 · 터치하면 정지';
+    }
+
+    // 도로폭에 따른 모의 속도 (km/h)
+    function simKmhAt(lat, lng) {
+      const ky = 110540, kx = 111320 * Math.cos(toRad(lat));
+      let nd = Infinity, nbt = null;
+      nearbySegs(lat, lng, 14).forEach(sg => {
+        const d = segDist(sg, lat, lng, kx, ky);
+        if (d < nd) { nd = d; nbt = sg.bt; }
+      });
+      let wd = Infinity, wbt = null;
+      if (wideLoaded) {
+        nearbyWideSegs(lat, lng, 14).forEach(sg => {
+          const d = segDist(sg, lat, lng, kx, ky);
+          if (d < wd) { wd = d; wbt = sg.bt; }
+        });
+      }
+      const useWide = wbt !== null && wd <= 12 && (nbt === null || wd + 2 < nd);
+      if (useWide) return wbt <= SIM_MID_MAX_BT ? SIM_KMH.mid : SIM_KMH.wide;
+      if (nbt !== null && nd <= 12) return SIM_KMH.narrow;   // 폭 정보가 없는 좁은 도로도 조심스럽게 서행
+      return SIM_KMH.unknown;
+    }
+
+    // 경로 위 s(m) 지점의 좌표와 진행 방향
+    function simPoint(s) {
+      let lo = 0, hi = simPath.length - 2;
+      while (lo < hi) { const m = (lo + hi + 1) >> 1; if (simCum[m] <= s) lo = m; else hi = m - 1; }
+      const a = simPath[lo], b = simPath[lo + 1];
+      const seg = (simCum[lo + 1] - simCum[lo]) || 1;
+      const t = Math.min(1, Math.max(0, (s - simCum[lo]) / seg));
+      return {
+        lat: a.lat + (b.lat - a.lat) * t,
+        lng: a.lng + (b.lng - a.lng) * t,
+        heading: bearing(a.lat, a.lng, b.lat, b.lng)
+      };
+    }
+
+    function simTick() {
+      if (!simActive || simPaused) return;
+      if (!activeRouteData) { simStop(); return; }
+      const total = simCum[simCum.length - 1];
+
+      let target = Infinity;
+      for (let d = 0; d <= SIM_LOOK_M; d += 20) {
+        const q = simPoint(Math.min(total, simS + d));
+        target = Math.min(target, simKmhAt(q.lat, q.lng));
+      }
+      const tv = target / 3.6;
+      simV = tv > simV ? Math.min(tv, simV + SIM_ACCEL) : Math.max(tv, simV - SIM_DECEL);
+      simS = Math.min(total, simS + simV);   // 1초마다 이동
+
+      const p = simPoint(simS);
+      onPosition({
+        coords: { latitude: p.lat, longitude: p.lng, accuracy: 5, speed: simV, heading: p.heading },
+        timestamp: Date.now(),
+        __sim: true
+      });
+      if (simActive && simS >= total) simStop();
+    }
+
+    function simStart() {
+      const path = activeRouteData && activeRouteData.path;
+      if (!path || path.length < 2) {
+        setBanner('warn', '모의주행할 경로가 없습니다', '먼저 출동경로를 탐색해 주세요', true);
+        return;
+      }
+      simPath = path.slice();
+      simCum = [0];
+      for (let i = 1; i < simPath.length; i++) {
+        simCum.push(simCum[i - 1] + dist(simPath[i - 1].lat, simPath[i - 1].lng, simPath[i].lat, simPath[i].lng));
+      }
+      // 긴 경로는 첫 위험·경계 구간 직전부터 시작
+      simS = 0;
+      if (SIM_PRE_ROLL_M > 0) {
+        const ds = (activeRouteHazards || []).filter(h => h.cls === 'danger' || h.cls === 'warn').map(h => h.distFromStart);
+        if (ds.length) simS = Math.max(0, Math.min.apply(null, ds) - SIM_PRE_ROLL_M);
+      }
+      simS = Math.min(simS, simCum[simCum.length - 1] - 1);
+      simV = 5;
+      simPrevPos = lastPos ? lastPos.slice() : null;
+      trail.length = 0; prevFix = null; curHeading = null;
+      simActive = true; simPaused = false;
+      simBtn.classList.add('on'); simBtn.textContent = '⏹ 모의종료';
+      simBadgeText(); simBadge.style.display = 'block';
+      ensureAudioCtx();   // 버튼 터치로 경고음 잠금 해제
+      routeWarned = new Set();
+      simTick();
+      routeFollowNow();
+      simTimer = setInterval(simTick, 1000);
+    }
+
+    function simStop() {
+      if (!simActive) return;
+      simActive = false; simPaused = false;
+      clearInterval(simTimer); simTimer = null;
+      simPath = null; simCum = null;
+      lastPos = simPrevPos; simPrevPos = null;   // 실제 위치로 복귀 (다음 GPS 수신 때 갱신)
+      trail.length = 0; prevFix = null; curHeading = null;
+      showSpeed(0);
+      simBtn.classList.remove('on'); simBtn.textContent = '🎬 모의주행';
+      simBadge.style.display = 'none';
+    }
+
+    simBtn.addEventListener('click', () => { simActive ? simStop() : simStart(); });
+    simBadge.addEventListener('click', () => {
+      if (!simActive) return;
+      simPaused = !simPaused;
+      if (simPaused) { simV = 0; showSpeed(0); } else { simV = 3; }
+      simBadgeText();
+    });
+
     document.getElementById('cancelRouteBtn').addEventListener('click', () => {
       cancelRoute();
       setBanner('ok', '출동경로를 취소했습니다', '경로 안내를 종료했습니다', true);
