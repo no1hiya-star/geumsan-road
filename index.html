@@ -458,7 +458,7 @@
 <body>
   <div id="banner" role="status" aria-live="polite">
     출동길라잡이
-    <small>(출처) 공공데이터<br>위치정보는 기기에만 임시 저장됩니다.<br>실제 도로 여건을 우선 확인하세요.</small>
+    <small>(출처) 공공데이터<br>위치정보는 기기에만 임시 저장됩니다<br>실제 도로 여건을 우선 확인하세요</small>
   </div>
   <div id="centerPopup" role="alert" aria-live="assertive"></div>
   <div id="mapWrap"><div id="map" aria-label="출동 지원 지도"></div></div>
@@ -1746,6 +1746,7 @@
     const resultsEl = document.getElementById('results');
 
     function runSearch() {
+      document.getElementById('q').blur();   // 검색하면 키보드 내리기
       const q = document.getElementById('q').value.trim();
       if (!q) return;
       if (!map || !(kakao.maps && kakao.maps.services)) { alert('지도가 아직 준비되지 않았어요.'); return; }
@@ -2959,6 +2960,11 @@
 
     document.getElementById('searchBtn').onclick = runSearch;
     document.getElementById('q').addEventListener('keydown', e => { if (e.key === 'Enter') runSearch(); });
+    // 검색창 밖(지도·확대 버튼·아래 버튼 등)을 터치하면 키보드를 내림
+    document.addEventListener('touchstart', e => {
+      const q = document.getElementById('q');
+      if (document.activeElement === q && !e.target.closest('#searchRow')) q.blur();
+    }, { passive: true, capture: true });
 
     let wakeLock = null;
     async function requestWakeLock() {
