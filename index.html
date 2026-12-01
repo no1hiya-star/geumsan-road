@@ -978,10 +978,10 @@
               }
               const v = VEHICLES[selectedVehicleKey];
               const vLine = v && !isNaN(it.bt)
-                ? `<br>여유 폭(${v.name}): <b>${(it.bt - v.width).toFixed(2)} m</b>`
+                ? `<br>여유 폭(${v.name}): <b style="white-space:nowrap">${(it.bt - v.width).toFixed(2)}m</b>`
                 : '';
               infoWin.setContent(`<div style="padding:6px 8px;font-size:12px;">` +
-                `<b>${it.rn || '도로명 없음'}</b><br>도로폭: <b>${isNaN(it.bt) ? '정보 없음' : it.bt + ' m'}</b>${vLine}<br>${it.rbp || ''}` +
+                `<b>${it.rn || '도로명 없음'}</b><br>도로폭: <b>${isNaN(it.bt) ? '정보 없음' : it.bt + 'm'}</b>${vLine}<br>${it.rbp || ''}` +
                 `<div style="margin-top:4px;color:#64748b;font-size:11px;">공공데이터 기준 참고</div></div>`);
               infoWin.setPosition(ev.latLng);
               infoWin.open(map);
