@@ -126,9 +126,36 @@
       background: rgba(15,23,42,.92); color: #fff; font: 700 11px/1.2 sans-serif;
       white-space: nowrap;
     }
+    /* ===== 말풍선 우측 X 닫기 버튼 2배 확대 ===== */
+    #map img[src*="iw_close"] {
+      width: 28px !important;
+      height: 28px !important;
+      max-width: none !important;
+      transform: translate(-10px, 2px);
+      cursor: pointer;
+    }
+    .iw-big-close {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 34px;
+      height: 34px;
+      border: 0;
+      border-radius: 8px;
+      background: #e2e8f0;
+      color: #0f172a;
+      font: 700 20px/1 sans-serif;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .iw-big-close:active { background: #cbd5e1; }
+
     /* ===== 건축물대장 바텀시트 ===== */
     .bldg-open-btn {
-      margin-top: 6px;
+      margin-top: 8px;
       width: 100%;
       min-height: 40px;
       padding: 8px 12px;
@@ -143,22 +170,39 @@
     }
     .bldg-open-btn:active { background: #1e293b; }
 
-    /* ===== 로드뷰 버튼 & 오버레이 ===== */
-    .rv-open-btn {
-      margin-top: 6px;
-      width: 100%;
-      min-height: 40px;
-      padding: 8px 12px;
-      border: 0;
-      border-radius: 8px;
+    /* ===== 로드뷰 피커 & 오버레이 ===== */
+    .rv-picker-marker {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: grab;
+      user-select: none;
+      filter: drop-shadow(0 3px 6px rgba(0,0,0,.45));
+    }
+    .rv-picker-marker:active { cursor: grabbing; }
+    .rv-picker-pill {
+      padding: 6px 10px;
+      border-radius: 999px;
       background: #2563eb;
       color: #fff;
-      font: 700 15px/1.2 sans-serif;
-      cursor: pointer;
-      display: block;
-      box-sizing: border-box;
+      border: 2px solid #ffffff;
+      font: 700 13px/1.2 sans-serif;
+      white-space: nowrap;
     }
-    .rv-open-btn:active { background: #1d4ed8; }
+    .rv-picker-pin {
+      width: 0; height: 0;
+      border-left: 7px solid transparent;
+      border-right: 7px solid transparent;
+      border-top: 10px solid #2563eb;
+      margin-top: -1px;
+    }
+    .rv-picker-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #2563eb;
+      border: 2px solid #ffffff;
+      margin-top: 1px;
+    }
 
     #roadviewWrap {
       position: fixed;
@@ -187,14 +231,14 @@
       text-overflow: ellipsis;
     }
     #rvClose {
-      min-height: 40px;
+      min-height: 44px;
       min-width: 44px;
       padding: 0 12px;
       border: 1px solid #475569;
       border-radius: 8px;
       background: #1e293b;
       color: #fff;
-      font: 700 16px/1 sans-serif;
+      font: 700 18px/1 sans-serif;
       cursor: pointer;
       flex-shrink: 0;
     }
@@ -451,7 +495,8 @@
     <button id="northBtn" type="button" aria-label="지도 북쪽 고정 모드">🧭 북쪽 고정</button>
     <button id="satBtn" type="button" aria-label="위성지도 전환">🛰️ 위성지도</button>
     <button id="facBtn" type="button" aria-label="소방용수시설 표시 전환">🧯 용수시설</button>
-    <button id="soundBtn" type="button" aria-label="위험 구간 경고음 켜기 또는 끄기">🔇 경고음</button>
+    <button id="soundBtn" class="on" type="button" aria-label="위험 구간 경고음 켜기 또는 끄기">🔊 경고음</button>
+    <button id="rvModeBtn" type="button" aria-label="로드뷰 위치 선택 마커 표시">📷 로드뷰</button>
     <button id="windBtn" type="button" aria-label="기상 정보 보기">🌬 기상</button>
   </div>
 
@@ -587,7 +632,7 @@
       const now = Date.now();
       if (!force && sig === lastPopupSig && now - lastPopupAt < 5000) return;
       if (!force && now - lastPopupAt < 2500 && cls !== 'danger') return;
-      if (!force && sig === dismissedSig && now - dismissedAt < POPUP_HOLD_MS) return;   // 터치로 끈 같은 경고는 30초간 다시 안 띄움
+      if (!force && sig === dismissedSig && now - dismissedAt < POPUP_HOLD_MS) return;
       lastPopupSig = sig;
       lastPopupAt = now;
 
@@ -647,8 +692,8 @@
     window.addEventListener('resize', updateWindyPosition);
     requestAnimationFrame(updateWindyPosition);
 
-    // ===== 경고음 (Web Audio API) =====
-    let soundEnabled = false;
+    // ===== 경고음 (Web Audio API - 기본 켜짐) =====
+    let soundEnabled = true;
     let audioCtx = null;
     let lastAlertSoundKey = '';
     let lastAlertSoundAt = 0;
@@ -662,6 +707,13 @@
         audioCtx.resume().catch(() => {});
       }
     }
+
+    // 첫 사용자 터치/클릭 시 브라우저 오디오 잠금 자동 해제
+    ['pointerdown', 'keydown'].forEach(evName => {
+      document.addEventListener(evName, () => {
+        if (soundEnabled) ensureAudioCtx();
+      }, { passive: true });
+    });
 
     function playBeepSequence(tones) {
       ensureAudioCtx();
@@ -1688,7 +1740,18 @@
       map.setCenter(ll);
 
       const box = document.createElement('div');
-      box.style.cssText = 'padding:6px 8px 8px;font-size:12px;line-height:1.4;width:220px;box-sizing:border-box;word-break:keep-all;';
+      box.style.cssText = 'position:relative;padding:8px 38px 8px 10px;font-size:12px;line-height:1.4;width:230px;box-sizing:border-box;word-break:keep-all;';
+
+      const closeX = document.createElement('button');
+      closeX.type = 'button';
+      closeX.className = 'iw-big-close';
+      closeX.setAttribute('aria-label', '정보창 닫기');
+      closeX.textContent = '✕';
+      closeX.onclick = ev => {
+        ev.stopPropagation();
+        if (infoWin) infoWin.close();
+      };
+      box.appendChild(closeX);
 
       const b = document.createElement('b');
       b.textContent = it.name;
@@ -1705,15 +1768,6 @@
         try { window.showBldg(it); } catch (e) { console.warn('건축물대장 열기 실패', e); }
       };
       box.appendChild(ob);
-
-      const rb = document.createElement('button');
-      rb.className = 'rv-open-btn';
-      rb.type = 'button';
-      rb.textContent = '📷 로드뷰';
-      rb.onclick = () => {
-        try { window.openRoadview(it); } catch (e) { console.warn('로드뷰 열기 실패', e); }
-      };
-      box.appendChild(rb);
 
       infoWin.setContent(box);
       infoWin.open(map, destMarker);
@@ -1740,16 +1794,23 @@
       });
     }
 
-    // ===== 로드뷰 오버레이 =====
+    // ===== 로드뷰 마커 피커 & 오버레이 =====
     (function () {
+      const modeBtn = document.getElementById('rvModeBtn');
       const wrap = document.getElementById('roadviewWrap');
       const titleEl = document.getElementById('rvTitle');
       const noticeEl = document.getElementById('rvNotice');
       const container = document.getElementById('rvContainer');
       const closeBtn = document.getElementById('rvClose');
+
+      let pickerActive = false;
+      let pickerMarker = null;
+      let pickerPos = null;
+      let mapClickListener = null;
       let rv = null;
       let rvClient = null;
-      let pendingPan = null;
+      let activeLat = null;
+      let activeLng = null;
 
       function isAlleyNear(lat, lng) {
         const ky = 110540, kx = 111320 * Math.cos(toRad(lat));
@@ -1762,80 +1823,117 @@
         return false;
       }
 
-      function closeRoadview() {
-        wrap.classList.remove('open');
-        pendingPan = null;
+      function updateRvNotice(targetLat, targetLng, pLat, pLng) {
+        const d = Math.round(dist(targetLat, targetLng, pLat, pLng));
+        const alley = isAlleyNear(targetLat, targetLng);
+        const msg = d <= 50
+          ? '📍 근접 로드뷰 (현장 실황 우선 확인)'
+          : `⚠️ 약 ${d}m 이격 촬영 (참고용)`;
+        noticeEl.textContent = alley ? `${msg} · ⚠️ 골목 인접 · 실제 여건과 다를 수 있음` : msg;
+        noticeEl.className = (d > 50 || alley) ? 'warn' : '';
       }
 
-      closeBtn.addEventListener('click', closeRoadview);
-
-      window.openRoadview = function (it) {
+      function openRoadviewAt(ll) {
         if (!kakao || !kakao.maps || !kakao.maps.Roadview || !kakao.maps.RoadviewClient) {
           showCenterPopup('warn', '🚫 등록된 로드뷰 없음', '', true);
           return;
         }
-        const targetLat = Number(it.y);
-        const targetLng = Number(it.x);
-        if (!isFinite(targetLat) || !isFinite(targetLng)) {
-          showCenterPopup('warn', '🚫 등록된 로드뷰 없음', '', true);
-          return;
-        }
-
+        const targetLat = ll.getLat();
+        const targetLng = ll.getLng();
         if (!rvClient) rvClient = new kakao.maps.RoadviewClient();
-        const targetPos = new kakao.maps.LatLng(targetLat, targetLng);
 
-        rvClient.getNearestPanoId(targetPos, 150, panoId => {
+        rvClient.getNearestPanoId(ll, 50, panoId => {
           if (!panoId) {
-            showCenterPopup('warn', '🚫 등록된 로드뷰 없음', '', true);
+            showCenterPopup('warn', '🚫 등록된 로드뷰 없음', '도로 위 지점으로 마커를 옮긴 뒤 다시 눌러주세요', true);
             return;
           }
 
-          titleEl.textContent = it.name || it.addr || '로드뷰';
+          activeLat = targetLat;
+          activeLng = targetLng;
+          titleEl.textContent = '로드뷰';
           wrap.classList.add('open');
 
           if (!rv) {
             rv = new kakao.maps.Roadview(container);
-            kakao.maps.event.addListener(rv, 'init', () => {
-              if (pendingPan !== null) {
-                rv.setViewpoint({ pan: pendingPan, tilt: 0, zoom: 0 });
-                pendingPan = null;
-              }
-            });
             kakao.maps.event.addListener(rv, 'position_changed', () => {
               const p = rv.getPosition();
-              if (!p) return;
-              const d = Math.round(dist(targetLat, targetLng, p.getLat(), p.getLng()));
-              const alley = isAlleyNear(targetLat, targetLng);
-              const msg = d <= 50
-                ? '📍 근접 로드뷰 (현장 실황 우선 확인)'
-                : `⚠️ 약 ${d}m 이격 촬영 (참고용)`;
-              noticeEl.textContent = alley ? `${msg} · ⚠️ 골목 인접 · 실제 여건과 다를 수 있음` : msg;
-              noticeEl.className = (d > 50 || alley) ? 'warn' : '';
+              if (!p || activeLat === null) return;
+              updateRvNotice(activeLat, activeLng, p.getLat(), p.getLng());
             });
           }
 
           rv.relayout();
-          rv.setPanoId(panoId, targetPos);
+          rv.setPanoId(panoId, ll);
 
           setTimeout(() => {
             if (!rv || !wrap.classList.contains('open')) return;
             const p = rv.getPosition();
             if (!p) return;
-            const pLat = p.getLat(), pLng = p.getLng();
-            const pan = bearing(pLat, pLng, targetLat, targetLng);
-            pendingPan = pan;
-            try { rv.setViewpoint({ pan: pan, tilt: 0, zoom: 0 }); } catch (e) {}
-
-            const d = Math.round(dist(targetLat, targetLng, pLat, pLng));
-            const alley = isAlleyNear(targetLat, targetLng);
-            const msg = d <= 50
-              ? '📍 근접 로드뷰 (현장 실황 우선 확인)'
-              : `⚠️ 약 ${d}m 이격 촬영 (참고용)`;
-            noticeEl.textContent = alley ? `${msg} · ⚠️ 골목 인접 · 실제 여건과 다를 수 있음` : msg;
-            noticeEl.className = (d > 50 || alley) ? 'warn' : '';
+            updateRvNotice(targetLat, targetLng, p.getLat(), p.getLng());
           }, 120);
         });
-      };
+      }
+
+      function movePickerTo(ll) {
+        pickerPos = ll;
+        if (pickerMarker) pickerMarker.setPosition(ll);
+      }
+
+      function enablePicker() {
+        if (!map) return;
+        pickerActive = true;
+        modeBtn.classList.add('on');
+        if (typeof setTrackMode === 'function') setTrackMode('none');
+
+        const center = map.getCenter();
+        pickerPos = center;
+
+        if (!pickerMarker) {
+          const el = document.createElement('div');
+          el.className = 'rv-picker-marker';
+          el.setAttribute('role', 'button');
+          el.setAttribute('aria-label', '로드뷰 열기 (지도를 탭해 위치 이동)');
+          el.innerHTML = '<div class="rv-picker-pill">📷 여기 로드뷰 보기</div><div class="rv-picker-pin"></div><div class="rv-picker-dot"></div>';
+          el.addEventListener('click', ev => {
+            ev.stopPropagation();
+            if (pickerPos) openRoadviewAt(pickerPos);
+          });
+
+          pickerMarker = new kakao.maps.CustomOverlay({
+            position: center,
+            xAnchor: 0.5,
+            yAnchor: 1.0,
+            zIndex: 25,
+            content: el
+          });
+        } else {
+          pickerMarker.setPosition(center);
+        }
+        pickerMarker.setMap(map);
+
+        if (!mapClickListener) {
+          mapClickListener = kakao.maps.event.addListener(map, 'click', mouseEvent => {
+            if (!pickerActive) return;
+            movePickerTo(mouseEvent.latLng);
+          });
+        }
+        showCenterPopup('ok', '📷 지도를 탭해 로드뷰 위치 선택', '마커를 원하는 도로에 맞춘 뒤 [📷 여기 로드뷰 보기]를 누르세요', true);
+      }
+
+      function disablePicker() {
+        pickerActive = false;
+        modeBtn.classList.remove('on');
+        if (pickerMarker) pickerMarker.setMap(null);
+      }
+
+      modeBtn.addEventListener('click', () => {
+        if (pickerActive) disablePicker();
+        else enablePicker();
+      });
+
+      closeBtn.addEventListener('click', () => {
+        wrap.classList.remove('open');
+      });
     })();
 
     // ===== 건축물대장 (건축HUB) =====
