@@ -134,6 +134,10 @@
       transform: translate(-10px, 2px);
       cursor: pointer;
     }
+    /* 검색 정보창에는 큰 X 버튼이 있으므로 카카오 기본 작은 X는 숨김 */
+    #map div:has(.iw-big-close) img[src*="iw_close"] {
+      display: none !important;
+    }
     .iw-big-close {
       position: absolute;
       top: 4px;
@@ -1737,18 +1741,13 @@
       resultsEl.style.display = 'block';
     }
 
-    function gotoPlace(it) {
-      const ll = new kakao.maps.LatLng(it.y, it.x);
-      if (!destMarker) destMarker = new kakao.maps.Marker({ position: ll, map });
-      else { destMarker.setPosition(ll); destMarker.setMap(map); }
+    let destItem = null;
 
-      if (typeof setTrackMode === 'function') setTrackMode('none');
-      if (infoWin && typeof infoWin.setDisableAutoPan === 'function') {
-        infoWin.setDisableAutoPan(true);
-      }
-
-      map.setLevel(3);
-      map.setCenter(ll);
+    // 검색 마커의 정보창(대장·로드뷰·출동경로)을 열기 - 마커를 다시 눌러도 이 함수로 열림
+    function openDestInfo() {
+      if (!destItem || !destMarker) return;
+      const it = destItem;
+      const ll = destMarker.getPosition();
 
       const box = document.createElement('div');
       box.style.cssText = 'position:relative;padding:8px 38px 8px 10px;font-size:12px;line-height:1.4;width:230px;box-sizing:border-box;word-break:keep-all;';
@@ -1807,6 +1806,32 @@
 
       infoWin.setContent(box);
       infoWin.open(map, destMarker);
+    }
+
+    function gotoPlace(it) {
+      const ll = new kakao.maps.LatLng(it.y, it.x);
+      destItem = it;
+      if (!destMarker) {
+        destMarker = new kakao.maps.Marker({ position: ll, map });
+        // 정보창을 X로 닫아도 마커를 다시 터치하면 대장·로드뷰·출동경로 창이 다시 열림
+        kakao.maps.event.addListener(destMarker, 'click', () => {
+          if (rvPickerActive) {
+            if (typeof window.moveRvPickerTo === 'function') window.moveRvPickerTo(destMarker.getPosition());
+            return;
+          }
+          openDestInfo();
+        });
+      } else { destMarker.setPosition(ll); destMarker.setMap(map); }
+
+      if (typeof setTrackMode === 'function') setTrackMode('none');
+      if (infoWin && typeof infoWin.setDisableAutoPan === 'function') {
+        infoWin.setDisableAutoPan(true);
+      }
+
+      map.setLevel(3);
+      map.setCenter(ll);
+
+      openDestInfo();
       resultsEl.style.display = 'none';
 
       // 상단 배너와 하단 건축물대장 시트를 제외한 실제 지도 가시 영역의 세로 중앙에 정렬
