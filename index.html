@@ -775,6 +775,9 @@
       lastBannerSig = '';
       lastPopupSig = '';
       lastAlertSoundKey = '';
+      if (typeof refreshActiveRouteAnalysis === 'function' && activeRouteData) {
+        refreshActiveRouteAnalysis();
+      }
       if (lastPos) {
         checkAhead(lastPos[0], lastPos[1], lastFix.accuracy, lastFix.speed);
       } else {
@@ -1198,6 +1201,9 @@
       mapEl.style.transform = 'rotate(' + (-mapRotation) + 'deg)';
       facMarkers.forEach(o => { if (o.el) o.el.style.transform = 'rotate(' + mapRotation + 'deg)'; });
       if (hazardEl) hazardEl.style.transform = 'rotate(' + mapRotation + 'deg)';
+      if (typeof routeMarkers !== 'undefined') {
+        routeMarkers.forEach(item => { if (item.el) item.el.style.transform = 'rotate(' + mapRotation + 'deg)'; });
+      }
     }
     function syncMapRotation() {
       const headingUp = trackMode === 'follow' && curHeading !== null && !isStoppedLong();
@@ -1286,6 +1292,12 @@
       savePos(lat, lng);
       ensureTilesForBox(lng - TILE_EDGE, lat - TILE_EDGE, lng + TILE_EDGE, lat + TILE_EDGE);
       checkAhead(lat, lng, accuracy, spd);
+      if (typeof activeRouteDest !== 'undefined' && activeRouteDest && typeof runRouteGuidance === 'function') {
+        if (!window._lastRouteAutoAt || Date.now() - window._lastRouteAutoAt > 8000) {
+          window._lastRouteAutoAt = Date.now();
+          runRouteGuidance(activeRouteDest);
+        }
+      }
     }
     setInterval(() => {
       syncMapRotation();
@@ -1783,9 +1795,23 @@
       };
       box.appendChild(ob);
 
+      const rb = document.createElement('button');
+      rb.className = 'bldg-open-btn';
+      rb.type = 'button';
+      rb.style.background = '#2563eb';
+      rb.textContent = '🧭 경로 · 병목 탐색';
+      rb.onclick = ev => {
+        ev.stopPropagation();
+        runRouteGuidance(it);
+      };
+      box.appendChild(rb);
+
       infoWin.setContent(box);
       infoWin.open(map, destMarker);
       resultsEl.style.display = 'none';
+      if (typeof runRouteGuidance === 'function') {
+        runRouteGuidance(it);
+      }
 
       // 상단 배너와 하단 건축물대장 시트를 제외한 실제 지도 가시 영역의 세로 중앙에 정렬
       requestAnimationFrame(() => {
@@ -1806,6 +1832,312 @@
           if (dy !== 0) map.panBy(0, -dy);
         }, 60);
       });
+    }
+
+    // ===== 실시간 경로 탐색 및 경로 상 병목 판정 (기존 조건 로직 재사용) =====
+    const ROUTE_API_BASE = 'https://still-waterfall-74f1.misty-mode-cd77.workers.dev/route';
+    const ROUTE_CORRIDOR_M = 12;   // 경로 선 좌우 이 거리 안의 협소 도로/노드를 병목 후보로 검사 (m)
+    const ROUTE_STEP_M = 15;       // 경로 좌표를 훑는 샘플링 간격 (m)
+
+    let routePolyline = null;
+    let routeMarkers = [];
+    let activeRouteDest = null;
+    let activeRouteData = null;
+
+    function clearRouteOverlay() {
+      if (routePolyline) {
+        routePolyline.setMap(null);
+        routePolyline = null;
+      }
+      routeMarkers.forEach(item => {
+        if (item.ov) item.ov.setMap(null);
+      });
+      routeMarkers = [];
+      activeRouteDest = null;
+      activeRouteData = null;
+    }
+
+    async function ensureTilesForPath(path) {
+      if (!tileIndex || !Array.isArray(path) || path.length === 0) return;
+      let minLat = 90, maxLat = -90, minLng = 180, maxLng = -180;
+      for (const p of path) {
+        if (p.lat < minLat) minLat = p.lat;
+        if (p.lat > maxLat) maxLat = p.lat;
+        if (p.lng < minLng) minLng = p.lng;
+        if (p.lng > maxLng) maxLng = p.lng;
+      }
+      const pad = 0.01;
+      const w = minLng - pad, s = minLat - pad, e = maxLng + pad, n = maxLat + pad;
+      const promises = [];
+      for (let ix = Math.floor(w / TILE); ix <= Math.floor(e / TILE); ix++) {
+        for (let iy = Math.floor(s / TILE); iy <= Math.floor(n / TILE); iy++) {
+          const key = ix + '_' + iy;
+          if (tileIndex.tiles[key] && !tileState.has(key)) {
+            promises.push(loadTile(key));
+          }
+        }
+      }
+      if (promises.length > 0) {
+        await Promise.allSettled(promises);
+      }
+    }
+
+    function sampleRoutePoints(path, stepM) {
+      if (!Array.isArray(path) || path.length === 0) return [];
+      const sampled = [{ lat: path[0].lat, lng: path[0].lng, cumDist: 0 }];
+      let cum = 0;
+      let acc = 0;
+
+      for (let i = 1; i < path.length; i++) {
+        const prev = path[i - 1];
+        const curr = path[i];
+        const segLen = dist(prev.lat, prev.lng, curr.lat, curr.lng);
+        if (segLen <= 0.1) continue;
+        cum += segLen;
+        acc += segLen;
+        if (acc >= stepM || i === path.length - 1) {
+          sampled.push({ lat: curr.lat, lng: curr.lng, cumDist: cum });
+          acc = 0;
+        }
+      }
+      return sampled;
+    }
+
+    function analyzeRouteBottlenecks(path) {
+      const v = VEHICLES[selectedVehicleKey] || null;
+      const points = sampleRoutePoints(path, ROUTE_STEP_M);
+      const seenSeg = new Set();
+      const seenSpot = new Set();
+      const hazards = [];
+
+      for (const pt of points) {
+        const ky = 110540;
+        const kx = 111320 * Math.cos(toRad(pt.lat));
+        const segs = nearbySegs(pt.lat, pt.lng, ROUTE_CORRIDOR_M + 6);
+
+        for (const sg of segs) {
+          if (isNaN(sg.bt) || sg.bt > 4) continue;
+          const d = segDist(sg, pt.lat, pt.lng, kx, ky);
+          if (d > ROUTE_CORRIDOR_M) continue;
+
+          const segKey = `${sg.featId || sg.rn || ''}_${sg.bt}_${Math.round(sg.x1 * 10000)}_${Math.round(sg.y1 * 10000)}`;
+          if (!seenSeg.has(segKey)) {
+            seenSeg.add(segKey);
+            let cls = tierOf(sg.bt);
+            let detail = `도로폭 ${sg.bt.toFixed(1)}m (${TIERS[cls].name})`;
+
+            if (v) {
+              const margin = +(sg.bt - v.width).toFixed(2);
+              cls = margin < 0 ? 'danger' : (margin < 0.5 ? 'warn' : 'caution');
+              detail = margin < 0
+                ? `도로폭 ${sg.bt.toFixed(1)}m · ${v.name} 전폭(${fmtMm(v.widthMm)}m)보다 ${Math.abs(margin).toFixed(2)}m 좁음`
+                : `도로폭 ${sg.bt.toFixed(1)}m · ${v.name} 여유 +${margin.toFixed(2)}m`;
+            }
+
+            hazards.push({
+              kind: 'road',
+              cls,
+              lat: (sg.y1 + sg.y2) / 2,
+              lng: (sg.x1 + sg.x2) / 2,
+              distFromStart: Math.round(pt.cumDist),
+              rn: sg.rn || '도로명 없음',
+              bt: sg.bt,
+              title: `${sg.rn || '협소 도로'} · ${detail}`,
+              badge: `${Math.round(pt.cumDist)}m · ${sg.bt.toFixed(1)}m`
+            });
+          }
+
+          // 차종 선택 시 급코너 / 회차(막다른 길) 판정 (기존 evalCorner 재사용)
+          if (v) {
+            const ends = [
+              { x: sg.x2, y: sg.y2, dir: sg.dir12 },
+              { x: sg.x1, y: sg.y1, dir: sg.dir21 }
+            ];
+            for (const end of ends) {
+              const ed = dist(pt.lat, pt.lng, end.y, end.x);
+              if (ed > ROUTE_CORRIDOR_M) continue;
+              const spotKey = `${ptKey(end.x, end.y)}_${v.wheelbaseMm}`;
+              if (seenSpot.has(spotKey)) continue;
+
+              const info = analyzeNodeAhead(end.x, end.y, end.dir);
+              if (!info) continue;
+
+              const ev = evalCorner(v, info, sg.bt);
+              if (ev.cls === 'danger' || ev.cls === 'warn') {
+                seenSpot.add(spotKey);
+                const typeTxt = ev.dead ? '막다른 길 끝점' : `급코너 ${ev.deg}°`;
+                hazards.push({
+                  kind: 'spot',
+                  cls: ev.cls,
+                  lat: end.y,
+                  lng: end.x,
+                  distFromStart: Math.round(pt.cumDist),
+                  rn: sg.rn || '도로명 없음',
+                  bt: sg.bt,
+                  title: `${typeTxt} · ${ev.verdict}`,
+                  sub: `${sg.rn || '도로명 없음'} · ${v.name} 축간거리 ${fmtMm(v.wheelbaseMm)}m${ev.limit > 0 ? ` / 한계 ${ev.limit.toFixed(2)}m` : ''}`,
+                  badge: `${Math.round(pt.cumDist)}m · ${typeTxt}`
+                });
+              }
+            }
+          }
+        }
+      }
+
+      hazards.sort((a, b) => (RANK[a.cls] - RANK[b.cls]) || (a.distFromStart - b.distFromStart));
+      return hazards;
+    }
+
+    function renderRouteOnMap(path, hazards, fitBounds) {
+      if (routePolyline) {
+        routePolyline.setMap(null);
+        routePolyline = null;
+      }
+      routeMarkers.forEach(item => { if (item.ov) item.ov.setMap(null); });
+      routeMarkers = [];
+
+      if (!map || !Array.isArray(path) || path.length === 0) return;
+
+      const latLngs = path.map(p => new kakao.maps.LatLng(p.lat, p.lng));
+      routePolyline = new kakao.maps.Polyline({
+        path: latLngs,
+        strokeWeight: 6,
+        strokeColor: '#2563eb',
+        strokeOpacity: 0.85,
+        strokeStyle: 'solid',
+        zIndex: 8
+      });
+      routePolyline.setMap(map);
+
+      if (fitBounds && kakao.maps.LatLngBounds) {
+        const bounds = new kakao.maps.LatLngBounds();
+        latLngs.forEach(ll => bounds.extend(ll));
+        map.setBounds(bounds);
+      }
+
+      const topHazards = hazards.slice(0, 6);
+      topHazards.forEach(hz => {
+        const color = ({ danger: '#dc2626', warn: '#ca8a04', caution: '#16a34a' })[hz.cls] || '#2563eb';
+        const el = makeHazardEl(hz.badge, color);
+        el.addEventListener('click', ev => {
+          ev.stopPropagation();
+          if (rvPickerActive && typeof window.moveRvPickerTo === 'function') {
+            window.moveRvPickerTo(new kakao.maps.LatLng(hz.lat, hz.lng));
+            return;
+          }
+          const html =
+            `<div style="padding:8px 10px;font-size:12px;line-height:1.5;">` +
+            `<b>${hz.title}</b><br>` +
+            (hz.sub ? `${hz.sub}<br>` : `출발 기준 약 ${hz.distFromStart}m · ${hz.rn}<br>`) +
+            `<div style="margin-top:4px;color:#64748b;font-size:11px;">공공데이터 및 경로 기준 참고</div></div>`;
+          infoWin.setContent(html);
+          infoWin.setPosition(new kakao.maps.LatLng(hz.lat, hz.lng));
+          infoWin.open(map);
+        });
+
+        const ov = new kakao.maps.CustomOverlay({
+          position: new kakao.maps.LatLng(hz.lat, hz.lng),
+          xAnchor: 0.5,
+          yAnchor: 0.85,
+          zIndex: 14,
+          content: el
+        });
+        ov.setMap(map);
+        routeMarkers.push({ ov, el });
+      });
+
+    }
+
+    function refreshActiveRouteAnalysis() {
+      if (!activeRouteDest || !activeRouteData) return;
+      const hazards = analyzeRouteBottlenecks(activeRouteData.path);
+      renderRouteOnMap(activeRouteData.path, hazards, false);
+
+      const distKm = (Number(activeRouteData.distance || 0) / 1000).toFixed(1);
+      const mins = Math.max(1, Math.round(Number(activeRouteData.duration || 0) / 60));
+      const top = hazards[0];
+
+      if (top && (top.cls === 'danger' || top.cls === 'warn')) {
+        const sub = `${activeRouteDest.name} · ${distKm}km · 약 ${mins}분 (경로 내 병목 ${hazards.length}곳)`;
+        setBanner(top.cls, `경로 병목 · ${top.title}`, sub, true);
+        showCenterPopup(top.cls, top.title, sub, true);
+        onAlertTrigger(top.cls, top.title, `route_${top.rn}_${top.distFromStart}`);
+      } else {
+        setBanner(
+          'caution',
+          `경로 안내 · ${distKm}km · 약 ${mins}분`,
+          `${activeRouteDest.name} · 경로 내 주요 협소·코너 병목 ${hazards.length}곳 표시됨`,
+          true
+        );
+      }
+    }
+
+    async function runRouteGuidance(destItem) {
+      if (!destItem || !isFinite(destItem.x) || !isFinite(destItem.y)) return;
+
+      let originLat, originLng;
+      if (lastPos) {
+        [originLat, originLng] = lastPos;
+      } else {
+        const saved = loadSavedPos();
+        if (saved) {
+          originLat = saved.lat;
+          originLng = saved.lng;
+        } else if (map) {
+          const c = map.getCenter();
+          originLat = c.getLat();
+          originLng = c.getLng();
+        }
+      }
+
+      if (!isFinite(originLat) || !isFinite(originLng)) {
+        setBanner('warn', '출발지 좌표를 확인할 수 없습니다', '현재 위치 수신 후 다시 시도해 주세요', true);
+        return;
+      }
+
+      if (infoWin) infoWin.close();
+      setBanner('ok', '경로 탐색 중...', `${destItem.name || '목적지'}까지 경로 및 협소 구간 확인 중`, true);
+
+      try {
+        const params = new URLSearchParams({
+          origin: `${originLng},${originLat}`,
+          destination: `${destItem.x},${destItem.y}`,
+          priority: 'TIME'
+        });
+        const res = await fetch(`${ROUTE_API_BASE}?${params.toString()}`);
+        const data = await res.json();
+        if (!res.ok || !data || data.ok === false || !Array.isArray(data.path) || data.path.length === 0) {
+          throw new Error(data?.message || data?.error || '경로 응답 없음');
+        }
+
+        await ensureTilesForPath(data.path);
+        activeRouteDest = destItem;
+        activeRouteData = data;
+
+        const hazards = analyzeRouteBottlenecks(data.path);
+        renderRouteOnMap(data.path, hazards, true);
+
+        const distKm = (Number(data.distance || 0) / 1000).toFixed(1);
+        const mins = Math.max(1, Math.round(Number(data.duration || 0) / 60));
+        const top = hazards[0];
+
+        if (top && (top.cls === 'danger' || top.cls === 'warn')) {
+          const sub = `${destItem.name} · ${distKm}km · 약 ${mins}분 (경로 내 병목 ${hazards.length}곳)`;
+          setBanner(top.cls, `경로 병목 · ${top.title}`, sub, true);
+          showCenterPopup(top.cls, top.title, sub, true);
+          onAlertTrigger(top.cls, top.title, `route_${top.rn}_${top.distFromStart}`);
+        } else {
+          setBanner(
+            'caution',
+            `경로 안내 · ${distKm}km · 약 ${mins}분`,
+            `${destItem.name} · 경로 내 주요 협소·코너 병목 ${hazards.length}곳 표시됨`,
+            true
+          );
+        }
+      } catch (err) {
+        console.warn('경로 탐색 오류:', err);
+        setBanner('warn', '실시간 경로를 불러오지 못했습니다', '기존 지도·도로폭·용수시설 안내는 계속 이용 가능합니다', true);
+      }
     }
 
     // ===== 로드뷰 마커 피커 & 오버레이 =====
