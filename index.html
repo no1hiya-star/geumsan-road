@@ -1177,7 +1177,7 @@
                 : '';
               infoWin.setContent(`<div style="padding:6px 8px;font-size:12px;">` +
                 `<b>${it.rn || '도로명 없음'}</b><br>도로폭: <b>${isNaN(it.bt) ? '정보 없음' : it.bt + 'm'}</b>${vLine}<br>${it.rbp || ''}` +
-                `<div style="margin-top:4px;color:#64748b;font-size:11px;">공공데이터 기준 참고</div></div>`);
+                `<div style="margin-top:4px;color:#64748b;font-size:11px;">※ 공공데이터 기준, 실제와 다를 수 있음</div></div>`);
               infoWin.setPosition(ev.latLng);
               infoWin.open(map);
             });
@@ -1637,7 +1637,7 @@
           `도로폭: <b>${btTxt}</b><br>` +
           `${v.name} 전폭 <b>${fmtMm(v.widthMm)}m</b> · 축간거리 <b>${fmtMm(v.wheelbaseMm)}m</b><br>` +
           `판정: <b>${s.verdict}</b>${s.limit > 0 ? ` · 통과 한계 축간거리 ${s.limit.toFixed(2)}m` : ''}` +
-          `<div style="margin-top:4px;color:#64748b;font-size:11px;">공공데이터 기준 참고</div></div>`;
+          `<div style="margin-top:4px;color:#64748b;font-size:11px;">※ 공공데이터 기준, 실제와 다를 수 있음</div></div>`;
         showHazardMarker(s.lat, s.lng, badge, infoHtml, s.cls);
       } else {
         clearHazardMarker();
@@ -1753,7 +1753,7 @@
       if (props.pipe_diameter_mm !== null && props.pipe_diameter_mm !== undefined) spec.push('관경 ' + props.pipe_diameter_mm + 'mm');
       if (spec.length) addLine(spec.join(' · '));
       if (props.remark) addLine('비고: ' + props.remark);
-      addLine('공공데이터 기준 참고', false, true);
+      addLine('※ 공공데이터 기준, 실제와 다를 수 있음', false, true);
 
       if (lat !== undefined && lng !== undefined) {
         const btn = document.createElement('button');
@@ -2271,7 +2271,7 @@
             `<div style="padding:8px 10px;font-size:12px;line-height:1.5;">` +
             `<b>${hz.title}</b><br>` +
             (hz.sub ? `${hz.sub}<br>` : `출발 기준 약 ${(hz.distFromStart / 1000).toFixed(1)}km · ${hz.rn}<br>`) +
-            `<div style="margin-top:4px;color:#64748b;font-size:11px;">공공데이터 및 출동경로 기준 참고</div></div>`;
+            `<div style="margin-top:4px;color:#64748b;font-size:11px;">※ 공공데이터 기준, 실제와 다를 수 있음</div></div>`;
           infoWin.setContent(html);
           infoWin.setPosition(new kakao.maps.LatLng(hz.lat, hz.lng));
           infoWin.open(map);
