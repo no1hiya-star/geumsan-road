@@ -2316,6 +2316,14 @@
           merged.push(h);
         }
       }
+      // 도로폭 마커는 좁은 구간 시작 50m 전 경로 위에 표시 (회전 마커는 정확한 위치 그대로)
+      const ROAD_LEAD_M = 50;
+      for (const h of merged) {
+        const target = Math.max(0, h.distFromStart - ROAD_LEAD_M);
+        let best = points[0];
+        for (const p of points) { if (p.cumDist <= target) best = p; else break; }
+        if (best) { h.lat = best.lat; h.lng = best.lng; }
+      }
       const out = merged.concat(spots);
       out.sort((a, b) => (RANK[a.cls] - RANK[b.cls]) || (a.distFromStart - b.distFromStart));
       return out;
