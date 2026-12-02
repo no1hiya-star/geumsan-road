@@ -1824,19 +1824,6 @@
       };
       box.appendChild(ob);
 
-      const rvb = document.createElement('button');
-      rvb.className = 'bldg-open-btn';
-      rvb.type = 'button';
-      rvb.style.background = '#0284c7';
-      rvb.textContent = '📷 로드뷰';
-      rvb.onclick = ev => {
-        ev.stopPropagation();
-        if (typeof window.openRoadviewAt === 'function') {
-          window.openRoadviewAt(ll);
-        }
-      };
-      box.appendChild(rvb);
-
       const rb = document.createElement('button');
       rb.className = 'bldg-open-btn';
       rb.type = 'button';
