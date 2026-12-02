@@ -864,13 +864,7 @@
       });
       setTimeout(() => { if (map) map.relayout(); }, 150);
       infoWin = new UprightInfo();
-      let lastIdleAt = 0;
-      kakao.maps.event.addListener(map, 'idle', () => {
-        const now = Date.now();
-        if (simActive && now - lastIdleAt < 1500) return;   // 모의주행 중에는 1.5초에 한 번만
-        lastIdleAt = now;
-        updateVisible(); updateFacilities();
-      });
+      kakao.maps.event.addListener(map, 'idle', () => { updateVisible(); updateFacilities(); });
       bindRouteMapEvents();
       kakao.maps.event.addListener(map, 'dragstart', () => setTrackMode('none'));
 
@@ -1161,9 +1155,6 @@
       return wrap;
     }
 
-    function fmtDist(m) {
-      return m >= 1000 ? (m / 1000).toFixed(1) + 'km' : Math.round(m) + 'm';
-    }
     function showHazardMarker(lat, lng, badgeText, infoHtml, cls) {
       if (!map) return;
       const pos = new kakao.maps.LatLng(lat, lng);
@@ -1354,7 +1345,7 @@
         placeOrMoveTruck(lat, lng, accuracy, firstGpsFix);
         firstGpsFix = false;
         syncMapRotation();
-        if (trackMode !== 'none' && !pos.__sim) map.panTo(new kakao.maps.LatLng(lat, lng));
+        if (trackMode !== 'none') map.panTo(new kakao.maps.LatLng(lat, lng));
       }
       lastFix = { accuracy, speed: spd };
       if (typeof routeTick === 'function') routeTick(lat, lng, spd);
@@ -1402,6 +1393,30 @@
       return { cls, verdict, limit: best.limit, deg: best.deg };
     }
 
+    // ===== 경로 안내 중 오경보 걸러내기 =====
+    const ROUTE_FILTER_M = 30;   // 경로에서 이 거리(m) 안이면 "경로를 따라 달리는 중"으로 보고, 경로 밖 도로는 경고에서 뺌
+    const ROUTE_FILTER_ON_M = 8;          // 경로에서 이 거리(m) 안에 있는 도로만 "경로 위 도로"로 봄 (넓힐수록 경고를 덜 뺌=더 안전)
+    const ROUTE_FILTER_ALIGN_DEG = 45;    // 경로 방향과 이 각도 이내로 같은 방향인 도로만 "경로 위 도로"로 봄
+    function routeContext(lat, lng) {
+      if (!activeRouteData || !activeRouteData.path || activeRouteData.path.length < 2) return null;
+      const r = distToPath(lat, lng, activeRouteData.path);
+      return r.d <= ROUTE_FILTER_M ? r : null;
+    }
+    // 이 도로 선분이 출동경로 위(경로와 가깝고 같은 방향)에 있는가
+    function segOnActiveRoute(sg) {
+      const rd = activeRouteData;
+      if (!rd) return true;
+      if (!rd.__on) rd.__on = new WeakMap();
+      let v = rd.__on.get(sg);
+      if (v === undefined) {
+        const r = distToPath((sg.y1 + sg.y2) / 2, (sg.x1 + sg.x2) / 2, rd.path);
+        const sd = bearing(sg.y1, sg.x1, sg.y2, sg.x2);
+        v = r.d <= ROUTE_FILTER_ON_M && Math.min(angDiff(r.h, sd), angDiff(r.h, (sd + 180) % 360)) <= ROUTE_FILTER_ALIGN_DEG;
+        rd.__on.set(sg, v);
+      }
+      return v;
+    }
+
     // ===== 전방 판정 =====
     function checkAhead(lat, lng, accuracy, speedMs) {
       if (!tileIndex) { setBanner('', '도로 데이터 불러오는 중', '잠시만 기다려 주세요'); return; }
@@ -1425,10 +1440,18 @@
       const isLowSpeed = kmh < LOW_SPEED_KMH;
       const isHighSpeed = kmh >= HIGH_SPEED_KMH;
       const fast = kmh >= FAST_KMH;
-      const segs = nearbySegs(lat, lng, AHEAD_DIST + CORRIDOR_M);
+      const routeCtx = routeContext(lat, lng);   // 경로 안내 중이고 경로 위를 달리는 중이면 값이 있음
+      let segs = nearbySegs(lat, lng, AHEAD_DIST + CORRIDOR_M);
+      if (routeCtx) segs = segs.filter(segOnActiveRoute);   // 경로 밖 옆길·별개 도로는 판정에서 제외
 
+      // 달리는 중에는 내 진행 방향과 맞는 도로만 "지금 달리는 도로" 후보로 봄 (교차로를 가로지르는 길 제외)
+      const headingKnown = moving && curHeading !== null;
       let nearest = null, nd = Infinity;
-      segs.forEach(sg => { const d = segDist(sg, lat, lng, kx, ky); if (d < nd) { nd = d; nearest = sg; } });
+      segs.forEach(sg => {
+        if (headingKnown && angDiff(curHeading, sg.dir12) > ALIGN_DEG && angDiff(curHeading, sg.dir21) > ALIGN_DEG) return;
+        const d = segDist(sg, lat, lng, kx, ky);
+        if (d < nd) { nd = d; nearest = sg; }
+      });
 
       let nearestWide = null, nwd = Infinity;
       if (wideLoaded) {
@@ -1449,6 +1472,21 @@
         const activeCorridor = isHighSpeed ? 6 : CORRIDOR_M;
         const activeAlign = isHighSpeed ? 30 : ALIGN_DEG;
 
+        // 후보 도로의 끝점이 내가 달리는 넓은 도로에 붙어 있는가 (옆길 입구인지, 별개의 평행 도로인지 구분)
+        const attachedToMyRoad = sg => {
+          for (const [ex, ey] of [[sg.x1, sg.y1], [sg.x2, sg.y2]]) {
+            const ws = nearbyWideSegs(ey, ex, 6);
+            for (const w of ws) {
+              if (segDist(w, ey, ex, kx, ky) > w.bt / 2 + 1.5) continue;
+              const wd = bearing(w.y1, w.x1, w.y2, w.x2);
+              if (angDiff(curHeading, wd) > 35 && angDiff(curHeading, (wd + 180) % 360) > 35) continue;
+              const mx = ((w.x1 + w.x2) / 2 - lng) * kx, my = ((w.y1 + w.y2) / 2 - lat) * ky;
+              if (Math.abs(mx * rx + my * ry) <= 10) return true;
+            }
+          }
+          return false;
+        };
+
         segs.forEach(sg => {
           const ax = (sg.x1 - lng) * kx, ay = (sg.y1 - lat) * ky, bx = (sg.x2 - lng) * kx, by = (sg.y2 - lat) * ky;
           const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy);
@@ -1460,6 +1498,7 @@
 
           const rank = TIERS[tierOf(sg.bt)].rank;
           if (isHighSpeed && rank > 0) return;
+          if (onWideMainRoad && !routeCtx && !attachedToMyRoad(sg)) return;   // 넓은 본선 주행 중: 내 도로와 이어지지 않은 별개 도로는 제외
 
           const n = Math.max(1, Math.ceil(len / SAMPLE_M));
           for (let i = 0; i <= n; i++) {
@@ -1494,7 +1533,7 @@
       if (v && bestSpot) {
         const s = bestSpot;
         const typeTxt = s.dead ? '막다른 길 끝점' : `급코너 ${s.deg}°`;
-        const badge = `${fmtDist(s.dist)} · ${typeTxt}`;
+        const badge = `${Math.round(s.dist)}m · ${typeTxt}`;
         const btTxt = isNaN(s.bt) ? '정보 없음' : `${s.bt.toFixed(1)}m`;
         const infoHtml =
           `<div style="padding:8px 10px;font-size:12px;line-height:1.5;">` +
@@ -1522,7 +1561,7 @@
           const limTxt = s.limit > 0 ? ` / 통과 한계 ${s.limit.toFixed(2)}m` : '';
           spotAlert = {
             cls: s.cls,
-            title: `전방 ${fmtDist(s.dist)} · ${typeTxt} · ${s.verdict}`,
+            title: `전방 ${Math.round(s.dist)}m · ${typeTxt} · ${s.verdict}`,
             sub: `${v.name} 전폭 ${wTxt}m · 축간거리 ${lTxt}m${limTxt} · ${btStr} · ${s.rn}${accNote}`,
             key: 'spot_' + s.rn
           };
@@ -1582,7 +1621,7 @@
         }
       } else if (ahead) {
         const k = tierOf(ahead.bt), t = TIERS[k];
-        const title = `전방 ${fmtDist(ad)} · ${t.name} 구간 (${isNaN(ahead.bt) ? t.range : ahead.bt.toFixed(1) + 'm'})`;
+        const title = `전방 ${Math.round(ad)}m · ${t.name} 구간 (${isNaN(ahead.bt) ? t.range : ahead.bt.toFixed(1) + 'm'})`;
         const sub = `${ahead.rn}${accNote}`;
         setBanner(k, title, sub);
         if (k === 'danger' || k === 'warn') {
@@ -1833,6 +1872,19 @@
       };
       box.appendChild(ob);
 
+      const rvb = document.createElement('button');
+      rvb.className = 'bldg-open-btn';
+      rvb.type = 'button';
+      rvb.style.background = '#0284c7';
+      rvb.textContent = '📷 로드뷰';
+      rvb.onclick = ev => {
+        ev.stopPropagation();
+        if (typeof window.openRoadviewAt === 'function') {
+          window.openRoadviewAt(ll);
+        }
+      };
+      box.appendChild(rvb);
+
       const rb = document.createElement('button');
       rb.className = 'bldg-open-btn';
       rb.type = 'button';
@@ -2030,7 +2082,7 @@
               rn: sg.rn || '도로명 없음',
               bt: sg.bt,
               title: `${sg.rn || '협소 도로'} · ${detail}`,
-              badge: `${fmtDist(pt.cumDist)} · ${sg.bt.toFixed(1)}m`
+              badge: `${Math.round(pt.cumDist)}m · ${sg.bt.toFixed(1)}m`
             });
           }
 
@@ -2061,7 +2113,7 @@
                       bt: sg.bt,
                       title: `${typeTxt} · ${ev.verdict}`,
                       sub: `${sg.rn || '도로명 없음'} · ${v.name} 축간거리 ${fmtMm(v.wheelbaseMm)}m${ev.limit > 0 ? ` / 한계 ${ev.limit.toFixed(2)}m` : ''}`,
-                      badge: `${fmtDist(pt.cumDist)} · ${typeTxt}`
+                      badge: `${Math.round(pt.cumDist)}m · ${typeTxt}`
                     });
                   }
                 }
@@ -2083,7 +2135,7 @@
           if (RANK[h.cls] < RANK[prev.cls] || (RANK[h.cls] === RANK[prev.cls] && h.bt < prev.bt)) {
             prev.cls = h.cls; prev.bt = h.bt; prev.title = h.title;
           }
-          prev.badge = `${fmtDist(prev.distFromStart)} · ${prev.bt.toFixed(1)}m`;
+          prev.badge = `${prev.distFromStart}m · ${prev.bt.toFixed(1)}m`;
         } else {
           h.lastDist = h.distFromStart;
           merged.push(h);
@@ -2214,10 +2266,10 @@
     // ===== 모의주행: 출동경로를 따라 가짜 GPS를 흘려보내 경고가 뜨는 모습을 시연 =====
     const SIM_KMH = { narrow: 20, mid: 30, wide: 50, unknown: 40 }; // 4m 이하 / 4~6m / 6m 초과 / 도로 정보 없음
     const SIM_MID_MAX_BT = 6;     // 이 폭(m) 이하의 4m 초과 도로는 mid 속도
-    let SIM_MOVE_X = 1.5;       // 화면에서 차가 움직이는 빠르기 배율 (표시 속도·경고 기준 속도는 그대로)
+    const SIM_MOVE_X = 1.5;       // 화면에서 차가 움직이는 빠르기 배율 (표시 속도·경고 기준 속도는 그대로)
     const SIM_LOOK_M = 90;        // 앞쪽 이 거리 안에서 가장 느린 구간에 맞춰 미리 감속
     const SIM_ACCEL = 2, SIM_DECEL = 3;  // 가속·감속 (m/s²)
-    const SIM_PRE_ROLL_M = 0;   // 경로에 위험·경계 구간이 있으면 그 첫 구간 500m 전부터 시작 (0이면 처음부터)
+    const SIM_PRE_ROLL_M = 500;   // 경로에 위험·경계 구간이 있으면 그 첫 구간 500m 전부터 시작 (0이면 처음부터)
     let simActive = false, simPaused = false, simTimer = null;
     let simPath = null, simCum = null, simS = 0, simV = 0, simPrevPos = null;
 
@@ -2225,29 +2277,6 @@
     const simBadge = document.createElement('div');
     simBadge.style.cssText = 'display:none;position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--banner-height, 70px) + 8px);z-index:1150;padding:6px 14px;border-radius:999px;background:#7c3aed;color:#fff;font:700 13px/1.3 sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer;white-space:nowrap;';
     document.body.appendChild(simBadge);
-    let simPointerDown = false;
-    const simMapEl = document.getElementById('map');
-    ['touchstart', 'mousedown'].forEach(ev => simMapEl.addEventListener(ev, () => { simPointerDown = true; }, { passive: true }));
-    ['touchend', 'touchcancel', 'mouseup'].forEach(ev => window.addEventListener(ev, () => { simPointerDown = false; }, { passive: true }));
-    ['touchmove', 'mousemove'].forEach(ev => simMapEl.addEventListener(ev, () => {
-      if (simActive && simPointerDown && trackMode !== 'none') {
-        setTrackMode('none');
-        routeUserTouched = true;
-        clearTimeout(routeFollowTimer);
-      }
-    }, { passive: true }));
-    const simXBtn = document.createElement('div');
-    simXBtn.style.cssText = 'display:none;position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--banner-height, 70px) + 46px);z-index:1150;padding:5px 12px;border-radius:999px;background:#4c1d95;color:#fff;font:700 13px/1.3 sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer;';
-    const SIM_X_STEPS = [1.5, 3, 4.5];
-    let simXi = 0;
-    function simXText() { simXBtn.textContent = '⏩ 배속 x' + Math.round(SIM_X_STEPS[simXi] / 1.5); }
-    simXBtn.addEventListener('click', () => {
-      simXi = (simXi + 1) % SIM_X_STEPS.length;
-      SIM_MOVE_X = SIM_X_STEPS[simXi];
-      simXText();
-    });
-    simXText();
-    document.body.appendChild(simXBtn);
 
     function simBadgeText() {
       simBadge.textContent = simPaused ? '⏸ 일시정지 · 터치하면 계속' : '🎬 모의주행 중 · 실제 위치 아님 · 터치하면 정지';
@@ -2288,47 +2317,26 @@
       };
     }
 
-    // 1초에 한 번 뚝뚝 움직이던 것을 화면 프레임마다 부드럽게 움직이도록 바꿈.
-    // 무거운 경고 판정(onPosition)은 예전처럼 1초에 한 번만 돌리고, 차 아이콘·지도 이동만 매 프레임 갱신
-    const SIM_VIS_MS = 0;   // 화면 갱신 간격(ms). 떨리면 100으로, 끊기면 40으로
-    let simRaf = 0, simLastT = 0, simLookT = 0, simHeavyT = 0, simVisT = 0, simRotT = 0, simTv = 40 / 3.6;
-    function simEmit(p) {
+    function simTick() {
+      if (!simActive || simPaused) return;
+      if (!activeRouteData) { simStop(); return; }
+      const total = simCum[simCum.length - 1];
+
+      let target = Infinity;
+      for (let d = 0; d <= SIM_LOOK_M; d += 20) {
+        const q = simPoint(Math.min(total, simS + d));
+        target = Math.min(target, simKmhAt(q.lat, q.lng));
+      }
+      const tv = target / 3.6;
+      simV = tv > simV ? Math.min(tv, simV + SIM_ACCEL) : Math.max(tv, simV - SIM_DECEL);
+      simS = Math.min(total, simS + simV * SIM_MOVE_X);   // 1초마다 이동 (표시 속도 x 배율만큼 움직임)
+
+      const p = simPoint(simS);
       onPosition({
         coords: { latitude: p.lat, longitude: p.lng, accuracy: 5, speed: simV, heading: p.heading },
         timestamp: Date.now(),
         __sim: true
       });
-    }
-    function simFrame(t) {
-      simRaf = 0;
-      if (!simActive) return;
-      simRaf = requestAnimationFrame(simFrame);
-      if (simPaused) { simLastT = t; return; }
-      if (!activeRouteData) { simStop(); return; }
-      const dt = Math.min(0.25, Math.max(0, (t - (simLastT || t)) / 1000));
-      simLastT = t;
-      const total = simCum[simCum.length - 1];
-
-      if (t - simLookT >= 250) {   // 앞쪽 도로폭 조회는 0.25초마다
-        simLookT = t;
-        let target = Infinity;
-        for (let d = 0; d <= SIM_LOOK_M; d += 20) {
-          const q = simPoint(Math.min(total, simS + d));
-          target = Math.min(target, simKmhAt(q.lat, q.lng));
-        }
-        simTv = target / 3.6;
-      }
-      simV = simTv > simV ? Math.min(simTv, simV + SIM_ACCEL * dt) : Math.max(simTv, simV - SIM_DECEL * dt);
-      simS = Math.min(total, simS + simV * SIM_MOVE_X * dt);
-
-      const p = simPoint(simS);
-      if (t - simHeavyT >= 1000 * 1.5 / SIM_MOVE_X) { simHeavyT = t; simEmit(p); }   // 경고 판정·속도 표시 (1초마다)
-      if (map && gpsOverlay && t - simVisT >= SIM_VIS_MS) {   // 차 아이콘·지도 중심은 약 15회/초 (너무 잦으면 화면이 떨림)
-        simVisT = t;
-        const ll = new kakao.maps.LatLng(p.lat, p.lng);
-        gpsOverlay.setPosition(ll);   // 정확도 원은 1초 갱신(onPosition)에 맡김: 매번 다시 그리면 버벅임
-        if (trackMode !== 'none' && !simPointerDown) map.setCenter(ll);
-      }
       if (simActive && simS >= total) simStop();
     }
 
@@ -2356,26 +2364,23 @@
       simActive = true; simPaused = false;
       simBtn.classList.add('on'); simBtn.textContent = '⏹ 모의종료';
       simBadgeText(); simBadge.style.display = 'block';
-      simXBtn.style.display = 'block';
       ensureAudioCtx();   // 버튼 터치로 경고음 잠금 해제
       routeWarned = new Set();
-      simLastT = 0; simLookT = 0; simTv = simV; simHeavyT = performance.now();
-      simEmit(simPoint(simS));
+      simTick();
       routeFollowNow();
-      simRaf = requestAnimationFrame(simFrame);
+      simTimer = setInterval(simTick, 1000);
     }
 
     function simStop() {
       if (!simActive) return;
       simActive = false; simPaused = false;
-      if (simRaf) { cancelAnimationFrame(simRaf); simRaf = 0; }
+      clearInterval(simTimer); simTimer = null;
       simPath = null; simCum = null;
       lastPos = simPrevPos; simPrevPos = null;   // 실제 위치로 복귀 (다음 GPS 수신 때 갱신)
       trail.length = 0; prevFix = null; curHeading = null;
       showSpeed(0);
       simBtn.classList.remove('on'); simBtn.textContent = '🎬 모의주행';
       simBadge.style.display = 'none';
-      simXBtn.style.display = 'none';
     }
 
     simBtn.addEventListener('click', () => { simActive ? simStop() : simStart(); });
@@ -2429,7 +2434,7 @@
         const d = dist(lat, lng, hz.lat, hz.lng);
         if (d <= 150) {
           routeWarned.add(key);
-          showCenterPopup(hz.cls, '전방 ' + fmtDist(Math.round(d / 10) * 10) + ' ' + hz.title, '출동경로 위 주의 구간', true);
+          showCenterPopup(hz.cls, '전방 ' + (Math.round(d / 10) * 10) + 'm ' + hz.title, '출동경로 위 주의 구간', true);
           onAlertTrigger(hz.cls, hz.title, 'near_' + key);
         }
       }
