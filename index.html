@@ -2187,6 +2187,7 @@
       clearTimeout(routeFollowTimer);
       routeFollowTimer = setTimeout(() => {
         if (!activeRouteData) return;
+        if (simActive && routeUserTouched) return;   // 모의주행 중 손으로 옮긴 지도는 자동 복귀 안 함
         if (!routeUserTouched || (lastFix && lastFix.speed >= MOVING_MS)) routeFollowNow();
       }, 5000);
     }
@@ -2262,7 +2263,7 @@
 
     // 1초에 한 번 뚝뚝 움직이던 것을 화면 프레임마다 부드럽게 움직이도록 바꿈.
     // 무거운 경고 판정(onPosition)은 예전처럼 1초에 한 번만 돌리고, 차 아이콘·지도 이동만 매 프레임 갱신
-    const SIM_VIS_MS = 100;   // 화면 갱신 간격(ms). 떨리면 100으로, 끊기면 40으로
+    const SIM_VIS_MS = 0;   // 화면 갱신 간격(ms). 떨리면 100으로, 끊기면 40으로
     let simRaf = 0, simLastT = 0, simLookT = 0, simHeavyT = 0, simVisT = 0, simRotT = 0, simTv = 40 / 3.6;
     function simEmit(p) {
       onPosition({
