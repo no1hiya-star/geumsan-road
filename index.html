@@ -519,7 +519,8 @@
     <select id="vehicleSelect" aria-label="소방차 차종 선택">
       <option value="">🚒 차종 미선택</option>
     </select>
-    <div id="routeBar" style="display:none;gap:8px;width:100%"><button id="goBtn" type="button" style="flex:1">▶ 바로안내</button><button id="simBtn" type="button" style="flex:1">🎬 모의주행</button><button id="briefBtn" type="button" style="flex:1">📋 브리핑</button><button id="cancelRouteBtn" type="button" style="flex:1">✕ 경로취소</button></div>
+    <button id="briefBtn" type="button" style="display:none">📋 브리핑</button>
+    <div id="routeBar" style="display:none;gap:8px;width:100%"><button id="goBtn" type="button" style="flex:1">▶ 바로안내</button><button id="simBtn" type="button" style="flex:1">🎬 모의주행</button><button id="cancelRouteBtn" type="button" style="flex:1">✕ 경로취소</button></div>
     <button id="followBtn" type="button" aria-label="내 위치 따라가기 모드">🎯 내 위치 따라가기</button>
     <button id="northBtn" type="button" aria-label="지도 북쪽 고정 모드">🧭 북쪽 고정</button>
     <button id="satBtn" type="button" aria-label="위성지도 전환">🛰️ 위성지도</button>
@@ -892,12 +893,12 @@
 
       if (location.protocol.startsWith('http')) {
         Promise.all([
-          fetch(NN_DIR + 'index.json').then(r => r.ok ? r.json() : null),
+          fetch(CN_DIR + 'index.json').then(r => r.ok ? r.json() : null),
           fetch(CB_DIR + 'index_cb.json').then(r => r.ok ? r.json() : null).catch(() => null)
         ]).then(([j, cbj]) => {
           if (!j) { setBanner('danger', '도로 데이터 목록을 못 받았어요', '인터넷 연결을 확인해 주세요', true); return; }
           tileIndex = j;
-          nnKeys = new Set(Object.keys(j.tiles || {}));
+          cnKeys = new Set(Object.keys(j.tiles || {}));
           if (cbj && cbj.tiles) Object.keys(cbj.tiles).forEach(k => { cbKeys.add(k); if (!tileIndex.tiles[k]) tileIndex.tiles[k] = cbj.tiles[k]; });
           updateVisible();
           if (lastPos) {
@@ -913,7 +914,7 @@
     // ===== 4m 초과 도로 데이터 불러오기 (chungnam_all.geojson - 분할 처리) =====
     let wideLoaded = false;
     function loadWideRoads(url, isCb) {
-      fetch(url || (NN_DIR + 'chungnam_all.geojson')).then(r => r.ok ? r.json() : null).then(gj => {
+      fetch(url || (CN_DIR + 'chungnam_all.geojson')).then(r => r.ok ? r.json() : null).then(gj => {
         if (!gj || !Array.isArray(gj.features)) return;
         const feats = gj.features;
         let idx = 0;
@@ -987,10 +988,10 @@
 
     // ===== 지역별 타일 불러오기 =====
     const TILE = 0.2, TILE_EDGE = 0.03;
-    const NN_DIR = './chungnam/';   // 충남 도로 데이터 폴더 (index.json, t_*.json, chungnam_all.geojson)
+    const CN_DIR = './chungnam/';   // 충남 도로 데이터 폴더 (index.json, t_*.json, chungnam_all.geojson)
     const CB_DIR = './chungbuk/';   // 충북 데이터 폴더 (폴더 이름을 바꾸면 여기도 똑같이 바꾸세요)
     let tileIndex = null;
-    let nnKeys = new Set();        // 충남 타일(t_*.json) 목록
+    let cnKeys = new Set();        // 충남 타일(t_*.json) 목록
     const cbKeys = new Set();      // 충북 타일(cb_*.json) 목록
     let lastFix = { accuracy: 0, speed: null };
     const tileState = new Map();
@@ -1010,7 +1011,7 @@
       tileState.set(key, 'loading');
       try {
         const files = [];
-        if (nnKeys.has(key)) files.push(NN_DIR + 't_' + key + '.json');
+        if (cnKeys.has(key)) files.push(CN_DIR + 't_' + key + '.json');
         if (cbKeys.has(key)) files.push(CB_DIR + 'cb_' + key + '.json');
         for (const url of files) {
           const res = await fetch(url);
@@ -2230,6 +2231,7 @@
     }
     function routeStartUi() {
       routeBarEl.style.display = 'flex';
+      document.getElementById('briefBtn').style.display = '';
       document.getElementById('goBtn').classList.remove('on');
       routeUserTouched = false; routeUiAt = Date.now(); routeWarned = new Set(); offSince = 0;
       scheduleRouteFollow();
@@ -2240,6 +2242,7 @@
       if (typeof window.closeBrief === 'function') window.closeBrief();
       clearRouteOverlay();
       routeBarEl.style.display = 'none';
+      document.getElementById('briefBtn').style.display = 'none';
       document.getElementById('goBtn').classList.remove('on');
       offSince = 0; routeWarned = new Set();
     }
