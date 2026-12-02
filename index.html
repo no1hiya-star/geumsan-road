@@ -48,18 +48,22 @@
     #centerPopup.caution { background: rgba(22, 163, 74, 0.92); }
     #bar {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100;
-      display: flex; gap: 8px; padding: 8px 8px calc(env(safe-area-inset-bottom, 0px) + 8px);
+      display: flex; flex-direction: column; gap: 6px; padding: 6px 8px calc(env(safe-area-inset-bottom, 0px) + 8px);
       background: rgba(255,255,255,.95); box-shadow: 0 -1px 6px rgba(0,0,0,.25);
-      flex-wrap: wrap; align-items: center; font-size: 13px;
+      font-size: 13px;
     }
     #bar button, #bar select {
-      font-size: 15px; padding: 10px 12px; border: 1px solid #cbd5e1;
+      font-size: 13px; padding: 4px 2px; border: 1px solid #cbd5e1;
       border-radius: 8px; background: #fff; cursor: pointer;
+      min-height: 40px; box-sizing: border-box; white-space: nowrap;
+      display: flex; align-items: center; justify-content: center; gap: 3px;
     }
+    .brow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; }
+    #vehRow { display: flex; width: 100%; }
+    #bar.folded > :not(#rowMain):not(#results) { display: none !important; }
     #bar button.on { background: #2563eb; color: #fff; border-color: #2563eb; }
     #vehicleSelect { font-weight: 700; color: #0f172a; border-color: #94a3b8; }
-    #briefBtn { flex: 0 0 auto; white-space: nowrap; }
-    #vehBtn { flex: 1 1 60%; min-width: 0; display: flex; align-items: center; gap: 8px; font-weight: 700; color: #0f172a; border-color: #94a3b8; text-align: left; white-space: nowrap; overflow: hidden; }
+    #bar #vehBtn { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: flex-start; padding: 4px 12px; gap: 8px; font-size: 14px; font-weight: 700; color: #0f172a; border-color: #94a3b8; text-align: left; white-space: nowrap; overflow: hidden; }
     #vehBtn img { width: 32px; height: auto; flex: 0 0 auto; }
     #vehBtn .vtxt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     #vehBtn .varrow { flex: 0 0 auto; color: #64748b; }
@@ -101,8 +105,8 @@
       font: 700 30px/1.1 sans-serif; font-variant-numeric: tabular-nums;
     }
     #speedBadge small { display: block; font-size: 12px; font-weight: 400; opacity: .85; margin-top: 1px; }
-    #searchRow { display: flex; gap: 6px; width: 100%; }
-    #q { flex: 1; min-width: 0; font-size: 16px; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; }
+    #searchRow #q { grid-column: span 3; min-width: 0; width: 100%; box-sizing: border-box; font-size: 16px; padding: 0 10px; height: 40px; border: 1px solid #cbd5e1; border-radius: 8px; }
+    #searchRow #searchBtn { font-size: 14px; }
     #results {
       position: absolute; left: 0; right: 0; bottom: 100%; max-height: 40vh; overflow: auto;
       background: #fff; box-shadow: 0 -2px 8px rgba(0,0,0,.25); display: none;
@@ -530,22 +534,28 @@
   <div id="speedBadge" aria-label="현재 주행 속도"><span id="speedNum">--</span><small>km/h</small></div>
   <div id="bar" role="toolbar" aria-label="출동길라잡이 조작 메뉴">
     <div id="results" role="listbox" aria-label="검색 결과 목록"></div>
-    <div id="searchRow">
+    <div id="searchRow" class="brow">
       <input id="q" type="search" aria-label="주소 또는 장소 검색" placeholder="주소 또는 장소 검색 (예: 금산군청)" />
       <button id="searchBtn" type="button" aria-label="검색 실행">검색</button>
     </div>
-    <select id="vehicleSelect" aria-label="소방차 차종 선택">
-      <option value="">🚒 차종 미선택</option>
-    </select>
-    <button id="briefBtn" type="button" style="display:none">📋 브리핑</button>
-    <div id="routeBar" style="display:none;gap:8px;width:100%"><button id="goBtn" type="button" style="flex:1">▶ 바로안내</button><button id="simBtn" type="button" style="flex:1">🎬 모의주행</button><button id="cancelRouteBtn" type="button" style="flex:1">✕ 경로취소</button></div>
-    <button id="followBtn" type="button" aria-label="내 위치 따라가기 모드">🎯 내 위치 따라가기</button>
-    <button id="northBtn" type="button" aria-label="지도 북쪽 고정 모드">🧭 북쪽 고정</button>
-    <button id="satBtn" type="button" aria-label="위성지도 전환">🛰️ 위성지도</button>
-    <button id="facBtn" type="button" aria-label="소방용수시설 표시 전환">🧯 용수시설</button>
-    <button id="soundBtn" class="on" type="button" aria-label="위험 구간 경고음 켜기 또는 끄기">🔊 경고음</button>
-    <button id="rvModeBtn" type="button" aria-label="로드뷰 위치 선택 마커 표시">📷 로드뷰</button>
-    <button id="windBtn" type="button" aria-label="기상 정보 보기">🌬 기상</button>
+    <div id="vehRow">
+      <select id="vehicleSelect" aria-label="소방차 차종 선택">
+        <option value="">🚒 차종 미선택</option>
+      </select>
+    </div>
+    <div id="routeBar" class="brow" style="display:none"><button id="goBtn" type="button">▶ 바로안내</button><button id="simBtn" type="button">🎬 모의주행</button><button id="cancelRouteBtn" type="button">✕ 경로취소</button><button id="briefBtn" type="button">📋 브리핑</button></div>
+    <div id="rowInfo" class="brow">
+      <button id="facBtn" type="button" aria-label="소방용수시설 표시 전환">🧯 용수시설</button>
+      <button id="rvModeBtn" type="button" aria-label="로드뷰 위치 선택 마커 표시">📷 로드뷰</button>
+      <button id="windBtn" type="button" aria-label="기상 정보 보기">🌬 기상</button>
+      <button id="satBtn" type="button" aria-label="위성지도 전환">🛰️ 위성지도</button>
+    </div>
+    <div id="rowMain" class="brow">
+      <button id="followBtn" type="button" aria-label="내 위치 따라가기 모드">🎯 내 위치</button>
+      <button id="northBtn" type="button" aria-label="지도 북쪽 고정 모드">🧭 북쪽 고정</button>
+      <button id="soundBtn" class="on" type="button" aria-label="위험 구간 경고음 켜기 또는 끄기">🔊 경고음</button>
+      <button id="foldBtn" type="button" aria-label="아래 메뉴 접기 또는 펼치기">⌄ 접기</button>
+    </div>
   </div>
 
   <div id="windy" role="dialog" aria-label="Windy 기상 지도">
@@ -2321,7 +2331,7 @@
       }, 5000);
     }
     function routeStartUi() {
-      routeBarEl.style.display = 'flex';
+      routeBarEl.style.display = 'grid';
       document.getElementById('briefBtn').style.display = '';
       document.getElementById('goBtn').classList.remove('on');
       routeUserTouched = false; routeUiAt = Date.now(); routeWarned = new Set(); offSince = 0;
@@ -3366,6 +3376,11 @@
     window.addEventListener('resize', placeLegend);
     if (window.ResizeObserver) new ResizeObserver(placeLegend).observe(uiBar);
 
+    document.getElementById('foldBtn').onclick = e => {
+      const f = uiBar.classList.toggle('folded');
+      e.currentTarget.textContent = f ? '⌃ 펼치기' : '⌄ 접기';
+      if (map) setTimeout(() => map.relayout(), 50);
+    };
     document.getElementById('facBtn').onclick = e => {
       facOn = !facOn;
       e.target.classList.toggle('on', facOn);
