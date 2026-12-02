@@ -1669,7 +1669,7 @@
           const margin = +(targetSeg.bt - v.width).toFixed(2);
           const marginTxt = margin >= 0 ? `여유 +${margin.toFixed(2)}m` : `차이 ${margin.toFixed(2)}m`;
           const prefix = (onRoad && !fast) ? '현재' : `전방 ${Math.round(ad)}m`;
-          const cls = margin < 0 ? 'danger' : (margin < 0.5 ? 'warn' : 'caution');
+          const cls = margin < 0 ? 'danger' : (margin <= 0.5 + 1e-6 ? 'warn' : 'caution');
           segAlert = {
             cls,
             title: `${prefix} 도로폭 ${targetSeg.bt.toFixed(1)}m · ${marginTxt}`,
@@ -2149,7 +2149,7 @@
 
             if (v) {
               const margin = +(sg.bt - v.width).toFixed(2);
-              cls = margin < 0 ? 'danger' : (margin < 0.5 ? 'warn' : 'caution');
+              cls = margin < 0 ? 'danger' : (margin <= 0.5 + 1e-6 ? 'warn' : 'caution');
               detail = margin < 0
                 ? `도로폭 ${sg.bt.toFixed(1)}m · ${v.name} 전폭(${fmtMm(v.widthMm)}m)보다 ${Math.abs(margin).toFixed(2)}m 좁음`
                 : `도로폭 ${sg.bt.toFixed(1)}m · ${v.name} 여유 +${margin.toFixed(2)}m`;
@@ -2215,24 +2215,29 @@
           const findSeg = (pt, dir) => {
             const ky = 110540, kx = 111320 * Math.cos(toRad(pt.lat));
             let best = null, bestD = 1e9;
-            for (const sg of nearbySegs(pt.lat, pt.lng, ROUTE_ON_PATH_M + 4)) {
+            // 4m 이하 도로선 + 4m 초과 넓은 도로선(별도 격자)을 함께 찾음
+            const cands = nearbySegs(pt.lat, pt.lng, ROUTE_ON_PATH_M + 4).concat(nearbyWideSegs(pt.lat, pt.lng, ROUTE_ON_PATH_M + 4));
+            for (const sg of cands) {
               if (isNaN(sg.bt)) continue;
               const d = segDist(sg, pt.lat, pt.lng, kx, ky);
               if (d > ROUTE_ON_PATH_M) continue;
-              if (Math.min(angDiff(dir, sg.dir12), angDiff(dir, sg.dir21)) > ROUTE_ALIGN_DEG) continue;
+              const sd12 = sg.dir12 !== undefined ? sg.dir12 : bearing(sg.y1, sg.x1, sg.y2, sg.x2);
+              const sd21 = sg.dir21 !== undefined ? sg.dir21 : (sd12 + 180) % 360;
+              if (Math.min(angDiff(dir, sd12), angDiff(dir, sd21)) > ROUTE_ALIGN_DEG) continue;
               if (d < bestD) { bestD = d; best = sg; }
             }
             return best;
           };
-          let i = 2 * K;
-          while (i < fine.length - 2 * K) {
+          const at = x => fine[Math.max(0, Math.min(fine.length - 1, x))];   // 경로 시작·끝 근처는 가장 가까운 점으로 대신함
+          let i = K + 1;
+          while (i < fine.length - 1 - K) {
             const turnAt = j => angDiff(
-              bearing(fine[j - 2 * K].lat, fine[j - 2 * K].lng, fine[j - K].lat, fine[j - K].lng),
-              bearing(fine[j + K].lat, fine[j + K].lng, fine[j + 2 * K].lat, fine[j + 2 * K].lng));
+              bearing(at(j - 2 * K).lat, at(j - 2 * K).lng, at(j - K).lat, at(j - K).lng),
+              bearing(at(j + K).lat, at(j + K).lng, at(j + 2 * K).lat, at(j + 2 * K).lng));
             if (turnAt(i) < CORNER_MIN_DEG) { i++; continue; }
             // 꺾임이 이어지는 구간의 가운데 지점 하나만 사용하고, 그 구간의 가장 큰 꺾임 각도를 씀
             let peakTurn = turnAt(i), j = i + 1;
-            while (j < fine.length - 2 * K && turnAt(j) >= CORNER_MIN_DEG) {
+            while (j < fine.length - 1 - K && turnAt(j) >= CORNER_MIN_DEG) {
               peakTurn = Math.max(peakTurn, turnAt(j));
               j++;
             }
@@ -2240,8 +2245,8 @@
             i = j + 1;
 
             const a = fine[peak - K], b = fine[peak], c = fine[peak + K];
-            const dirIn = bearing(fine[peak - 2 * K].lat, fine[peak - 2 * K].lng, a.lat, a.lng);
-            const dirOut = bearing(c.lat, c.lng, fine[peak + 2 * K].lat, fine[peak + 2 * K].lng);
+            const dirIn = bearing(at(peak - 2 * K).lat, at(peak - 2 * K).lng, a.lat, a.lng);
+            const dirOut = bearing(c.lat, c.lng, at(peak + 2 * K).lat, at(peak + 2 * K).lng);
             const sgIn = findSeg(a, dirIn), sgOut = findSeg(c, dirOut);
             if (!sgIn || !sgOut) continue;
             const dAt = Math.round(b.cumDist);
