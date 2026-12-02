@@ -72,7 +72,7 @@
     .veh-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 4px 10px; border: 0; border-radius: 8px; background: #fff; text-align: left; cursor: pointer; font-size: 16px; font-weight: 700; color: #0f172a; }
     .veh-item:active, .veh-item.sel { background: #dbeafe; }
     .veh-item img { height: auto; flex: 0 0 auto; box-sizing: content-box; }
-    .veh-item img.v-carf { width: 36px; padding: 0 5px; }
+    .veh-item img.v-carf { width: 32px; padding: 0 7px; }
     .veh-item img.v-amb { width: 36px; padding: 0 5px; }
     .veh-item img.v-small { width: 36px; padding: 0 5px; }
     .veh-item img.v-mid { width: 38px; padding: 0 4px; }
@@ -2117,7 +2117,12 @@
     }
 
     function analyzeRouteBottlenecks(path) {
-      const v = VEHICLES[selectedVehicleKey] || null;
+      // 차종 미선택이면 가장 큰 차(고가·굴절) 기준으로 판정
+      const vAssumed = !VEHICLES[selectedVehicleKey];
+      const v = VEHICLES[selectedVehicleKey] || VEHICLES.ladder;
+      const vKey = vAssumed ? 'ladder' : selectedVehicleKey;
+      const vName = vAssumed ? '최대 차량' : v.name;
+      const ASSUMED_WIDE_M = 6;   // 4m 이하 도로 데이터에 없는 길(4m 초과)의 가정 폭
       const points = interpolateRoutePoints(path, ROUTE_STEP_M);
       const seenSeg = new Set();
       const seenSpot = new Set();
@@ -2151,8 +2156,8 @@
               const margin = +(sg.bt - v.width).toFixed(2);
               cls = margin < 0 ? 'danger' : (margin <= 0.5 + 1e-6 ? 'warn' : 'caution');
               detail = margin < 0
-                ? `도로폭 ${sg.bt.toFixed(1)}m / ${v.name} 전폭(${fmtMm(v.widthMm)}m)보다 ${Math.abs(margin).toFixed(2)}m 좁음`
-                : `도로폭 ${sg.bt.toFixed(1)}m / ${v.name} 여유 +${margin.toFixed(2)}m`;
+                ? `도로폭 ${sg.bt.toFixed(1)}m / ${vName} 전폭(${fmtMm(v.widthMm)}m)보다 ${Math.abs(margin).toFixed(2)}m 좁음`
+                : `도로폭 ${sg.bt.toFixed(1)}m / ${vName} 여유 +${margin.toFixed(2)}m`;
             }
 
             // 마커는 옆 도로 중심이 아니라 실제 최적경로 선 위(pt.lat, pt.lng)에 정확히 표시
@@ -2195,7 +2200,7 @@
                       rn: sg.rn || '도로명 없음',
                       bt: sg.bt,
                       title: `${typeTxt} / ${ev.verdict}`,
-                      sub: `${sg.rn || '도로명 없음'} / ${v.name} 축간거리 ${fmtMm(v.wheelbaseMm)}m${ev.limit > 0 ? ` / 한계 ${ev.limit.toFixed(2)}m` : ''}`,
+                      sub: `${sg.rn || '도로명 없음'} / ${vName} 축간거리 ${fmtMm(v.wheelbaseMm)}m${ev.limit > 0 ? ` / 한계 ${ev.limit.toFixed(2)}m` : ''}`,
                       badge: `${fmtDist(pt.cumDist)} / ${typeTxt}`
                     });
                   }
@@ -2248,23 +2253,26 @@
             const dirIn = bearing(at(peak - 2 * K).lat, at(peak - 2 * K).lng, a.lat, a.lng);
             const dirOut = bearing(c.lat, c.lng, at(peak + 2 * K).lat, at(peak + 2 * K).lng);
             const sgIn = findSeg(a, dirIn), sgOut = findSeg(c, dirOut);
-            if (!sgIn || !sgOut) continue;
+            if (!sgIn && !sgOut) continue;
+            const inB = sgIn ? sgIn.bt : ASSUMED_WIDE_M, outB = sgOut ? sgOut.bt : ASSUMED_WIDE_M;
+            const inTxt = sgIn ? `${inB.toFixed(1)}m` : `4m 초과(${ASSUMED_WIDE_M}m 가정)`;
+            const outTxt = sgOut ? `${outB.toFixed(1)}m` : `4m 초과(${ASSUMED_WIDE_M}m 가정)`;
             const dAt = Math.round(b.cumDist);
             if (hazards.some(h => h.kind === 'spot' && Math.abs(h.distFromStart - dAt) <= 30)) continue;
 
             const turn = Math.round(peakTurn);
-            const ev = evalCorner(v, { kind: 'corner', turnDeg: turn, exits: [{ turn, bt: sgOut.bt }] }, sgIn.bt);
+            const ev = evalCorner(v, { kind: 'corner', turnDeg: turn, exits: [{ turn, bt: outB }] }, inB);
             // 150° 이상 되돌아 꺾이는 급커브: 계산식이 "여유"로 잘못 보므로 별도 기준
             //  (두 길 중 하나가 4m 이하) 중형·대형·고가는 위험, 그 외 차종은 경계
-            const hairpin = turn >= 150 && Math.min(sgIn.bt, sgOut.bt) <= 4;
+            const hairpin = turn >= 150 && Math.min(inB, outB) <= 4;
             if (hairpin) {
-              ev.cls = ['mid', 'large', 'ladder'].includes(selectedVehicleKey) ? 'danger' : 'warn';
+              ev.cls = ['mid', 'large', 'ladder'].includes(vKey) ? 'danger' : 'warn';
               ev.verdict = '급커브 (되돌아 꺾임)';
               ev.limit = null;
             }
             if (ev.cls === 'danger' || ev.cls === 'warn') {
               const typeTxt = `급코너 ${turn}°`;
-              const rnName = sgOut.rn || sgIn.rn || '도로명 없음';
+              const rnName = (sgOut && sgOut.rn) || (sgIn && sgIn.rn) || '도로명 없음';
               hazards.push({
                 kind: 'spot',
                 cls: ev.cls,
@@ -2272,9 +2280,9 @@
                 lng: b.lng,
                 distFromStart: dAt,
                 rn: rnName,
-                bt: Math.min(sgIn.bt, sgOut.bt),
+                bt: Math.min(inB, outB),
                 title: `${typeTxt} / ${ev.verdict}`,
-                sub: `${rnName} / ${sgIn.bt.toFixed(1)}m → ${sgOut.bt.toFixed(1)}m / ${v.name} 축간거리 ${fmtMm(v.wheelbaseMm)}m${ev.limit > 0 ? ` / 한계 ${ev.limit.toFixed(2)}m` : ''}`,
+                sub: `${rnName} / ${inTxt} → ${outTxt} / ${vName} 축간거리 ${fmtMm(v.wheelbaseMm)}m${ev.limit > 0 ? ` / 한계 ${ev.limit.toFixed(2)}m` : ''}`,
                 badge: `${fmtDist(b.cumDist)} / ${typeTxt}`
               });
             }
@@ -2372,7 +2380,7 @@
 
       const top = hazards[0];
       if (top && (top.cls === 'danger' || top.cls === 'warn')) {
-        const sub = `${activeRouteDest.name} / 출동경로 내 주의 구간 ${hazards.length}곳`;
+        const sub = `${activeRouteDest.name} / 출동경로 내 주의 구간 ${hazards.length}곳${selectedVehicleKey ? '' : ' / 최대 차량 기준'}`;
         setBanner(top.cls, top.title, sub, true);
         showCenterPopup(top.cls, '출동경로상 주의사항', `<b style="font-size:16px">${top.title}</b><br>${sub}`, true);
         onAlertTrigger(top.cls, top.title, `route_${top.rn}_${top.distFromStart}`);
@@ -2708,7 +2716,7 @@
         const top = hazards[0];
 
         if (top && (top.cls === 'danger' || top.cls === 'warn')) {
-          const sub = `${destItem.name} / ${distKm}km / 약 ${mins}분 / 주의 구간 ${hazards.length}곳`;
+          const sub = `${destItem.name} / ${distKm}km / 약 ${mins}분 / 주의 구간 ${hazards.length}곳${selectedVehicleKey ? '' : ' / 최대 차량 기준'}`;
           setBanner(top.cls, top.title, sub, true);
           showCenterPopup(top.cls, '출동경로상 주의사항', `<b style="font-size:16px">${top.title}</b><br>${sub}`, true);
           onAlertTrigger(top.cls, top.title, `route_${top.rn}_${top.distFromStart}`);
