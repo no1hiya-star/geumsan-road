@@ -3062,7 +3062,7 @@
         if (list.length === 1) {
           const b = list[0];
           const use = b.mainPurpsCdNm || b.etcPurps || '용도 정보 없음';
-          const nm = join([b.bldNm, b.dongNm], ' ');
+          const nm = join([b.bldNm, b.dongNm], ' ').trim();
           const fl = join([pos(b.grndFlrCnt) ? '지상 ' + pos(b.grndFlrCnt) + '층' : '', pos(b.ugrndFlrCnt) ? '지하 ' + pos(b.ugrndFlrCnt) + '층' : ''], ' / ');
           const l2 = join([fl, pos(b.totArea) ? '연면적 ' + num(b.totArea, '㎡') : ''], ' · ');
           let hh = pos(b.hhldCnt) ? pos(b.hhldCnt) + '세대' : (pos(b.hoCnt) ? pos(b.hoCnt) + '호' : '');
@@ -3219,8 +3219,8 @@
           } else {
             picks.forEach((x, i) => {
               const dir = DIRS[Math.round(bearing(dlat, dlng, x.o.lat, x.o.lng) / 45) % 8];
-              const addr = x.o.props.address_road || x.o.props.address_jibun || x.o.props.name || '';
-              row(fc, NUMS[i] + ' ' + x.o.label + ' · ' + dir + ' ' + fmtDist(x.d) + (addr ? ' · ' + addr : ''));
+              const addr = (x.o.props.address_road || x.o.props.address_jibun || x.o.props.name || '').replace(/^(서울특별시|부산광역시|대구광역시|인천광역시|광주광역시|대전광역시|울산광역시|세종특별자치시|경기도|강원특별자치도|강원도|충청북도|충청남도|전북특별자치도|전라북도|전라남도|경상북도|경상남도|제주특별자치도)\s*/, '');
+              row(fc, NUMS[i] + ' ' + x.o.label + ' · ' + dir + ' ' + fmtDist(x.d) + (addr ? ' · ' + addr : '')).style.letterSpacing = '-0.04em';
             });
           }
           row(fc, '목적지 기준 방위·직선거리 (담·건물에 막히면 실제 거리는 더 깁니다)', 'brief-note');
