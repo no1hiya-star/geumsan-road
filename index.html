@@ -36,7 +36,7 @@
     #centerPopup {
       position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%);
       z-index: 1200; pointer-events: none; cursor: pointer;
-      max-width: 82vw; padding: 14px 20px; border-radius: 14px;
+      width: 80vw; max-width: 460px; box-sizing: border-box; padding: 14px 16px; border-radius: 14px;
       background: rgba(15, 23, 42, 0.92); color: #fff; text-align: center;
       font: 700 18px/1.35 sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.38);
       opacity: 0; transition: opacity .35s ease;
@@ -72,8 +72,8 @@
     .veh-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 4px 10px; border: 0; border-radius: 8px; background: #fff; text-align: left; cursor: pointer; font-size: 16px; font-weight: 700; color: #0f172a; }
     .veh-item:active, .veh-item.sel { background: #dbeafe; }
     .veh-item img { height: auto; flex: 0 0 auto; box-sizing: content-box; }
-    .veh-item img.v-carf { width: 26px; padding: 0 10px; }
-    .veh-item img.v-amb { width: 37px; padding: 0 4.5px; }
+    .veh-item img.v-carf { width: 32px; padding: 0 7px; }
+    .veh-item img.v-amb { width: 36px; padding: 0 5px; }
     .veh-item img.v-small { width: 36px; padding: 0 5px; }
     .veh-item img.v-mid { width: 38px; padding: 0 4px; }
     .veh-item img.v-large { width: 40px; padding: 0 3px; }
@@ -511,7 +511,7 @@
     </div>
     <div id="bldgTabs" role="tablist" aria-label="건축물대장 구분"></div>
     <div id="bldgBody"></div>
-    <div id="bldgFooter">건축물대장(건축HUB) 기준 · 참고용이며 현장 실황을 우선 확인하세요</div>
+    <div id="bldgFooter">건축물대장(건축HUB) 기준 / 참고용이며 현장 실황을 우선 확인하세요</div>
   </div>
 
   <div id="roadviewWrap" role="dialog" aria-label="로드뷰 화면">
@@ -681,7 +681,7 @@
           const tx = document.createElement('span');
           tx.textContent = VEHICLES[k].name;
           const sm = document.createElement('small');
-          sm.textContent = '전폭 ' + fmtMm(VEHICLES[k].widthMm) + 'm · 축간거리 ' + fmtMm(VEHICLES[k].wheelbaseMm) + 'm';
+          sm.textContent = '전폭 ' + fmtMm(VEHICLES[k].widthMm) + 'm / 축간거리 ' + fmtMm(VEHICLES[k].wheelbaseMm) + 'm';
           tx.appendChild(sm);
           it.appendChild(tx);
           it.onclick = () => choose(k);
@@ -950,7 +950,7 @@
       } else {
         const v = VEHICLES[selectedVehicleKey];
         if (v) {
-          setBanner('ok', `${v.name} 선택됨 · 전폭 ${fmtMm(v.widthMm)}m`, `축간거리 ${fmtMm(v.wheelbaseMm)}m (급코너 통과 판정에 사용)`, true);
+          setBanner('ok', `${v.name} 선택됨 / 전폭 ${fmtMm(v.widthMm)}m`, `축간거리 ${fmtMm(v.wheelbaseMm)}m (급코너 통과 판정에 사용)`, true);
         } else {
           setBanner('', '차종 미선택 (도로 폭 기준 안내)', '차량을 선택하면 전폭 여유와 급코너 통과 여부를 함께 표시합니다', true);
         }
@@ -1125,7 +1125,7 @@
         tileState.set(key, 'fail');
         setTimeout(() => tileState.delete(key), 20000);
       }
-      if (!lastPos) setBanner('', '도로 데이터 불러옴', `주변 도로 ${seenIds.size.toLocaleString()}개 · 현장 실황 우선 확인`);
+      if (!lastPos) setBanner('', '도로 데이터 불러옴', `주변 도로 ${seenIds.size.toLocaleString()}개 / 현장 실황 우선 확인`);
       updateVisible();
       if (lastPos) checkAhead(lastPos[0], lastPos[1], lastFix.accuracy, lastFix.speed);
     }
@@ -1543,7 +1543,7 @@
       const tk = tileKey(lng, lat);
       if (!tileIndex.tiles[tk]) {
         clearHazardMarker();
-        setBanner('', '등록된 협소 도로 데이터가 없는 구역입니다', '충남·충북 외 지역이거나 4m 이하 도로 데이터가 없습니다 · 현장 도로 여건을 직접 확인하세요');
+        setBanner('', '등록된 협소 도로 데이터가 없는 구역입니다', '충남·충북 외 지역이거나 4m 이하 도로 데이터가 없습니다 / 현장 도로 여건을 직접 확인하세요');
         return;
       }
       if (tileState.get(tk) === 'fail') {
@@ -1629,21 +1629,21 @@
       if (v && bestSpot) {
         const s = bestSpot;
         const typeTxt = s.dead ? '막다른 길 끝점' : `급코너 ${s.deg}°`;
-        const badge = `${fmtDist(s.dist)} · ${typeTxt}`;
+        const badge = `${fmtDist(s.dist)} / ${typeTxt}`;
         const btTxt = isNaN(s.bt) ? '정보 없음' : `${s.bt.toFixed(1)}m`;
         const infoHtml =
           `<div style="padding:8px 10px;font-size:12px;line-height:1.5;">` +
           `<b>${typeTxt}</b> (${s.rn})<br>` +
           `도로폭: <b>${btTxt}</b><br>` +
-          `${v.name} 전폭 <b>${fmtMm(v.widthMm)}m</b> · 축간거리 <b>${fmtMm(v.wheelbaseMm)}m</b><br>` +
-          `판정: <b>${s.verdict}</b>${s.limit > 0 ? ` · 통과 한계 축간거리 ${s.limit.toFixed(2)}m` : ''}` +
+          `${v.name} 전폭 <b>${fmtMm(v.widthMm)}m</b> / 축간거리 <b>${fmtMm(v.wheelbaseMm)}m</b><br>` +
+          `판정: <b>${s.verdict}</b>${s.limit > 0 ? ` / 통과 한계 축간거리 ${s.limit.toFixed(2)}m` : ''}` +
           `<div style="margin-top:4px;color:#64748b;font-size:11px;">※ 공공데이터 기준, 실제와 다를 수 있음</div></div>`;
         showHazardMarker(s.lat, s.lng, badge, infoHtml, s.cls);
       } else {
         clearHazardMarker();
       }
 
-      const accNote = accuracy > 30 ? ` · GPS 오차 ${Math.round(accuracy)}m` : '';
+      const accNote = accuracy > 30 ? ` / GPS 오차 ${Math.round(accuracy)}m` : '';
       const onRoad = !onWideMainRoad && nearest && nd <= ON_ROAD_DIST;
 
       if (v) {
@@ -1657,8 +1657,8 @@
           const limTxt = s.limit > 0 ? ` / 통과 한계 ${s.limit.toFixed(2)}m` : '';
           spotAlert = {
             cls: s.cls,
-            title: `전방 ${fmtDist(s.dist)} · ${typeTxt} · ${s.verdict}`,
-            sub: `${v.name} 전폭 ${wTxt}m · 축간거리 ${lTxt}m${limTxt} · ${btStr} · ${s.rn}${accNote}`,
+            title: `전방 ${fmtDist(s.dist)} / ${typeTxt} / ${s.verdict}`,
+            sub: `${v.name} 전폭 ${wTxt}m / 축간거리 ${lTxt}m${limTxt} / ${btStr} / ${s.rn}${accNote}`,
             key: 'spot_' + s.rn
           };
         }
@@ -1672,8 +1672,8 @@
           const cls = margin < 0 ? 'danger' : (margin <= 0.5 + 1e-6 ? 'warn' : 'caution');
           segAlert = {
             cls,
-            title: `${prefix} 도로폭 ${targetSeg.bt.toFixed(1)}m · ${marginTxt}`,
-            sub: `${v.name} 전폭 ${wTxt}m · ${targetSeg.rn}${accNote}`,
+            title: `${prefix} 도로폭 ${targetSeg.bt.toFixed(1)}m / ${marginTxt}`,
+            sub: `${v.name} 전폭 ${wTxt}m / ${targetSeg.rn}${accNote}`,
             key: 'seg_' + targetSeg.rn
           };
         }
@@ -1692,23 +1692,23 @@
         if (onWideMainRoad) {
           setBanner(
             'ok',
-            `${v.name} · 넓은 도로 주행 중 (도로폭 ${nearestWide.bt.toFixed(1)}m)`,
-            `${nearestWide.rn} · 전폭 ${wTxt}m${accNote}`
+            `${v.name} / 넓은 도로 주행 중 (도로폭 ${nearestWide.bt.toFixed(1)}m)`,
+            `${nearestWide.rn} / 전폭 ${wTxt}m${accNote}`
           );
           return;
         }
 
         setBanner(
           'ok',
-          `${v.name} · 전방 ${AHEAD_DIST}m 내 특이구간 없음`,
-          `전폭 ${wTxt}m · 축간거리 ${lTxt}m${accNote}`
+          `${v.name} / 전방 ${AHEAD_DIST}m 내 특이구간 없음`,
+          `전폭 ${wTxt}m / 축간거리 ${lTxt}m${accNote}`
         );
         return;
       }
 
       if (onRoad && !fast) {
         const k = tierOf(nearest.bt), t = TIERS[k];
-        const title = `${t.mark}${t.name} 구간 · 도로폭 ${isNaN(nearest.bt) ? t.range : nearest.bt.toFixed(1) + 'm'}`;
+        const title = `${t.mark}${t.name} 구간 / 도로폭 ${isNaN(nearest.bt) ? t.range : nearest.bt.toFixed(1) + 'm'}`;
         const sub = `${nearest.rn}${accNote}`;
         setBanner(k, title, sub);
         if (k === 'danger' || k === 'warn') {
@@ -1717,7 +1717,7 @@
         }
       } else if (ahead) {
         const k = tierOf(ahead.bt), t = TIERS[k];
-        const title = `전방 ${fmtDist(ad)} · ${t.name} 구간 (${isNaN(ahead.bt) ? t.range : ahead.bt.toFixed(1) + 'm'})`;
+        const title = `전방 ${fmtDist(ad)} / ${t.name} 구간 (${isNaN(ahead.bt) ? t.range : ahead.bt.toFixed(1) + 'm'})`;
         const sub = `${ahead.rn}${accNote}`;
         setBanner(k, title, sub);
         if (k === 'danger' || k === 'warn') {
@@ -1727,7 +1727,7 @@
       } else if (onWideMainRoad) {
         setBanner('ok', `넓은 도로 주행 중 (도로폭 ${nearestWide.bt.toFixed(1)}m)`, `${nearestWide.rn}${accNote}`);
       } else {
-        setBanner('ok', `전방 ${AHEAD_DIST}m 내 4m 이하 좁은 도로 없음`, accNote.replace(' · ', ''));
+        setBanner('ok', `전방 ${AHEAD_DIST}m 내 4m 이하 좁은 도로 없음`, accNote.replace(' / ', ''));
       }
     }
 
@@ -1744,14 +1744,14 @@
         if (bold) box.appendChild(document.createElement('br'));
       };
       addLine(props.name || label, true);
-      addLine(label + (props.facility_type ? ' · ' + props.facility_type : '') + (props.taken_over === false ? ' · 미인수' : ''));
+      addLine(label + (props.facility_type ? ' / ' + props.facility_type : '') + (props.taken_over === false ? ' / 미인수' : ''));
       const addr = props.address_road || props.address_jibun;
       if (addr) addLine(addr);
       if (props.station) addLine('관할: ' + props.station);
       const spec = [];
       if (props.pressure_kgcm2 !== null && props.pressure_kgcm2 !== undefined) spec.push('수압 ' + props.pressure_kgcm2 + 'kg/cm²');
       if (props.pipe_diameter_mm !== null && props.pipe_diameter_mm !== undefined) spec.push('관경 ' + props.pipe_diameter_mm + 'mm');
-      if (spec.length) addLine(spec.join(' · '));
+      if (spec.length) addLine(spec.join(' / '));
       if (props.remark) addLine('비고: ' + props.remark);
       addLine('※ 공공데이터 기준, 실제와 다를 수 있음', false, true);
 
@@ -1881,7 +1881,7 @@
           startWatch(false);
           return;
         }
-        setBanner('danger', '현재 위치를 수신하지 못했습니다', (err.code === 2 ? '기기 위치 신호 없음' : '위치 수신 시간 초과') + ' · 지도 검색·대장 조회는 계속 이용 가능', true);
+        setBanner('danger', '현재 위치를 수신하지 못했습니다', (err.code === 2 ? '기기 위치 신호 없음' : '위치 수신 시간 초과') + ' / 지도 검색·대장 조회는 계속 이용 가능', true);
       }, { enableHighAccuracy: high, maximumAge: 1000, timeout: high ? 10000 : 20000 });
     }
 
@@ -2151,8 +2151,8 @@
               const margin = +(sg.bt - v.width).toFixed(2);
               cls = margin < 0 ? 'danger' : (margin <= 0.5 + 1e-6 ? 'warn' : 'caution');
               detail = margin < 0
-                ? `도로폭 ${sg.bt.toFixed(1)}m · ${v.name} 전폭(${fmtMm(v.widthMm)}m)보다 ${Math.abs(margin).toFixed(2)}m 좁음`
-                : `도로폭 ${sg.bt.toFixed(1)}m · ${v.name} 여유 +${margin.toFixed(2)}m`;
+                ? `도로폭 ${sg.bt.toFixed(1)}m / ${v.name} 전폭(${fmtMm(v.widthMm)}m)보다 ${Math.abs(margin).toFixed(2)}m 좁음`
+                : `도로폭 ${sg.bt.toFixed(1)}m / ${v.name} 여유 +${margin.toFixed(2)}m`;
             }
 
             // 마커는 옆 도로 중심이 아니라 실제 최적경로 선 위(pt.lat, pt.lng)에 정확히 표시
@@ -2164,8 +2164,8 @@
               distFromStart: Math.round(pt.cumDist),
               rn: sg.rn || '도로명 없음',
               bt: sg.bt,
-              title: `${sg.rn || '협소 도로'} · ${detail}`,
-              badge: `${fmtDist(pt.cumDist)} · ${sg.bt.toFixed(1)}m`
+              title: `${sg.rn || '협소 도로'} / ${detail}`,
+              badge: `${fmtDist(pt.cumDist)} / ${sg.bt.toFixed(1)}m`
             });
           }
 
@@ -2194,9 +2194,9 @@
                       distFromStart: Math.round(pt.cumDist),
                       rn: sg.rn || '도로명 없음',
                       bt: sg.bt,
-                      title: `${typeTxt} · ${ev.verdict}`,
-                      sub: `${sg.rn || '도로명 없음'} · ${v.name} 축간거리 ${fmtMm(v.wheelbaseMm)}m${ev.limit > 0 ? ` / 한계 ${ev.limit.toFixed(2)}m` : ''}`,
-                      badge: `${fmtDist(pt.cumDist)} · ${typeTxt}`
+                      title: `${typeTxt} / ${ev.verdict}`,
+                      sub: `${sg.rn || '도로명 없음'} / ${v.name} 축간거리 ${fmtMm(v.wheelbaseMm)}m${ev.limit > 0 ? ` / 한계 ${ev.limit.toFixed(2)}m` : ''}`,
+                      badge: `${fmtDist(pt.cumDist)} / ${typeTxt}`
                     });
                   }
                 }
@@ -2273,9 +2273,9 @@
                 distFromStart: dAt,
                 rn: rnName,
                 bt: Math.min(sgIn.bt, sgOut.bt),
-                title: `${typeTxt} · ${ev.verdict}`,
-                sub: `${rnName} · ${sgIn.bt.toFixed(1)}m → ${sgOut.bt.toFixed(1)}m · ${v.name} 축간거리 ${fmtMm(v.wheelbaseMm)}m${ev.limit > 0 ? ` / 한계 ${ev.limit.toFixed(2)}m` : ''}`,
-                badge: `${fmtDist(b.cumDist)} · ${typeTxt}`
+                title: `${typeTxt} / ${ev.verdict}`,
+                sub: `${rnName} / ${sgIn.bt.toFixed(1)}m → ${sgOut.bt.toFixed(1)}m / ${v.name} 축간거리 ${fmtMm(v.wheelbaseMm)}m${ev.limit > 0 ? ` / 한계 ${ev.limit.toFixed(2)}m` : ''}`,
+                badge: `${fmtDist(b.cumDist)} / ${typeTxt}`
               });
             }
           }
@@ -2294,7 +2294,7 @@
           if (RANK[h.cls] < RANK[prev.cls] || (RANK[h.cls] === RANK[prev.cls] && h.bt < prev.bt)) {
             prev.cls = h.cls; prev.bt = h.bt; prev.title = h.title;
           }
-          prev.badge = `${fmtDist(prev.distFromStart)} · ${prev.bt.toFixed(1)}m`;
+          prev.badge = `${fmtDist(prev.distFromStart)} / ${prev.bt.toFixed(1)}m`;
         } else {
           h.lastDist = h.distFromStart;
           merged.push(h);
@@ -2346,7 +2346,7 @@
           const html =
             `<div style="padding:8px 10px;font-size:12px;line-height:1.5;">` +
             `<b>${hz.title}</b><br>` +
-            (hz.sub ? `${hz.sub}<br>` : `출발 기준 약 ${(hz.distFromStart / 1000).toFixed(1)}km · ${hz.rn}<br>`) +
+            (hz.sub ? `${hz.sub}<br>` : `출발 기준 약 ${(hz.distFromStart / 1000).toFixed(1)}km / ${hz.rn}<br>`) +
             `<div style="margin-top:4px;color:#64748b;font-size:11px;">※ 공공데이터 기준, 실제와 다를 수 있음</div></div>`;
           infoWin.setContent(html);
           infoWin.setPosition(new kakao.maps.LatLng(hz.lat, hz.lng));
@@ -2372,14 +2372,14 @@
 
       const top = hazards[0];
       if (top && (top.cls === 'danger' || top.cls === 'warn')) {
-        const sub = `${activeRouteDest.name} · 출동경로 내 주의 구간 ${hazards.length}곳`;
-        setBanner(top.cls, `출동경로 · ${top.title}`, sub, true);
-        showCenterPopup(top.cls, `출동경로 · ${top.title}`, sub, true);
+        const sub = `${activeRouteDest.name} / 출동경로 내 주의 구간 ${hazards.length}곳`;
+        setBanner(top.cls, top.title, sub, true);
+        showCenterPopup(top.cls, '출동경로상 주의사항', `<b style="font-size:16px">${top.title}</b><br>${sub}`, true);
         onAlertTrigger(top.cls, top.title, `route_${top.rn}_${top.distFromStart}`);
       } else {
         setBanner(
           'caution',
-          `출동경로 · ${activeRouteDest.name}`,
+          `출동경로 / ${activeRouteDest.name}`,
           `경로 위 4m 이하 협소·급코너 구간 ${hazards.length}곳 확인됨`,
           true
         );
@@ -2464,7 +2464,7 @@
     document.body.appendChild(simXBtn);
 
     function simBadgeText() {
-      simBadge.textContent = simPaused ? '⏸ 일시정지 · 터치하면 계속' : '🎬 모의주행 중 · 실제 위치 아님 · 터치하면 정지';
+      simBadge.textContent = simPaused ? '⏸ 일시정지 / 터치하면 계속' : '🎬 모의주행 중 / 실제 위치 아님 / 터치하면 정지';
     }
 
     // 도로폭에 따른 모의 속도 (km/h)
@@ -2632,7 +2632,7 @@
       if (dist(lat, lng, activeRouteDest.y, activeRouteDest.x) <= 30) {
         const nm = activeRouteDest.name || '목적지';
         cancelRoute();
-        setBanner('ok', '목적지에 도착했습니다', nm + ' · 경로 안내를 종료합니다', true);
+        setBanner('ok', '목적지에 도착했습니다', nm + ' / 경로 안내를 종료합니다', true);
         showCenterPopup('caution', '목적지 도착', nm, true);
         return;
       }
@@ -2708,15 +2708,15 @@
         const top = hazards[0];
 
         if (top && (top.cls === 'danger' || top.cls === 'warn')) {
-          const sub = `${destItem.name} · ${distKm}km · 약 ${mins}분 (주의 구간 ${hazards.length}곳)`;
-          setBanner(top.cls, `출동경로 · ${top.title}`, sub, true);
-          showCenterPopup(top.cls, `출동경로 · ${top.title}`, sub, true);
+          const sub = `${destItem.name} / ${distKm}km / 약 ${mins}분 / 주의 구간 ${hazards.length}곳`;
+          setBanner(top.cls, top.title, sub, true);
+          showCenterPopup(top.cls, '출동경로상 주의사항', `<b style="font-size:16px">${top.title}</b><br>${sub}`, true);
           onAlertTrigger(top.cls, top.title, `route_${top.rn}_${top.distFromStart}`);
         } else {
           setBanner(
             'caution',
-            `출동경로 · ${distKm}km · 약 ${mins}분`,
-            `${destItem.name} · 경로 위 주의 구간 ${hazards.length}곳 표시됨`,
+            `출동경로 / ${distKm}km / 약 ${mins}분`,
+            `${destItem.name} / 경로 위 주의 구간 ${hazards.length}곳 표시됨`,
             true
           );
         }
@@ -2761,7 +2761,7 @@
         const msg = d <= 50
           ? '📍 근접 로드뷰 (현장 실황 우선 확인)'
           : `⚠️ 약 ${d}m 이격 촬영 (참고용)`;
-        noticeEl.textContent = alley ? `${msg} · ⚠️ 골목 인접 · 실제 여건과 다를 수 있음` : msg;
+        noticeEl.textContent = alley ? `${msg} / ⚠️ 골목 인접 / 실제 여건과 다를 수 있음` : msg;
         noticeEl.className = (d > 50 || alley) ? 'warn' : '';
       }
 
@@ -2930,7 +2930,7 @@
         pos(b.hhldCnt) ? '세대 ' + pos(b.hhldCnt) : '',
         pos(b.fmlyCnt) ? '가구 ' + pos(b.fmlyCnt) : '',
         pos(b.hoCnt) ? '호 ' + pos(b.hoCnt) : ''
-      ], ' · ');
+      ], ' / ');
 
       function row(parent, k, v) {
         if (!v) return;
