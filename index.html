@@ -812,6 +812,16 @@
       popupTimer = setTimeout(hideCenterPopup, POPUP_HOLD_MS);
     }
 
+    // 출동경로 요약 팝업: 같은 목적지는 최대 2번까지만
+    let sumKey = '', sumCnt = 0;
+    function canShowSummary(d) {
+      const k = d ? (d.x + ',' + d.y) : '';
+      if (k !== sumKey) { sumKey = k; sumCnt = 0; }
+      if (sumCnt >= 2) return false;
+      sumCnt++;
+      return true;
+    }
+
     function hideCenterPopup() {
       clearTimeout(popupTimer);
       clearTimeout(popupFadeTimer);
@@ -1531,9 +1541,9 @@
       const tooNarrow = a <= 0 || best.bOut - v.width <= 0;
       let cls, verdict;
       if (tooNarrow) { cls = 'danger'; verdict = '도로폭이 전폭보다 좁음'; }
-      else if (margin < 0) { cls = 'danger'; verdict = '협소 구간'; }
-      else if (margin < CORNER_TIGHT_M) { cls = 'warn'; verdict = '주의 구간'; }
-      else { cls = 'caution'; verdict = '여유 구간'; }
+      else if (margin < 0) { cls = 'danger'; verdict = '협소 회전 구간'; }
+      else if (margin < CORNER_TIGHT_M) { cls = 'warn'; verdict = '주의 회전 구간'; }
+      else { cls = 'caution'; verdict = '여유 회전 구간'; }
       return { cls, verdict, limit: best.limit, deg: best.deg };
     }
 
@@ -2255,8 +2265,6 @@
             const sgIn = findSeg(a, dirIn), sgOut = findSeg(c, dirOut);
             if (!sgIn && !sgOut) continue;
             const inB = sgIn ? sgIn.bt : ASSUMED_WIDE_M, outB = sgOut ? sgOut.bt : ASSUMED_WIDE_M;
-            const inTxt = sgIn ? `${inB.toFixed(1)}m` : `4m 초과(${ASSUMED_WIDE_M}m 가정)`;
-            const outTxt = sgOut ? `${outB.toFixed(1)}m` : `4m 초과(${ASSUMED_WIDE_M}m 가정)`;
             const dAt = Math.round(b.cumDist);
             if (hazards.some(h => h.kind === 'spot' && Math.abs(h.distFromStart - dAt) <= 30)) continue;
 
@@ -2267,7 +2275,7 @@
             const hairpin = turn >= 150 && Math.min(inB, outB) <= 4;
             if (hairpin) {
               ev.cls = ['mid', 'large', 'ladder'].includes(vKey) ? 'danger' : 'warn';
-              ev.verdict = '급커브 (되돌아 꺾임)';
+              ev.verdict = ev.cls === 'danger' ? '협소 회전 구간' : '주의 회전 구간';
               ev.limit = null;
             }
             if (ev.cls === 'danger' || ev.cls === 'warn') {
@@ -2282,7 +2290,7 @@
                 rn: rnName,
                 bt: Math.min(inB, outB),
                 title: `${typeTxt} / ${ev.verdict}`,
-                sub: `${rnName} / ${inTxt} → ${outTxt} / ${vName} 축간거리 ${fmtMm(v.wheelbaseMm)}m${ev.limit > 0 ? ` / 한계 ${ev.limit.toFixed(2)}m` : ''}`,
+                sub: `${rnName}`,
                 badge: `${fmtDist(b.cumDist)} / ${typeTxt}`
               });
             }
@@ -2382,7 +2390,7 @@
       if (top && (top.cls === 'danger' || top.cls === 'warn')) {
         const sub = `${activeRouteDest.name} / 출동경로 내 주의 구간 ${hazards.length}곳${selectedVehicleKey ? '' : ' / 최대 차량 기준'}`;
         setBanner(top.cls, top.title, sub, true);
-        showCenterPopup(top.cls, '출동경로상 주의사항', `<b style="font-size:16px">${top.title}</b><br>${sub}`, true);
+        if (canShowSummary(activeRouteDest)) showCenterPopup(top.cls, '출동경로상 주의사항', `<b style="font-size:16px">${top.title}</b><br>${sub}`, true);
         onAlertTrigger(top.cls, top.title, `route_${top.rn}_${top.distFromStart}`);
       } else {
         setBanner(
@@ -2718,7 +2726,7 @@
         if (top && (top.cls === 'danger' || top.cls === 'warn')) {
           const sub = `${destItem.name} / ${distKm}km / 약 ${mins}분 / 주의 구간 ${hazards.length}곳${selectedVehicleKey ? '' : ' / 최대 차량 기준'}`;
           setBanner(top.cls, top.title, sub, true);
-          showCenterPopup(top.cls, '출동경로상 주의사항', `<b style="font-size:16px">${top.title}</b><br>${sub}`, true);
+          if (!isReroute && canShowSummary(destItem)) showCenterPopup(top.cls, '출동경로상 주의사항', `<b style="font-size:16px">${top.title}</b><br>${sub}`, true);
           onAlertTrigger(top.cls, top.title, `route_${top.rn}_${top.distFromStart}`);
         } else {
           setBanner(
