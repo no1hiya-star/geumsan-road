@@ -864,9 +864,13 @@
       });
       setTimeout(() => { if (map) map.relayout(); }, 150);
       infoWin = new UprightInfo();
-      kakao.maps.event.addListener(map, 'idle', () => { updateVisible(); updateFacilities(); });
-      bindRouteMapEvents();
-      kakao.maps.event.addListener(map, 'dragstart', () => setTrackMode('none'));
+          let lastIdleAt = 0;
+      kakao.maps.event.addListener(map, 'idle', () => {
+        const now = Date.now();
+        if (simActive && now - lastIdleAt < 1500) return;   // 모의주행 중에는 1.5초에 한 번만
+        lastIdleAt = now;
+        updateVisible(); updateFacilities();
+      });
 
       if (saved) {
         placeOrMoveTruck(startPos.lat, startPos.lng, 30, false);
@@ -2258,7 +2262,7 @@
 
     // 1초에 한 번 뚝뚝 움직이던 것을 화면 프레임마다 부드럽게 움직이도록 바꿈.
     // 무거운 경고 판정(onPosition)은 예전처럼 1초에 한 번만 돌리고, 차 아이콘·지도 이동만 매 프레임 갱신
-    const SIM_VIS_MS = 66;   // 화면 갱신 간격(ms). 떨리면 100으로, 끊기면 40으로
+    const SIM_VIS_MS = 100;   // 화면 갱신 간격(ms). 떨리면 100으로, 끊기면 40으로
     let simRaf = 0, simLastT = 0, simLookT = 0, simHeavyT = 0, simVisT = 0, simRotT = 0, simTv = 40 / 3.6;
     function simEmit(p) {
       onPosition({
