@@ -1345,7 +1345,7 @@
         placeOrMoveTruck(lat, lng, accuracy, firstGpsFix);
         firstGpsFix = false;
         syncMapRotation();
-        if (trackMode !== 'none') map.panTo(new kakao.maps.LatLng(lat, lng));
+        if (trackMode !== 'none' && !pos.__sim) map.panTo(new kakao.maps.LatLng(lat, lng));
       }
       lastFix = { accuracy, speed: spd };
       if (typeof routeTick === 'function') routeTick(lat, lng, spd);
@@ -2269,26 +2269,46 @@
       };
     }
 
-    function simTick() {
-      if (!simActive || simPaused) return;
-      if (!activeRouteData) { simStop(); return; }
-      const total = simCum[simCum.length - 1];
-
-      let target = Infinity;
-      for (let d = 0; d <= SIM_LOOK_M; d += 20) {
-        const q = simPoint(Math.min(total, simS + d));
-        target = Math.min(target, simKmhAt(q.lat, q.lng));
-      }
-      const tv = target / 3.6;
-      simV = tv > simV ? Math.min(tv, simV + SIM_ACCEL) : Math.max(tv, simV - SIM_DECEL);
-      simS = Math.min(total, simS + simV * SIM_MOVE_X);   // 1초마다 이동 (표시 속도 x 배율만큼 움직임)
-
-      const p = simPoint(simS);
+    // 1초에 한 번 뚝뚝 움직이던 것을 화면 프레임마다 부드럽게 움직이도록 바꿈.
+    // 무거운 경고 판정(onPosition)은 예전처럼 1초에 한 번만 돌리고, 차 아이콘·지도 이동만 매 프레임 갱신
+    let simRaf = 0, simLastT = 0, simLookT = 0, simHeavyT = 0, simTv = 40 / 3.6;
+    function simEmit(p) {
       onPosition({
         coords: { latitude: p.lat, longitude: p.lng, accuracy: 5, speed: simV, heading: p.heading },
         timestamp: Date.now(),
         __sim: true
       });
+    }
+    function simFrame(t) {
+      simRaf = 0;
+      if (!simActive) return;
+      simRaf = requestAnimationFrame(simFrame);
+      if (simPaused) { simLastT = t; return; }
+      if (!activeRouteData) { simStop(); return; }
+      const dt = Math.min(0.25, Math.max(0, (t - (simLastT || t)) / 1000));
+      simLastT = t;
+      const total = simCum[simCum.length - 1];
+
+      if (t - simLookT >= 250) {   // 앞쪽 도로폭 조회는 0.25초마다
+        simLookT = t;
+        let target = Infinity;
+        for (let d = 0; d <= SIM_LOOK_M; d += 20) {
+          const q = simPoint(Math.min(total, simS + d));
+          target = Math.min(target, simKmhAt(q.lat, q.lng));
+        }
+        simTv = target / 3.6;
+      }
+      simV = simTv > simV ? Math.min(simTv, simV + SIM_ACCEL * dt) : Math.max(simTv, simV - SIM_DECEL * dt);
+      simS = Math.min(total, simS + simV * SIM_MOVE_X * dt);
+
+      const p = simPoint(simS);
+      if (t - simHeavyT >= 1000) { simHeavyT = t; simEmit(p); }   // 경고 판정·속도 표시 (1초마다)
+      if (map) {   // 차 아이콘·지도 중심은 매 프레임
+        curHeading = curHeading === null ? p.heading : blendAngle(curHeading, p.heading, 1 - Math.exp(-dt * 4));
+        placeOrMoveTruck(p.lat, p.lng, 5, false);
+        if (trackMode !== 'none') map.setCenter(new kakao.maps.LatLng(p.lat, p.lng));
+        syncMapRotation();
+      }
       if (simActive && simS >= total) simStop();
     }
 
@@ -2318,15 +2338,16 @@
       simBadgeText(); simBadge.style.display = 'block';
       ensureAudioCtx();   // 버튼 터치로 경고음 잠금 해제
       routeWarned = new Set();
-      simTick();
+      simLastT = 0; simLookT = 0; simTv = simV; simHeavyT = performance.now();
+      simEmit(simPoint(simS));
       routeFollowNow();
-      simTimer = setInterval(simTick, 1000);
+      simRaf = requestAnimationFrame(simFrame);
     }
 
     function simStop() {
       if (!simActive) return;
       simActive = false; simPaused = false;
-      clearInterval(simTimer); simTimer = null;
+      if (simRaf) { cancelAnimationFrame(simRaf); simRaf = 0; }
       simPath = null; simCum = null;
       lastPos = simPrevPos; simPrevPos = null;   // 실제 위치로 복귀 (다음 GPS 수신 때 갱신)
       trail.length = 0; prevFix = null; curHeading = null;
