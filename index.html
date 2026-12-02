@@ -2218,7 +2218,7 @@
     // ===== 모의주행: 출동경로를 따라 가짜 GPS를 흘려보내 경고가 뜨는 모습을 시연 =====
     const SIM_KMH = { narrow: 20, mid: 30, wide: 50, unknown: 40 }; // 4m 이하 / 4~6m / 6m 초과 / 도로 정보 없음
     const SIM_MID_MAX_BT = 6;     // 이 폭(m) 이하의 4m 초과 도로는 mid 속도
-    const SIM_MOVE_X = 1.5;       // 화면에서 차가 움직이는 빠르기 배율 (표시 속도·경고 기준 속도는 그대로)
+    const SIM_MOVE_X = 2.5;       // 화면에서 차가 움직이는 빠르기 배율 (표시 속도·경고 기준 속도는 그대로)
     const SIM_LOOK_M = 90;        // 앞쪽 이 거리 안에서 가장 느린 구간에 맞춰 미리 감속
     const SIM_ACCEL = 2, SIM_DECEL = 3;  // 가속·감속 (m/s²)
     const SIM_PRE_ROLL_M = 500;   // 경로에 위험·경계 구간이 있으면 그 첫 구간 500m 전부터 시작 (0이면 처음부터)
@@ -2271,7 +2271,8 @@
 
     // 1초에 한 번 뚝뚝 움직이던 것을 화면 프레임마다 부드럽게 움직이도록 바꿈.
     // 무거운 경고 판정(onPosition)은 예전처럼 1초에 한 번만 돌리고, 차 아이콘·지도 이동만 매 프레임 갱신
-    let simRaf = 0, simLastT = 0, simLookT = 0, simHeavyT = 0, simTv = 40 / 3.6;
+    const SIM_VIS_MS = 66;   // 화면 갱신 간격(ms). 떨리면 100으로, 끊기면 40으로
+    let simRaf = 0, simLastT = 0, simLookT = 0, simHeavyT = 0, simVisT = 0, simRotT = 0, simTv = 40 / 3.6;
     function simEmit(p) {
       onPosition({
         coords: { latitude: p.lat, longitude: p.lng, accuracy: 5, speed: simV, heading: p.heading },
@@ -2303,11 +2304,17 @@
 
       const p = simPoint(simS);
       if (t - simHeavyT >= 1000) { simHeavyT = t; simEmit(p); }   // 경고 판정·속도 표시 (1초마다)
-      if (map) {   // 차 아이콘·지도 중심은 매 프레임
-        curHeading = curHeading === null ? p.heading : blendAngle(curHeading, p.heading, 1 - Math.exp(-dt * 4));
-        placeOrMoveTruck(p.lat, p.lng, 5, false);
-        if (trackMode !== 'none') map.setCenter(new kakao.maps.LatLng(p.lat, p.lng));
-        syncMapRotation();
+      if (map && gpsOverlay && t - simVisT >= SIM_VIS_MS) {   // 차 아이콘·지도 중심은 약 15회/초 (너무 잦으면 화면이 떨림)
+        simVisT = t;
+        const ll = new kakao.maps.LatLng(p.lat, p.lng);
+        gpsOverlay.setPosition(ll);   // 정확도 원은 1초 갱신(onPosition)에 맡김: 매번 다시 그리면 버벅임
+        if (trackMode !== 'none') map.setCenter(ll);
+        if (t - simRotT >= 250) {   // 회전은 0.25초마다, 천천히
+          simRotT = t;
+          curHeading = curHeading === null ? p.heading : blendAngle(curHeading, p.heading, 0.15);
+          updateTruckIcon();
+          syncMapRotation();
+        }
       }
       if (simActive && simS >= total) simStop();
     }
