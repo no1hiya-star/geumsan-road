@@ -58,6 +58,18 @@
     }
     #bar button.on { background: #2563eb; color: #fff; border-color: #2563eb; }
     #vehicleSelect { font-weight: 700; color: #0f172a; border-color: #94a3b8; }
+    #briefBtn { flex: 0 0 auto; white-space: nowrap; }
+    #vehBtn { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; font-weight: 700; color: #0f172a; border-color: #94a3b8; text-align: left; white-space: nowrap; overflow: hidden; }
+    #vehBtn img { height: 28px; width: auto; flex: 0 0 auto; }
+    #vehBtn .vtxt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    #vehBtn .varrow { flex: 0 0 auto; color: #64748b; }
+    #vehPanel { display: none; position: fixed; left: 8px; right: 8px; z-index: 1160; max-width: 420px; max-height: 70vh; overflow-y: auto; background: #fff; border: 1px solid #94a3b8; border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.35); padding: 6px; }
+    #vehPanel.open { display: block; }
+    .veh-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 10px; border: 0; border-radius: 8px; background: #fff; text-align: left; cursor: pointer; font-size: 16px; font-weight: 700; color: #0f172a; }
+    .veh-item:active, .veh-item.sel { background: #dbeafe; }
+    .veh-item img { width: 72px; height: 42px; flex: 0 0 auto; object-fit: contain; }
+    .veh-item .vnone { width: 72px; text-align: center; font-size: 26px; flex: 0 0 auto; }
+    .veh-item small { display: block; font-size: 12px; font-weight: 400; color: #64748b; margin-top: 2px; }
     #legend {
       position: fixed; right: 8px; bottom: 150px; z-index: 1050;
       box-sizing: border-box; width: auto;
@@ -519,7 +531,8 @@
     <select id="vehicleSelect" aria-label="소방차 차종 선택">
       <option value="">🚒 차종 미선택</option>
     </select>
-    <div id="routeBar" style="display:none;gap:8px;width:100%"><button id="goBtn" type="button" style="flex:1">▶ 바로안내</button><button id="simBtn" type="button" style="flex:1">🎬 모의주행</button><button id="briefBtn" type="button" style="flex:1">📋 브리핑</button><button id="cancelRouteBtn" type="button" style="flex:1">✕ 경로취소</button></div>
+    <button id="briefBtn" type="button" style="display:none">📋 브리핑</button>
+    <div id="routeBar" style="display:none;gap:8px;width:100%"><button id="goBtn" type="button" style="flex:1">▶ 바로안내</button><button id="simBtn" type="button" style="flex:1">🎬 모의주행</button><button id="cancelRouteBtn" type="button" style="flex:1">✕ 경로취소</button></div>
     <button id="followBtn" type="button" aria-label="내 위치 따라가기 모드">🎯 내 위치 따라가기</button>
     <button id="northBtn" type="button" aria-label="지도 북쪽 고정 모드">🧭 북쪽 고정</button>
     <button id="satBtn" type="button" aria-label="위성지도 전환">🛰️ 위성지도</button>
@@ -597,6 +610,78 @@
       }
     })();
     let selectedVehicleKey = '';
+    const VEH_DIR = './vehicles/';
+    const VEH_ICON = { carf: 'veh_cafs', amb: 'veh_command', small: 'veh_small', mid: 'veh_medium', large: 'veh_large', ladder: 'veh_aerial' };
+    // 기본 선택 칸은 숨기고(값 저장용), 차종 그림이 보이는 목록으로 대신 보여줌
+    (function buildVehPicker() {
+      const sel = document.getElementById('vehicleSelect');
+      sel.style.display = 'none';
+      const btn = document.createElement('button');
+      btn.id = 'vehBtn'; btn.type = 'button'; btn.setAttribute('aria-label', '소방차 차종 선택');
+      sel.parentNode.insertBefore(btn, sel.nextSibling);
+      const panel = document.createElement('div');
+      panel.id = 'vehPanel';
+      document.body.appendChild(panel);
+
+      function mkImg(k) {
+        const im = document.createElement('img');
+        im.src = VEH_DIR + VEH_ICON[k] + '.png'; im.alt = ''; im.draggable = false;
+        return im;
+      }
+      function paintBtn() {
+        btn.textContent = '';
+        const k = sel.value;
+        if (k && VEHICLES[k]) {
+          btn.appendChild(mkImg(k));
+          const t = document.createElement('span'); t.className = 'vtxt';
+          t.textContent = VEHICLES[k].name + ' (전폭 ' + fmtMm(VEHICLES[k].widthMm) + 'm)';
+          btn.appendChild(t);
+        } else {
+          const t = document.createElement('span'); t.className = 'vtxt'; t.textContent = '🚒 차종 미선택';
+          btn.appendChild(t);
+        }
+        const a = document.createElement('span'); a.className = 'varrow'; a.textContent = '▾';
+        btn.appendChild(a);
+      }
+      function choose(k) {
+        sel.value = k;
+        sel.dispatchEvent(new Event('change'));
+        paintBtn(); closePanel();
+      }
+      function paintPanel() {
+        panel.textContent = '';
+        const none = document.createElement('button');
+        none.type = 'button'; none.className = 'veh-item' + (sel.value === '' ? ' sel' : '');
+        const nv = document.createElement('span'); nv.className = 'vnone'; nv.textContent = '🚒';
+        const nt = document.createElement('span'); nt.textContent = '차종 미선택';
+        none.appendChild(nv); none.appendChild(nt);
+        none.onclick = () => choose('');
+        panel.appendChild(none);
+        for (const k in VEHICLES) {
+          const it = document.createElement('button');
+          it.type = 'button'; it.className = 'veh-item' + (sel.value === k ? ' sel' : '');
+          it.appendChild(mkImg(k));
+          const tx = document.createElement('span');
+          tx.textContent = VEHICLES[k].name;
+          const sm = document.createElement('small');
+          sm.textContent = '전폭 ' + fmtMm(VEHICLES[k].widthMm) + 'm · 축간거리 ' + fmtMm(VEHICLES[k].wheelbaseMm) + 'm';
+          tx.appendChild(sm);
+          it.appendChild(tx);
+          it.onclick = () => choose(k);
+          panel.appendChild(it);
+        }
+      }
+      function openPanel() {
+        paintPanel();
+        const bar = document.getElementById('bar');
+        panel.style.bottom = (bar.offsetHeight + 6) + 'px';
+        panel.classList.add('open');
+      }
+      function closePanel() { panel.classList.remove('open'); }
+      btn.addEventListener('click', ev => { ev.stopPropagation(); panel.classList.contains('open') ? closePanel() : openPanel(); });
+      document.addEventListener('click', ev => { if (!panel.contains(ev.target) && ev.target !== btn) closePanel(); });
+      paintBtn();
+    })();
 
     // 도로 폭 단계: 위험 2m 이하 / 경계 3m 이하 / 관심 4m 이하
     const TIERS = {
@@ -892,12 +977,12 @@
 
       if (location.protocol.startsWith('http')) {
         Promise.all([
-          fetch(NN_DIR + 'index.json').then(r => r.ok ? r.json() : null),
+          fetch(CN_DIR + 'index.json').then(r => r.ok ? r.json() : null),
           fetch(CB_DIR + 'index_cb.json').then(r => r.ok ? r.json() : null).catch(() => null)
         ]).then(([j, cbj]) => {
           if (!j) { setBanner('danger', '도로 데이터 목록을 못 받았어요', '인터넷 연결을 확인해 주세요', true); return; }
           tileIndex = j;
-          nnKeys = new Set(Object.keys(j.tiles || {}));
+          cnKeys = new Set(Object.keys(j.tiles || {}));
           if (cbj && cbj.tiles) Object.keys(cbj.tiles).forEach(k => { cbKeys.add(k); if (!tileIndex.tiles[k]) tileIndex.tiles[k] = cbj.tiles[k]; });
           updateVisible();
           if (lastPos) {
@@ -913,7 +998,7 @@
     // ===== 4m 초과 도로 데이터 불러오기 (chungnam_all.geojson - 분할 처리) =====
     let wideLoaded = false;
     function loadWideRoads(url, isCb) {
-      fetch(url || (NN_DIR + 'chungnam_all.geojson')).then(r => r.ok ? r.json() : null).then(gj => {
+      fetch(url || (CN_DIR + 'chungnam_all.geojson')).then(r => r.ok ? r.json() : null).then(gj => {
         if (!gj || !Array.isArray(gj.features)) return;
         const feats = gj.features;
         let idx = 0;
@@ -987,10 +1072,10 @@
 
     // ===== 지역별 타일 불러오기 =====
     const TILE = 0.2, TILE_EDGE = 0.03;
-    const NN_DIR = './chungnam/';   // 충남 도로 데이터 폴더 (index.json, t_*.json, chungnam_all.geojson)
+    const CN_DIR = './chungnam/';   // 충남 도로 데이터 폴더 (index.json, t_*.json, chungnam_all.geojson)
     const CB_DIR = './chungbuk/';   // 충북 데이터 폴더 (폴더 이름을 바꾸면 여기도 똑같이 바꾸세요)
     let tileIndex = null;
-    let nnKeys = new Set();        // 충남 타일(t_*.json) 목록
+    let cnKeys = new Set();        // 충남 타일(t_*.json) 목록
     const cbKeys = new Set();      // 충북 타일(cb_*.json) 목록
     let lastFix = { accuracy: 0, speed: null };
     const tileState = new Map();
@@ -1010,7 +1095,7 @@
       tileState.set(key, 'loading');
       try {
         const files = [];
-        if (nnKeys.has(key)) files.push(NN_DIR + 't_' + key + '.json');
+        if (cnKeys.has(key)) files.push(CN_DIR + 't_' + key + '.json');
         if (cbKeys.has(key)) files.push(CB_DIR + 'cb_' + key + '.json');
         for (const url of files) {
           const res = await fetch(url);
@@ -1847,7 +1932,7 @@
       const ll = destMarker.getPosition();
 
       const box = document.createElement('div');
-      box.style.cssText = 'position:relative;padding:8px 10px;font-size:12px;line-height:1.4;width:230px;box-sizing:border-box;word-break:keep-all;';
+      box.style.cssText = 'position:relative;text-align:center;padding:8px 10px;font-size:12px;line-height:1.4;width:230px;box-sizing:border-box;word-break:keep-all;';
 
       const b = document.createElement('b');
       b.textContent = it.name;
@@ -2230,6 +2315,7 @@
     }
     function routeStartUi() {
       routeBarEl.style.display = 'flex';
+      document.getElementById('briefBtn').style.display = '';
       document.getElementById('goBtn').classList.remove('on');
       routeUserTouched = false; routeUiAt = Date.now(); routeWarned = new Set(); offSince = 0;
       scheduleRouteFollow();
@@ -2240,6 +2326,7 @@
       if (typeof window.closeBrief === 'function') window.closeBrief();
       clearRouteOverlay();
       routeBarEl.style.display = 'none';
+      document.getElementById('briefBtn').style.display = 'none';
       document.getElementById('goBtn').classList.remove('on');
       offSince = 0; routeWarned = new Set();
     }
@@ -3059,13 +3146,13 @@
         if (list.length === 1) {
           const b = list[0];
           const use = b.mainPurpsCdNm || b.etcPurps || '용도 정보 없음';
-          const nm = join([b.bldNm, b.dongNm], ' ');
-          const fl = join([pos(b.grndFlrCnt) ? '지상 ' + pos(b.grndFlrCnt) + '층' : '', pos(b.ugrndFlrCnt) ? '지하 ' + pos(b.ugrndFlrCnt) + '층' : ''], ' / ');
-          const l2 = join([fl, pos(b.totArea) ? '연면적 ' + num(b.totArea, '㎡') : ''], ' · ');
+          const nm = join([b.bldNm, b.dongNm], ' ').trim();
+          const fl = join([pos(b.grndFlrCnt) ? '지상 ' + pos(b.grndFlrCnt) + '층' : '', pos(b.ugrndFlrCnt) ? '지하 ' + pos(b.ugrndFlrCnt) + '층' : ''], ', ');
+          const l2 = join([fl, pos(b.totArea) ? '연면적 ' + num(b.totArea, '㎡') : ''], ' / ');
           let hh = pos(b.hhldCnt) ? pos(b.hhldCnt) + '세대' : (pos(b.hoCnt) ? pos(b.hoCnt) + '호' : '');
-          if (hh && rc && pos(rc.hhldCnt) > pos(b.hhldCnt)) hh = '이 동 ' + hh + ' / 단지 ' + pos(rc.hhldCnt) + '세대';
-          const l3 = join([b.strctCdNm ? '구조 · ' + b.strctCdNm : '', hh], ' · ');
-          return { title: '건물 · ' + use + (nm ? ' (' + nm + ')' : ''), lines: [l2, l3].filter(Boolean) };
+          if (hh && rc && pos(rc.hhldCnt) > pos(b.hhldCnt)) hh = '이 동 ' + hh + ', 단지 ' + pos(rc.hhldCnt) + '세대';
+          const l3 = join([b.strctCdNm ? '구조 ' + b.strctCdNm : '', hh], ' / ');
+          return { title: '건물 / ' + use + (nm ? ' (' + nm + ')' : ''), lines: [l2, l3].filter(Boolean) };
         }
         const u = mode(list.map(b => b.mainPurpsCdNm || b.etcPurps));
         const st = mode(list.map(b => b.strctCdNm));
@@ -3074,10 +3161,10 @@
         const recapArea = rc && pos(rc.totArea), recapHh = rc && pos(rc.hhldCnt);
         const sumArea = recapArea || list.reduce((a, b) => a + pos(b.totArea), 0);
         const sumHh = recapHh || list.reduce((a, b) => a + pos(b.hhldCnt), 0);
-        const fl = join([maxG ? '최고 지상 ' + maxG + '층' : '', maxU ? '지하 ' + maxU + '층' : ''], ' / ');
-        const l2 = join([fl, sumArea ? '연면적 합계 ' + num(sumArea, '㎡') : ''], ' · ');
-        const l3 = join([st.top ? '구조 · ' + st.top + (st.more ? ' 외' : '') : '', sumHh ? (recapHh ? '단지 ' : '합계 ') + sumHh.toLocaleString('ko-KR') + '세대' : ''], ' · ');
-        return { title: '건물 (요약) · ' + (u.top || '용도 정보 없음') + (u.more ? ' 외 다수' : '') + ' ' + list.length + '개 동', lines: [l2, l3].filter(Boolean) };
+        const fl = join([maxG ? '최고 지상 ' + maxG + '층' : '', maxU ? '지하 ' + maxU + '층' : ''], ', ');
+        const l2 = join([fl, sumArea ? '연면적 합계 ' + num(sumArea, '㎡') : ''], ' / ');
+        const l3 = join([st.top ? '구조 ' + st.top + (st.more ? ' 외' : '') : '', sumHh ? (recapHh ? '단지 ' : '합계 ') + sumHh.toLocaleString('ko-KR') + '세대' : ''], ' / ');
+        return { title: '건물 (요약) / ' + (u.top || '용도 정보 없음') + (u.more ? ' 외 다수' : '') + ' ' + list.length + '개 동', lines: [l2, l3].filter(Boolean) };
       };
     })();
 
@@ -3155,7 +3242,7 @@
         // 1. 출동 경로
         let c = card('1. 출동 경로');
         row(c, dest.name || '목적지', 'brief-strong');
-        row(c, '총 ' + fmtDist(Number(data.distance || 0)) + ' · 약 ' + Math.max(1, Math.round(Number(data.duration || 0) / 60)) + '분');
+        row(c, '총 ' + fmtDist(Number(data.distance || 0)) + ' / 약 ' + Math.max(1, Math.round(Number(data.duration || 0) / 60)) + '분');
 
         // 2. 좁은 도로 구간
         const hz = activeRouteHazards || [];
@@ -3165,8 +3252,8 @@
         } else {
           const cnt = { danger: 0, warn: 0, caution: 0 };
           hz.forEach(x => { if (cnt[x.cls] !== undefined) cnt[x.cls]++; });
-          row(c, '총 ' + hz.length + '곳 · ' + ['danger', 'warn', 'caution'].filter(k => cnt[k]).map(k => TIERS[k].name + ' ' + cnt[k]).join(' · '), 'brief-strong');
-          hz.slice(0, 12).forEach(x => row(c, (MARK[x.cls] || '') + ' ' + fmtDist(x.distFromStart) + ' · ' + x.title));
+          row(c, '총 ' + hz.length + '곳 / ' + ['danger', 'warn', 'caution'].filter(k => cnt[k]).map(k => TIERS[k].name + ' ' + cnt[k]).join(', '), 'brief-strong');
+          hz.slice(0, 12).forEach(x => row(c, (MARK[x.cls] || '') + ' ' + fmtDist(x.distFromStart) + ' / ' + String(x.title).replace(/ · /g, ' / ')));
           if (hz.length > 12) row(c, '외 ' + (hz.length - 12) + '곳', 'brief-note');
         }
 
@@ -3216,8 +3303,8 @@
           } else {
             picks.forEach((x, i) => {
               const dir = DIRS[Math.round(bearing(dlat, dlng, x.o.lat, x.o.lng) / 45) % 8];
-              const addr = x.o.props.address_road || x.o.props.address_jibun || x.o.props.name || '';
-              row(fc, NUMS[i] + ' ' + x.o.label + ' · ' + dir + ' ' + fmtDist(x.d) + (addr ? ' · ' + addr : ''));
+              const addr = (x.o.props.address_road || x.o.props.address_jibun || x.o.props.name || '').replace(/^(서울특별시|부산광역시|대구광역시|인천광역시|광주광역시|대전광역시|울산광역시|세종특별자치시|경기도|강원특별자치도|강원도|충청북도|충청남도|전북특별자치도|전라북도|전라남도|경상북도|경상남도|제주특별자치도)\s*/, '');
+              row(fc, NUMS[i] + ' ' + x.o.label + ' / ' + dir + ' ' + fmtDist(x.d) + (addr ? ' / ' + addr : '')).style.letterSpacing = '-0.04em';
             });
           }
           row(fc, '목적지 기준 방위·직선거리 (담·건물에 막히면 실제 거리는 더 깁니다)', 'brief-note');
