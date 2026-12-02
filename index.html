@@ -2660,12 +2660,14 @@
         showCenterPopup('caution', '목적지 도착', nm, true);
         return;
       }
+      // 경고 거리: 기본 150m, 빠를수록 늘려서 약 10초 전에 알림 (최대 350m)
+      const warnD = Math.max(150, Math.min(350, (isFinite(spd) ? spd : 0) * 10));
       for (const hz of activeRouteHazards) {
         if (hz.cls !== 'danger' && hz.cls !== 'warn') continue;
-        const key = hz.rn + '_' + hz.distFromStart;
+        const key = hz.kind + '_' + hz.rn + '_' + hz.distFromStart;
         if (routeWarned.has(key)) continue;
         const d = dist(lat, lng, hz.lat, hz.lng);
-        if (d <= 150) {
+        if (d <= warnD) {
           routeWarned.add(key);
           showCenterPopup(hz.cls, '전방 ' + fmtDist(Math.round(d / 10) * 10) + ' ' + hz.title, '출동경로 위 주의 구간', true);
           onAlertTrigger(hz.cls, hz.title, 'near_' + key);
