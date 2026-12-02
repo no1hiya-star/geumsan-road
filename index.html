@@ -59,16 +59,16 @@
     #bar button.on { background: #2563eb; color: #fff; border-color: #2563eb; }
     #vehicleSelect { font-weight: 700; color: #0f172a; border-color: #94a3b8; }
     #briefBtn { flex: 0 0 auto; white-space: nowrap; }
-    #vehBtn { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; font-weight: 700; color: #0f172a; border-color: #94a3b8; text-align: left; white-space: nowrap; overflow: hidden; }
-    #vehBtn img { height: 28px; width: auto; flex: 0 0 auto; }
+    #vehBtn { flex: 1 1 60%; min-width: 0; display: flex; align-items: center; gap: 8px; font-weight: 700; color: #0f172a; border-color: #94a3b8; text-align: left; white-space: nowrap; overflow: hidden; }
+    #vehBtn img { height: 22px; width: auto; flex: 0 0 auto; }
     #vehBtn .vtxt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     #vehBtn .varrow { flex: 0 0 auto; color: #64748b; }
     #vehPanel { display: none; position: fixed; left: 8px; right: 8px; z-index: 1160; max-width: 420px; max-height: 70vh; overflow-y: auto; background: #fff; border: 1px solid #94a3b8; border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.35); padding: 6px; }
     #vehPanel.open { display: block; }
-    .veh-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 10px; border: 0; border-radius: 8px; background: #fff; text-align: left; cursor: pointer; font-size: 16px; font-weight: 700; color: #0f172a; }
+    .veh-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 4px 10px; border: 0; border-radius: 8px; background: #fff; text-align: left; cursor: pointer; font-size: 16px; font-weight: 700; color: #0f172a; }
     .veh-item:active, .veh-item.sel { background: #dbeafe; }
-    .veh-item img { width: 72px; height: 42px; flex: 0 0 auto; object-fit: contain; }
-    .veh-item .vnone { width: 72px; text-align: center; font-size: 26px; flex: 0 0 auto; }
+    .veh-item img { width: 44px; height: 26px; flex: 0 0 auto; object-fit: contain; }
+    .veh-item .vnone { width: 44px; text-align: center; font-size: 18px; flex: 0 0 auto; }
     .veh-item small { display: block; font-size: 12px; font-weight: 400; color: #64748b; margin-top: 2px; }
     #legend {
       position: fixed; right: 8px; bottom: 150px; z-index: 1050;
@@ -168,7 +168,7 @@
     /* ===== 지도가 돌아가도 똑바로 서 있는 정보창 ===== */
     .uw-frame {
       position: relative; display: inline-block; min-width: 120px; max-width: min(320px, 82vw);
-      padding-right: 30px; background: #fff; border: 1px solid #94a3b8; border-radius: 8px;
+      padding: 0 30px; background: #fff; border: 1px solid #94a3b8; border-radius: 8px;
       box-shadow: 0 2px 8px rgba(0,0,0,.3); color: #0f172a;
     }
     .uw-arrow {
