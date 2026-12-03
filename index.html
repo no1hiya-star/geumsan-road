@@ -2701,10 +2701,24 @@
       return { d: best, h: bh };
     }
 
+    // 목적지 근처를 먼저 스친 경우(블록을 도는 우회로 등)에는 도착으로 보지 않고, 경로 끝이 가까울 때만 도착 처리
+    function routeNearEnd(lat, lng) {
+      const p = activeRouteData && activeRouteData.path;
+      if (!Array.isArray(p) || p.length < 2) return true;
+      let bd = Infinity;
+      for (let i = 0; i < p.length; i++) bd = Math.min(bd, dist(lat, lng, p[i].lat, p[i].lng));
+      let bi = 0;   // 가장 가까운 지점들 중 경로 뒤쪽(나중에 지나는) 지점 기준
+      for (let i = 0; i < p.length; i++) if (dist(lat, lng, p[i].lat, p[i].lng) <= bd + 10) bi = i;
+      let rem = 0;
+      for (let i = bi; i < p.length - 1; i++) rem += dist(p[i].lat, p[i].lng, p[i + 1].lat, p[i + 1].lng);
+      const e = p[p.length - 1];
+      return rem <= 80 + dist(e.lat, e.lng, activeRouteDest.y, activeRouteDest.x);
+    }
+
     function routeTick(lat, lng, spd) {
       if (!activeRouteDest || !activeRouteData || !map) return;
       const now = Date.now();
-      if (dist(lat, lng, activeRouteDest.y, activeRouteDest.x) <= 30) {
+      if (dist(lat, lng, activeRouteDest.y, activeRouteDest.x) <= 30 && routeNearEnd(lat, lng)) {
         const nm = activeRouteDest.name || '목적지';
         cancelRoute();
         setBanner('ok', '목적지에 도착했습니다', nm + ' / 경로 안내를 종료합니다', true);
