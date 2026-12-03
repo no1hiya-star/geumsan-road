@@ -178,7 +178,7 @@
     /* ===== 지도가 돌아가도 똑바로 서 있는 정보창 ===== */
     .uw-frame {
       position: relative; display: inline-block; min-width: 120px; max-width: min(320px, 82vw);
-      padding: 0 30px; background: #fff; border: 1px solid #94a3b8; border-radius: 8px;
+      padding: 0 30px; white-space: normal; background: #fff; border: 1px solid #94a3b8; border-radius: 8px;
       box-shadow: 0 2px 8px rgba(0,0,0,.3); color: #0f172a;
     }
     .uw-arrow {
@@ -2193,6 +2193,7 @@
 
         for (const sg of segs) {
           if (isNaN(sg.bt) || sg.bt > 4) continue;
+          if (/자전거|산책/.test(sg.rn || '')) continue;   // 자전거길·산책로는 차량 경로 경고에서 제외
 
           // 1) 실제 최적경로 선 위(4.5m 이내)인지 확인
           const d = segDist(sg, pt.lat, pt.lng, kx, ky);
@@ -2282,6 +2283,7 @@
             const cands = nearbySegs(pt.lat, pt.lng, ROUTE_ON_PATH_M + 4).concat(nearbyWideSegs(pt.lat, pt.lng, ROUTE_ON_PATH_M + 4));
             for (const sg of cands) {
               if (isNaN(sg.bt)) continue;
+              if (/자전거|산책/.test(sg.rn || '')) continue;
               const d = segDist(sg, pt.lat, pt.lng, kx, ky);
               if (d > ROUTE_ON_PATH_M) continue;
               const sd12 = sg.dir12 !== undefined ? sg.dir12 : bearing(sg.y1, sg.x1, sg.y2, sg.x2);
@@ -2501,7 +2503,7 @@
     // ===== 모의주행: 출동경로를 따라 가짜 GPS를 흘려보내 경고가 뜨는 모습을 시연 =====
     const SIM_KMH = { narrow: 25, mid: 40, wide: 65, unknown: 30 }; // 4m 이하 / 4~6m / 6m 초과 / 도로 정보 없음
     const SIM_MID_MAX_BT = 6;     // 이 폭(m) 이하의 4m 초과 도로는 mid 속도
-    let SIM_MOVE_X = 1.5;       // 화면에서 차가 움직이는 빠르기 배율 (표시 속도·경고 기준 속도는 그대로)
+    let SIM_MOVE_X = 3;       // 화면에서 차가 움직이는 빠르기 배율 (표시 속도·경고 기준 속도는 그대로)
     const SIM_LOOK_M = 90;        // 앞쪽 이 거리 안에서 가장 느린 구간에 맞춰 미리 감속
     const SIM_ACCEL = 2, SIM_DECEL = 3;  // 가속·감속 (m/s²)
     const SIM_PRE_ROLL_M = 0;   // 경로에 위험·경계 구간이 있으면 그 첫 구간 500m 전부터 시작 (0이면 처음부터)
@@ -2525,9 +2527,9 @@
     }, { passive: true }));
     const simXBtn = document.createElement('div');
     simXBtn.style.cssText = 'display:none;position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--banner-height, 70px) + 46px);z-index:1150;padding:5px 12px;border-radius:999px;background:#4c1d95;color:#fff;font:700 13px/1.3 sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer;';
-    const SIM_X_STEPS = [1.5, 3, 4.5];
+    const SIM_X_STEPS = [3, 6, 10];
     let simXi = 0;
-    function simXText() { simXBtn.textContent = '⏩ 배속 x' + Math.round(SIM_X_STEPS[simXi] / 1.5); }
+    function simXText() { simXBtn.textContent = '⏩ 배속 x' + (simXi + 1); }
     simXBtn.addEventListener('click', () => {
       simXi = (simXi + 1) % SIM_X_STEPS.length;
       SIM_MOVE_X = SIM_X_STEPS[simXi];
