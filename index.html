@@ -2052,7 +2052,55 @@
     let activeRouteData = null;
     let activeRouteHazards = [];
 
+    // ===== 경로 위 진행 방향 화살표 (카카오내비처럼) =====
+    const ARROW_PX = 10;          // 화살표 크기(px)
+    const ARROW_PER_SCREEN = 9;   // 화면 대각선에 놓일 화살표 수 (많을수록 촘촘)
+    let routeArrows = [], arrowTimer = null, arrowLastAt = 0;
+    function clearRouteArrows() {
+      clearTimeout(arrowTimer);
+      routeArrows.forEach(o => o.setMap(null));
+      routeArrows = [];
+    }
+    function drawRouteArrows(path) {
+      routeArrows.forEach(o => o.setMap(null));
+      routeArrows = [];
+      if (!map || !Array.isArray(path) || path.length < 2) return;
+      const bd = map.getBounds(), sw = bd.getSouthWest(), ne = bd.getNorthEast();
+      const dLat = (ne.getLat() - sw.getLat()) * 0.3, dLng = (ne.getLng() - sw.getLng()) * 0.3;
+      const minLat = sw.getLat() - dLat, maxLat = ne.getLat() + dLat;
+      const minLng = sw.getLng() - dLng, maxLng = ne.getLng() + dLng;
+      const gap = Math.max(30, dist(sw.getLat(), sw.getLng(), ne.getLat(), ne.getLng()) / ARROW_PER_SCREEN);
+      const hz = (activeRouteHazards || []).slice(0, 6);
+      let next = gap / 2, cum = 0;
+      for (let i = 0; i < path.length - 1 && routeArrows.length < 120; i++) {
+        const a = path[i], b = path[i + 1];
+        const len = dist(a.lat, a.lng, b.lat, b.lng);
+        if (len <= 0.1) continue;
+        while (next <= cum + len && routeArrows.length < 120) {
+          const t = (next - cum) / len;
+          const lat = a.lat + (b.lat - a.lat) * t, lng = a.lng + (b.lng - a.lng) * t;
+          next += gap;
+          if (lat < minLat || lat > maxLat || lng < minLng || lng > maxLng) continue;
+          if (hz.some(h => dist(lat, lng, h.lat, h.lng) < 25)) continue;   // 위험 마커 근처는 비움
+          const el = document.createElement('div');
+          el.style.cssText = 'width:' + ARROW_PX + 'px;height:' + ARROW_PX + 'px;pointer-events:none;transform:rotate(' + Math.round(bearing(a.lat, a.lng, b.lat, b.lng)) + 'deg);';
+          el.innerHTML = '<svg viewBox="0 0 10 10" width="' + ARROW_PX + '" height="' + ARROW_PX + '"><path d="M2 7 L5 2.5 L8 7" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+          const ov = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(lat, lng), xAnchor: 0.5, yAnchor: 0.5, zIndex: 9, content: el });
+          ov.setMap(map);
+          routeArrows.push(ov);
+        }
+        cum += len;
+      }
+    }
+    function scheduleRouteArrows() {
+      if (!activeRouteData) return;
+      clearTimeout(arrowTimer);
+      const wait = simActive ? Math.max(300, 1500 - (Date.now() - arrowLastAt)) : 300;   // 모의주행 중에는 천천히 갱신
+      arrowTimer = setTimeout(() => { arrowLastAt = Date.now(); if (activeRouteData) drawRouteArrows(activeRouteData.path); }, wait);
+    }
+
     function clearRouteOverlay() {
+      clearRouteArrows();
       if (routePolyline) {
         routePolyline.setMap(null);
         routePolyline = null;
@@ -2350,6 +2398,7 @@
         zIndex: 8
       });
       routePolyline.setMap(map);
+      drawRouteArrows(path);
 
       if (fitBounds && kakao.maps.LatLngBounds) {
         const bounds = new kakao.maps.LatLngBounds();
@@ -2633,7 +2682,7 @@
       ['dragstart', 'zoom_start'].forEach(ev => kakao.maps.event.addListener(map, ev, () => {
         if (activeRouteData && Date.now() - routeUiAt > 800) { routeUserTouched = true; clearTimeout(routeFollowTimer); }
       }));
-      kakao.maps.event.addListener(map, 'idle', () => { if (activeRouteData && routeUserTouched) scheduleRouteFollow(); });
+      kakao.maps.event.addListener(map, 'idle', () => { if (activeRouteData && routeUserTouched) scheduleRouteFollow(); scheduleRouteArrows(); });
     }
 
     function distToPath(lat, lng, path) {
