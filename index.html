@@ -1217,9 +1217,8 @@
                 : '';
               infoWin.setContent(`<div style="padding:6px 8px;font-size:12px;white-space:nowrap;">` +
                 `<b style="font-size:14px;">${it.rn || '도로명 없음'}</b><br>도로폭: <b>${isNaN(it.bt) ? '정보 없음' : it.bt + 'm'}</b>${vLine}<br>${it.rbp ? it.rbp + ' <span style="color:#94a3b8;font-size:11px;">(도로기점주소)</span>' : ''}` +
-                `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:4px;">` +
-                `<span style="color:#64748b;font-size:11px;">※ 공공데이터 기준,<br>실제와 다를 수 있음</span>` +
-                `<button type="button" onclick="openReportHere()" style="padding:6px 12px;border:1px solid #94a3b8;border-radius:8px;background:#fff;font:700 13px sans-serif;">제보</button></div></div>`);
+                `<div style="margin-top:4px;color:#64748b;font-size:11px;">※ 공공데이터 기준,<br>실제와 다를 수 있음</div>` +
+                `<button type="button" onclick="openReportHere()" style="position:absolute;right:3px;bottom:3px;min-width:28px;height:28px;padding:0 8px;border:0;border-radius:6px;background:#e2e8f0;color:#0f172a;font:700 14px/1 sans-serif;cursor:pointer;">제보</button></div>`);
               window.__rpHere = { rn: it.rn || '이름 없음', lat: ev.latLng.getLat(), lng: ev.latLng.getLng() };
               infoWin.setPosition(ev.latLng);
               infoWin.open(map);
