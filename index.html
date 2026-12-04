@@ -2178,12 +2178,12 @@
         b.style.cssText = 'margin-top:6px;width:100%;padding:9px 0;border:0;border-radius:8px;background:#2563eb;color:#fff;font:700 14px sans-serif;cursor:pointer;';
         b.onclick = ev => {
           ev.stopPropagation();
-          // 중심선에서 옮기는 거리를 9 / 20 / 35 / 50m로 바꿔 가며, 경로 끝이 고속도로 위에서 고른 방향으로 들어오는 점을 찾음
+          // 중심선에서 옮기는 거리를 9 / 30 / 60 / 100 / 140m(양쪽 번갈아)로 바꿔 가며, 경로 끝이 고속도로 위에서 고른 방향으로 들어오는 점을 찾음
           const kk0 = hwKmAt(hw, Number(it.y), Number(it.x));
           const fwd0 = (lane === '상') === data.inc;
           const eh = kk0 ? (Math.atan2(kk0.tx, kk0.ty) * 180 / Math.PI + 360 + (fwd0 ? 0 : 180)) % 360 : null;
-          const cands = [9, 20, 35, 50].map(o => hwLanePoint(data, hw, lane, Number(it.y), Number(it.x), o));
-          // 경로 끝이 고속도로 방향과 맞고, 끝에서 거꾸로 800m 이상 계속 고속도로 위(중심선 70m 안)를 달려야 통과 (옆 일반도로로 들어오는 경로는 제외)
+          const cands = [9, 30, -30, 60, -60, 100, -100, 140, -140].map(o => hwLanePoint(data, hw, lane, Number(it.y), Number(it.x), o));
+          // 경로 끝이 고속도로 방향과 맞고, 끝에서 거꾸로 800m 이상 계속 고속도로 위(중심선 200m 안)를 달려야 통과 (옆 일반도로로 들어오는 경로는 제외)
           const dbg = [];   // 임시 진단: 후보 점마다 통과 여부 이유
           const okFn = path => {
             if (eh === null) return true;
@@ -2194,7 +2194,7 @@
             let acc = 0;
             for (let i = path.length - 1; i > 0; i--) {
               const k = hwKmAt(hw, path[i].lat, path[i].lng);
-              if (!k || k.dist >= 70) { dbg.push('이탈' + Math.round(acc) + 'm/' + (k ? Math.round(k.dist) : '-')); return false; }
+              if (!k || k.dist >= 200) { dbg.push('이탈' + Math.round(acc) + 'm/' + (k ? Math.round(k.dist) : '-')); return false; }
               const kx = 111320 * Math.cos(path[i].lat * Math.PI / 180);
               acc += Math.hypot((path[i].lng - path[i - 1].lng) * kx, (path[i].lat - path[i - 1].lat) * 110540);
               if (acc >= 800) { dbg.push('통과'); return true; }
