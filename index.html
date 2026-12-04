@@ -204,8 +204,8 @@
 
     /* ===== 지도가 돌아가도 똑바로 서 있는 정보창 ===== */
     .uw-frame {
-      position: relative; display: inline-block; min-width: 120px; max-width: min(320px, 82vw);
-      padding: 0 30px; white-space: normal; word-break: keep-all; background: #fff; border: 1px solid #94a3b8; border-radius: 8px;
+      position: relative; display: inline-block; min-width: 120px; max-width: min(420px, 92vw);
+      padding: 0 48px 0 14px; white-space: normal; word-break: keep-all; background: #fff; border: 1px solid #94a3b8; border-radius: 8px;
       box-shadow: 0 2px 8px rgba(0,0,0,.3); color: #0f172a;
     }
     .uw-arrow {
@@ -1216,7 +1216,7 @@
                 ? `<br>여유 폭(${v.name}): <b style="white-space:nowrap">${(it.bt - v.width).toFixed(2)}m</b>`
                 : '';
               infoWin.setContent(`<div style="padding:6px 8px;font-size:12px;">` +
-                `<b>${it.rn || '도로명 없음'}</b><br>도로폭: <b>${isNaN(it.bt) ? '정보 없음' : it.bt + 'm'}</b>${vLine}<br>${it.rbp || ''}` +
+                `<b>${it.rn || '도로명 없음'}</b><br>도로폭: <b>${isNaN(it.bt) ? '정보 없음' : it.bt + 'm'}</b>${vLine}<br>${it.rbp ? it.rbp + ' <span style="color:#94a3b8;font-size:11px;">(도로기점주소)</span>' : ''}` +
                 `<div style="margin-top:4px;color:#64748b;font-size:11px;">※ 공공데이터 기준, 실제와 다를 수 있음</div>` +
                 `<button type="button" onclick="openReportHere()" style="margin-top:6px;padding:6px 12px;border:1px solid #94a3b8;border-radius:8px;background:#fff;font:700 13px sans-serif;">제보</button></div>`);
               window.__rpHere = { rn: it.rn || '이름 없음', lat: ev.latLng.getLat(), lng: ev.latLng.getLng() };
@@ -2421,6 +2421,26 @@
         for (const p of points) { if (p.cumDist <= target) best = p; else break; }
         if (best) { h.lat = best.lat; h.lng = best.lng; }
       }
+      // 급코너 마커는 경로선이 실제로 가장 꺾이는 곳(앞뒤 30m 안)에 맞춤: 6m 구간의 방향 변화가 가장 큰 점, 같은 값이 이어지면 가운데
+      try {
+        const fp = interpolateRoutePoints(path, 3), W = 2;
+        const brg = (a, b) => bearing(a.lat, a.lng, b.lat, b.lng);
+        const tAt = i => (i - W < 0 || i + W >= fp.length) ? 0 : angDiff(brg(fp[i - W], fp[i]), brg(fp[i], fp[i + W]));
+        for (const h of spots) {
+          if (!/급코너/.test(h.title || '')) continue;
+          let lo = -1, hi = -1;
+          for (let i = 0; i < fp.length; i++) if (Math.abs(fp[i].cumDist - h.distFromStart) <= 30) { if (lo < 0) lo = i; hi = i; }
+          if (lo < 0) continue;
+          let best = 0;
+          for (let i = lo; i <= hi; i++) best = Math.max(best, tAt(i));
+          if (best < 20) continue;
+          let f = -1, l = -1;
+          for (let i = lo; i <= hi; i++) if (tAt(i) >= best - 3) { if (f < 0) f = i; l = i; }
+          const m = Math.round((f + l) / 2);
+          h.lat = fp[m].lat; h.lng = fp[m].lng; h.distFromStart = Math.round(fp[m].cumDist);
+          h.badge = `${fmtDist(fp[m].cumDist)} / ${(h.title || '').split(' / ')[0]}<br>${(h.title || '').split(' / ')[1] || ''}`;
+        }
+      } catch (e) { console.warn('회전 마커 위치 보정 오류', e); }
       const out = merged.concat(spots);
       out.sort((a, b) => (RANK[a.cls] - RANK[b.cls]) || (a.distFromStart - b.distFromStart));
       return out;
