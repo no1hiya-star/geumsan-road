@@ -2174,7 +2174,7 @@
         b.type = 'button';
         b.textContent = '🧭 ' + ic.n + ' 거쳐 출동경로';
         b.style.cssText = 'margin-top:6px;width:100%;padding:9px 0;border:0;border-radius:8px;background:#2563eb;color:#fff;font:700 14px sans-serif;cursor:pointer;';
-        b.onclick = ev => { ev.stopPropagation(); const lp = hwLanePoint(data, hw, lane, Number(it.y), Number(it.x)); runRouteGuidance({ name: it.name, x: lp.x, y: lp.y, via: [hwGate(hw, ic), hwViaPoint(data, hw, lane, ic, km)] }); };
+        b.onclick = ev => { ev.stopPropagation(); const lp = hwLanePoint(data, hw, lane, Number(it.y), Number(it.x)); runRouteGuidance({ name: it.name, x: lp.x, y: lp.y, via: [hwGate(hw, ic), hwViaPoint(data, hw, lane, ic, km)], gate: hwGate(hw, ic) }); };
         el.appendChild(b);
       }
     }
@@ -3248,14 +3248,25 @@
           destination: `${destItem.x},${destItem.y}`,
           priority: 'TIME'
         });
-        // 고속도로 진입 IC를 거쳐 가는 경로 (재탐색 때는 이미 지났을 수 있어 경유지를 빼고 탐색)
-        if (!isReroute && Array.isArray(destItem.via) && destItem.via.length) {
-          params.set('waypoints', destItem.via.map(v => `${v.x},${v.y}`).join('|'));
-        }
-        const res = await fetch(`${ROUTE_API_BASE}?${params.toString()}`);
-        const data = await res.json();
-        if (!res.ok || !data || data.ok === false || !Array.isArray(data.path) || data.path.length === 0) {
-          throw new Error(data?.message || data?.error || '경로 응답 없음');
+        // 고속도로 진입 IC 경유 (재탐색 때는 이미 지났을 수 있어 경유지를 빼고 탐색)
+        // 먼저 경유 없이 탐색해서 진입할 IC 톨게이트 150m 안을 지나면 그대로 쓰고, 아니면 경유를 넣어 다시 탐색
+        const hasVia = !isReroute && Array.isArray(destItem.via) && destItem.via.length;
+        const fetchRoute = async useVia => {
+          const p = new URLSearchParams(params);
+          if (useVia) p.set('waypoints', destItem.via.map(v => `${v.x},${v.y}`).join('|'));
+          const res = await fetch(`${ROUTE_API_BASE}?${p.toString()}`);
+          const d = await res.json();
+          if (!res.ok || !d || d.ok === false || !Array.isArray(d.path) || d.path.length === 0) {
+            throw new Error(d?.message || d?.error || '경로 응답 없음');
+          }
+          return d;
+        };
+        let data;
+        if (hasVia && destItem.gate) {
+          data = await fetchRoute(false);
+          if (distToPath(destItem.gate.y, destItem.gate.x, data.path).d > 150) data = await fetchRoute(true);
+        } else {
+          data = await fetchRoute(!!hasVia);
         }
 
         await ensureTilesForPath(data.path);
