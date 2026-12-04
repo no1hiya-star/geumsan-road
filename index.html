@@ -224,8 +224,7 @@
       display: flex; align-items: center; justify-content: center;
     }
     .uw-x:active { background: #cbd5e1; }
-    /* 검색 장소 정보창은 닫기를 왼쪽 위로 (오른쪽은 확대/축소 버튼이 가림) */
-    .uw-frame:has(.dest-box) .uw-x { left: 3px; right: auto; }
+    /* 검색 장소 정보창이 떠 있는 동안은 확대/축소 버튼을 숨김 (닫기를 가려서) */
 
     /* ===== 건축물대장 바텀시트 ===== */
     .bldg-open-btn {
@@ -786,11 +785,17 @@
         this.overlay.setPosition(this.pos);
       }
       this.overlay.setMap(m);
+      uwZoomSync();
     };
     UprightInfo.prototype.close = function () {
       if (this.overlay) this.overlay.setMap(null);
       this.el = null;
+      uwZoomSync();
     };
+    function uwZoomSync() {
+      const z = document.getElementById('zoomCtl');
+      if (z) z.style.display = document.querySelector('.uw-frame .dest-box') ? 'none' : '';
+    }
     let stopAnchor = null;      // 멈춤 판정 기준점 {lat, lng, t}
     const trail = [];           // 최근 위치 (진행 방향 계산용)
     const facMarkers = [];
