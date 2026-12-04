@@ -2154,7 +2154,7 @@
             if (st !== kakao.maps.services.Status.OK) return res(null);
             const kx = 111320 * Math.cos(g.y * Math.PI / 180);
             const hit = r.find(p => /TG|톨게이트/i.test(p.place_name) && Math.hypot((Number(p.x) - g.x) * kx, (Number(p.y) - g.y) * 110540) < 3000);
-            res(hit ? { x: Number(hit.x), y: Number(hit.y) } : null);
+            res(hit ? { x: Number(hit.x), y: Number(hit.y), nm: hit.place_name } : null);
           }, { location: new kakao.maps.LatLng(g.y, g.x), radius: 5000, size: 10 });
         } catch (e) { res(null); }
       });
@@ -2207,7 +2207,7 @@
           // 출동대 -> 진입 IC 톨게이트까지만 카카오로 탐색하고, IC -> 주소는 이정선을 따라 직접 이어 붙임
           const g = await hwTgFind(ic, hwGate(hw, ic));
           const kk0 = hwKmAt(hw, Number(it.y), Number(it.x));
-          if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, hwLeg: { hw, k1: ic.km, k2: kk0.km } });
+          if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, hwLeg: { hw, k1: ic.km, k2: kk0.km }, dbgTg: (g.nm || '영업소좌표') + ' ' + g.x.toFixed(5) + ',' + g.y.toFixed(5) });
           else runRouteGuidance({ name: it.name, x: Number(it.x), y: Number(it.y) });
         };
         el.appendChild(b);
@@ -3343,7 +3343,7 @@
         renderRouteOnMap(data.path, hazards, !isReroute);
         if (!isReroute) routeStartUi();
 
-        const dbgTxt = destItem.hwLeg ? ' / 고속도로 추정' : '';
+        const dbgTxt = destItem.hwLeg ? ' / 고속도로 추정 / ' + (destItem.dbgTg || '') : '';
         const distKm = (Number(data.distance || 0) / 1000).toFixed(1);
         const mins = Math.max(1, Math.round(Number(data.duration || 0) / 60));
         const top = hazards[0];
