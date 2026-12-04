@@ -2184,21 +2184,24 @@
           const eh = kk0 ? (Math.atan2(kk0.tx, kk0.ty) * 180 / Math.PI + 360 + (fwd0 ? 0 : 180)) % 360 : null;
           const cands = [9, 20, 35, 50].map(o => hwLanePoint(data, hw, lane, Number(it.y), Number(it.x), o));
           // 경로 끝이 고속도로 방향과 맞고, 끝에서 거꾸로 800m 이상 계속 고속도로 위(중심선 70m 안)를 달려야 통과 (옆 일반도로로 들어오는 경로는 제외)
+          const dbg = [];   // 임시 진단: 후보 점마다 통과 여부 이유
           const okFn = path => {
             if (eh === null) return true;
             const h = pathEndHeading(path);
-            if (h === null || angDiff(h, eh) >= 60) return false;
+            if (h === null) { dbg.push('끝방향없음'); return false; }
+            const ad = Math.round(angDiff(h, eh));
+            if (ad >= 60) { dbg.push('방향' + ad); return false; }
             let acc = 0;
             for (let i = path.length - 1; i > 0; i--) {
               const k = hwKmAt(hw, path[i].lat, path[i].lng);
-              if (!k || k.dist >= 70) return false;
+              if (!k || k.dist >= 70) { dbg.push('이탈' + Math.round(acc) + 'm/' + (k ? Math.round(k.dist) : '-')); return false; }
               const kx = 111320 * Math.cos(path[i].lat * Math.PI / 180);
               acc += Math.hypot((path[i].lng - path[i - 1].lng) * kx, (path[i].lat - path[i - 1].lat) * 110540);
-              if (acc >= 800) return true;
+              if (acc >= 800) { dbg.push('통과'); return true; }
             }
-            return false;
+            dbg.push('짧음' + Math.round(acc)); return false;
           };
-          runRouteGuidance({ name: it.name, x: cands[0].x, y: cands[0].y, cands, okFn });
+          runRouteGuidance({ name: it.name, x: cands[0].x, y: cands[0].y, cands, okFn, dbg });
         };
         el.appendChild(b);
       }
@@ -3321,12 +3324,13 @@
         renderRouteOnMap(data.path, hazards, !isReroute);
         if (!isReroute) routeStartUi();
 
+        const dbgTxt = destItem.dbg && destItem.dbg.length ? ' / 보정 ' + destItem.dbg.join(',') : '';
         const distKm = (Number(data.distance || 0) / 1000).toFixed(1);
         const mins = Math.max(1, Math.round(Number(data.duration || 0) / 60));
         const top = hazards[0];
 
         if (top && (top.cls === 'danger' || top.cls === 'warn')) {
-          const sub = `${destItem.name} / ${distKm}km / 약 ${mins}분 / 주의 구간 ${hazards.length}곳${selectedVehicleKey ? '' : ' / 최대 차량 기준'}`;
+          const sub = `${destItem.name} / ${distKm}km / 약 ${mins}분 / 주의 구간 ${hazards.length}곳${selectedVehicleKey ? '' : ' / 최대 차량 기준'}${dbgTxt}`;
           setBanner(top.cls, top.title, sub, true);
           if (!isReroute && canShowSummary(destItem)) showSummaryList(hazards);
           onAlertTrigger(top.cls, top.title, `route_${top.rn}_${top.distFromStart}`);
@@ -3334,7 +3338,7 @@
           setBanner(
             'caution',
             `출동경로 / ${distKm}km / 약 ${mins}분`,
-            `${destItem.name} / 경로 위 주의 구간 ${hazards.length}곳 표시됨`,
+            `${destItem.name} / 경로 위 주의 구간 ${hazards.length}곳 표시됨${dbgTxt}`,
             true
           );
         }
