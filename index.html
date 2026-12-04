@@ -2134,6 +2134,17 @@
       }
       return fallback;
     }
+    // 이정선을 따라 k1에서 k2까지 이어지는 좌표 목록 (km 파일 기준)
+    function hwLine(hw, k1, k2) {
+      const cfg = HW_KM_NAME[hw];
+      const f = hwKmData && cfg && hwKmData.r[cfg.n];
+      if (!f) return [];
+      const a = k1 - cfg.off, b = k2 - cfg.off, lo = Math.min(a, b), hi = Math.max(a, b);
+      const pts = [];
+      for (let i = 0; i + 2 < f.length; i += 3) if (f[i] >= lo && f[i] <= hi) pts.push({ k: f[i], lat: f[i + 1], lng: f[i + 2] });
+      pts.sort((p, q) => a <= b ? p.k - q.k : q.k - p.k);
+      return pts.map(p => ({ lat: p.lat, lng: p.lng }));
+    }
     // 상행(km 증가 방향)은 사고 지점보다 앞(낮은 km) IC, 하행은 뒤(높은 km) IC로 진입
     function hwEntry(d, lane, km) {
       const fwd = (lane === '상') === d.inc;   // 진행 방향으로 km가 늘어나는지
@@ -2178,30 +2189,11 @@
         b.style.cssText = 'margin-top:6px;width:100%;padding:9px 0;border:0;border-radius:8px;background:#2563eb;color:#fff;font:700 14px sans-serif;cursor:pointer;';
         b.onclick = ev => {
           ev.stopPropagation();
-          // 중심선에서 옮기는 거리를 9 / 30 / 60 / 100 / 140m(양쪽 번갈아)로 바꿔 가며, 경로 끝이 고속도로 위에서 고른 방향으로 들어오는 점을 찾음
+          // 출동대 -> 진입 IC 톨게이트까지만 카카오로 탐색하고, IC -> 주소는 이정선을 따라 직접 이어 붙임
+          const g = hwGate(hw, ic);
           const kk0 = hwKmAt(hw, Number(it.y), Number(it.x));
-          const fwd0 = (lane === '상') === data.inc;
-          const eh = kk0 ? (Math.atan2(kk0.tx, kk0.ty) * 180 / Math.PI + 360 + (fwd0 ? 0 : 180)) % 360 : null;
-          const cands = [9, 30, -30, 60, -60, 100, -100, 140, -140].map(o => hwLanePoint(data, hw, lane, Number(it.y), Number(it.x), o));
-          // 경로 끝이 고속도로 방향과 맞고, 끝에서 거꾸로 800m 이상 계속 고속도로 위(중심선 200m 안)를 달려야 통과 (옆 일반도로로 들어오는 경로는 제외)
-          const dbg = [];   // 임시 진단: 후보 점마다 통과 여부 이유
-          const okFn = path => {
-            if (eh === null) return true;
-            const h = pathEndHeading(path);
-            if (h === null) { dbg.push('끝방향없음'); return false; }
-            const ad = Math.round(angDiff(h, eh));
-            if (ad >= 60) { dbg.push('방향' + ad); return false; }
-            let acc = 0;
-            for (let i = path.length - 1; i > 0; i--) {
-              const k = hwKmAt(hw, path[i].lat, path[i].lng);
-              if (!k || k.dist >= 200) { dbg.push('이탈' + Math.round(acc) + 'm/' + (k ? Math.round(k.dist) : '-')); return false; }
-              const kx = 111320 * Math.cos(path[i].lat * Math.PI / 180);
-              acc += Math.hypot((path[i].lng - path[i - 1].lng) * kx, (path[i].lat - path[i - 1].lat) * 110540);
-              if (acc >= 800) { dbg.push('통과'); return true; }
-            }
-            dbg.push('짧음' + Math.round(acc)); return false;
-          };
-          runRouteGuidance({ name: it.name, x: cands[0].x, y: cands[0].y, cands, okFn, dbg });
+          if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, hwLeg: { hw, k1: ic.km, k2: kk0.km } });
+          else runRouteGuidance({ name: it.name, x: Number(it.x), y: Number(it.y) });
         };
         el.appendChild(b);
       }
@@ -3316,15 +3308,27 @@
           data = await fetchRoute(!!hasVia);
         }
 
-        await ensureTilesForPath(data.path);
+        const kakaoPath = data.path;
+        if (destItem.hwLeg) {
+          const ln = hwLine(destItem.hwLeg.hw, destItem.hwLeg.k1, destItem.hwLeg.k2);
+          if (ln.length > 1) {
+            let len = 0;
+            for (let i = 1; i < ln.length; i++) {
+              const kx = 111320 * Math.cos(ln[i].lat * Math.PI / 180);
+              len += Math.hypot((ln[i].lng - ln[i - 1].lng) * kx, (ln[i].lat - ln[i - 1].lat) * 110540);
+            }
+            data = Object.assign({}, data, { path: kakaoPath.concat(ln), distance: Number(data.distance || 0) + len, duration: Number(data.duration || 0) + len / 80000 * 3600 });
+          }
+        }
+        await ensureTilesForPath(kakaoPath);
         activeRouteDest = destItem;
         activeRouteData = data;
 
-        const hazards = analyzeRouteBottlenecks(data.path);
+        const hazards = analyzeRouteBottlenecks(kakaoPath);
         renderRouteOnMap(data.path, hazards, !isReroute);
         if (!isReroute) routeStartUi();
 
-        const dbgTxt = destItem.dbg && destItem.dbg.length ? ' / 보정 ' + destItem.dbg.join(',') : '';
+        const dbgTxt = destItem.hwLeg ? ' / 고속도로 추정' : '';
         const distKm = (Number(data.distance || 0) / 1000).toFixed(1);
         const mins = Math.max(1, Math.round(Number(data.duration || 0) / 60));
         const top = hazards[0];
