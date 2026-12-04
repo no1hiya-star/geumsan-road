@@ -28,6 +28,7 @@
       font: 700 18px/1.3 sans-serif; text-align: center; color: #fff;
       background: #475569; transition: background .2s;
     }
+    #banner { word-break: keep-all; }
     #banner small { display: block; font-weight: 400; font-size: 13px; opacity: .92; margin-top: 2px; }
     #banner.ok { background: #334155; }
     #banner.warn { background: #ca8a04; }
@@ -46,23 +47,29 @@
     #centerPopup.danger { background: rgba(220, 38, 38, 0.94); }
     #centerPopup.warn { background: rgba(202, 138, 4, 0.94); }
     #centerPopup.caution { background: rgba(22, 163, 74, 0.92); }
-    #sumPanel { position: fixed; left: 50%; top: 16vh; transform: translateX(-50%); z-index: 1200; width: 86vw; max-width: 460px; display: none; flex-direction: column; gap: 8px; }
+    #sumPanel { position: fixed; left: 50%; top: 32vh; transform: translateX(-50%); z-index: 1200; width: 93vw; max-width: 520px; display: none; flex-direction: column; gap: 6px; }
     #sumPanel.show { display: flex; }
-    #sumPanel .sbox { background: #fff; color: #0f172a; border-radius: 12px; box-shadow: 0 3px 12px rgba(0,0,0,.35); padding: 11px 14px; font: 700 16px/1.3 sans-serif; border-left: 8px solid #64748b; cursor: pointer; box-sizing: border-box; }
-    #sumPanel .sbox small { display: block; font: 400 13px/1.3 sans-serif; margin-top: 3px; color: #475569; }
-    #sumPanel .sbox.danger { background: #fee2e2; border-left-color: #dc2626; }
-    #sumPanel .sbox.warn { background: #fef9c3; border-left-color: #ca8a04; }
-    #sumPanel .sbox.caution { background: #dcfce7; border-left-color: #16a34a; }
-    #sumPanel .sbox b.n { display: inline-block; min-width: 24px; margin-right: 6px; }
-    #sumCard { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 90px); z-index: 1250; display: none; max-width: 460px; margin: 0 auto; background: #fff; color: #0f172a; border-radius: 14px; padding: 12px 14px; box-shadow: 0 4px 18px rgba(0,0,0,.45); border-left: 8px solid #64748b; font: 700 17px/1.3 sans-serif; }
+    #sumPanel .sbox { background: #0f172a; color: #fff; border-radius: 12px; box-shadow: 0 3px 12px rgba(0,0,0,.45); padding: 10px 12px; font: 700 17px/1.3 sans-serif; border-left: 6px solid #475569; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; gap: 11px; word-break: keep-all; }
+    #sumPanel .sbox.stitle { display: block; text-align: center; font-size: 19px; padding: 9px 12px; border-left: 0; }
+    #sumPanel .sbox small { display: block; font: 400 13px/1.3 sans-serif; margin-top: 3px; color: #cbd5e1; }
+    #sumPanel .sbox b.n { flex: none; width: 28px; height: 28px; border-radius: 50%; text-align: center; line-height: 28px; font-size: 16px; background: #64748b; color: #fff; }
+    #sumPanel .sbox.danger b.n { background: #dc2626; }
+    #sumPanel .sbox.warn b.n { background: #eab308; color: #0f172a; }
+    #sumPanel .sbox.caution b.n { background: #16a34a; }
+    #sumCard { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 90px); z-index: 1250; display: none; max-width: 520px; margin: 0 auto; background: #0f172a; color: #fff; border-radius: 14px; padding: 13px 14px; box-shadow: 0 4px 18px rgba(0,0,0,.5); border-left: 8px solid #64748b; font: 700 18px/1.3 sans-serif; word-break: keep-all; }
     #sumCard.show { display: block; }
-    #sumCard.danger { background: #fee2e2; border-left-color: #dc2626; }
-    #sumCard.warn { background: #fef9c3; border-left-color: #ca8a04; }
-    #sumCard.caution { background: #dcfce7; border-left-color: #16a34a; }
+    #sumCard.danger { border-left-color: #dc2626; }
+    #sumCard.warn { border-left-color: #eab308; }
+    #sumCard.caution { border-left-color: #16a34a; }
     #sumCard .sc-nav { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 10px; font: 700 14px/1 sans-serif; }
     #sumCard .sc-nav button { min-height: 40px; padding: 0 12px; border: 1px solid #94a3b8; border-radius: 8px; background: #fff; color: #0f172a; font: 700 14px/1 sans-serif; cursor: pointer; }
     #sumCard .sc-nav button:disabled { opacity: .35; }
     #sumCard .sc-nav button.rv { background: #2563eb; color: #fff; border-color: #2563eb; }
+    #rpBox { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1600; width: 82vw; max-width: 380px; display: none; background: #fff; color: #0f172a; border-radius: 14px; padding: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.5); font: 700 16px/1.3 sans-serif; }
+    #rpBox.show { display: block; }
+    #rpBox small { display: block; font: 400 12px/1.3 sans-serif; color: #64748b; margin: 2px 0 10px; }
+    #rpBox button { display: block; width: 100%; min-height: 46px; margin-top: 8px; border: 1px solid #94a3b8; border-radius: 10px; background: #f8fafc; color: #0f172a; font: 700 15px/1 sans-serif; cursor: pointer; }
+    #rpBox button.cancel { background: #fff; color: #64748b; }
     #bar {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100;
       display: flex; flex-direction: column; gap: 6px; padding: 6px 8px calc(env(safe-area-inset-bottom, 0px) + 8px);
@@ -195,7 +202,7 @@
     /* ===== 지도가 돌아가도 똑바로 서 있는 정보창 ===== */
     .uw-frame {
       position: relative; display: inline-block; min-width: 120px; max-width: min(320px, 82vw);
-      padding: 0 30px; white-space: normal; background: #fff; border: 1px solid #94a3b8; border-radius: 8px;
+      padding: 0 30px; white-space: normal; word-break: keep-all; background: #fff; border: 1px solid #94a3b8; border-radius: 8px;
       box-shadow: 0 2px 8px rgba(0,0,0,.3); color: #0f172a;
     }
     .uw-arrow {
@@ -510,6 +517,7 @@
   <div id="centerPopup" role="alert" aria-live="assertive"></div>
   <div id="sumPanel"></div>
   <div id="sumCard"></div>
+  <div id="rpBox"></div>
   <div id="mapWrap"><div id="map" aria-label="출동 지원 지도"></div></div>
   <div id="zoomCtl">
     <button id="zoomIn" type="button" aria-label="지도 확대">+</button>
@@ -1206,7 +1214,9 @@
                 : '';
               infoWin.setContent(`<div style="padding:6px 8px;font-size:12px;">` +
                 `<b>${it.rn || '도로명 없음'}</b><br>도로폭: <b>${isNaN(it.bt) ? '정보 없음' : it.bt + 'm'}</b>${vLine}<br>${it.rbp || ''}` +
-                `<div style="margin-top:4px;color:#64748b;font-size:11px;">※ 공공데이터 기준, 실제와 다를 수 있음</div></div>`);
+                `<div style="margin-top:4px;color:#64748b;font-size:11px;">※ 공공데이터 기준, 실제와 다를 수 있음</div>` +
+                `<button type="button" onclick="openReportHere()" style="margin-top:6px;padding:6px 12px;border:1px solid #94a3b8;border-radius:8px;background:#fff;font:700 13px sans-serif;">제보</button></div>`);
+              window.__rpHere = { rn: it.rn || '이름 없음', lat: ev.latLng.getLat(), lng: ev.latLng.getLng() };
               infoWin.setPosition(ev.latLng);
               infoWin.open(map);
             });
@@ -2321,12 +2331,13 @@
               bearing(at(j + K).lat, at(j + K).lng, at(j + 2 * K).lat, at(j + 2 * K).lng));
             if (turnAt(i) < CORNER_MIN_DEG) { i++; continue; }
             // 꺾임이 이어지는 구간의 가운데 지점 하나만 사용하고, 그 구간의 가장 큰 꺾임 각도를 씀
-            let peakTurn = turnAt(i), j = i + 1;
+            let peakTurn = turnAt(i), peakIdx = i, j = i + 1;
             while (j < fine.length - 1 - K && turnAt(j) >= CORNER_MIN_DEG) {
-              peakTurn = Math.max(peakTurn, turnAt(j));
+              const tj = turnAt(j);
+              if (tj > peakTurn) { peakTurn = tj; peakIdx = j; }
               j++;
             }
-            const peak = Math.round((i + j - 1) / 2);
+            const peak = peakIdx;   // 마커는 가장 심하게 꺾이는 한 점에
             i = j + 1;
 
             const a = fine[peak - K], b = fine[peak], c = fine[peak + K];
@@ -2489,6 +2500,37 @@
       }
     }
 
+    // ===== 신고 (도로 이름 / 종류 / 대략 위치만 전송) =====
+    const REPORT_URL = ROUTE_API_BASE.replace(/\/route$/, '/report');
+    const RP_KINDS = [['narrow', '실제로 더 좁음'], ['wide', '실제로 더 넓음'], ['dead', '막다른 길/통행 불가'], ['nowarn', '경고가 안 뜸']];
+    let rpTarget = null;
+    function openReport(rn, lat, lng) {
+      const box = document.getElementById('rpBox'); if (!box) return;
+      rpTarget = { rn: rn || '이름 없음', lat, lng };
+      box.innerHTML = '';
+      const t = document.createElement('div'); t.textContent = '제보 / ' + rpTarget.rn; box.appendChild(t);
+      const sm = document.createElement('small'); sm.innerHTML = '전송 내용 / 도로 이름 / 종류 / 대략 위치<br>이름 / 전화번호 / 시간 / 기기 정보는 수집하지 않습니다'; box.appendChild(sm);
+      RP_KINDS.forEach(([k, label]) => {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+        b.onclick = () => sendReport(k); box.appendChild(b);
+      });
+      const c = document.createElement('button'); c.type = 'button'; c.className = 'cancel'; c.textContent = '취소';
+      c.onclick = () => box.classList.remove('show'); box.appendChild(c);
+      box.classList.add('show');
+    }
+    async function sendReport(kind) {
+      const box = document.getElementById('rpBox'); box.classList.remove('show');
+      if (!rpTarget) return;
+      try {
+        const r = await fetch(REPORT_URL, { method: 'POST', body: JSON.stringify({ kind, rn: rpTarget.rn, lat: rpTarget.lat, lng: rpTarget.lng }) });
+        if (r.status === 429) { showCenterPopup('warn', '제보가 너무 많습니다', '잠시 후 다시 시도해 주세요', true); return; }
+        if (!r.ok) throw new Error('http ' + r.status);
+        showCenterPopup('caution', '제보했습니다', '', true);
+      } catch (e) { showCenterPopup('warn', '제보를 보내지 못했습니다', '', true); }
+    }
+    window.openReport = openReport;
+    window.openReportHere = function () { if (window.__rpHere) openReport(window.__rpHere.rn, window.__rpHere.lat, window.__rpHere.lng); };
+
     // ===== 출동경로 주의사항 목록 / 번호 마커 / 확대 카드 =====
     let satOn = false;
     let sumHold = false, sumList = [], sumIdx = -1, sumTimer = null, sumPrevSat = false;
@@ -2518,7 +2560,7 @@
       sumList = pickNumbered(hazards);
       clearTimeout(sumTimer);
       const first = sumName(sumList[0]);
-      let html = `<div class="sbox ${hazards[0].cls}" data-close="1" style="border-left-color:#0f172a;background:#fff">출동경로 주의사항<small>${first}${hazards.length > 1 ? ' 외 ' + (hazards.length - 1) + '곳' : ''}</small></div>`;
+      let html = `<div class="sbox stitle" data-close="1">출동경로 주의사항<small>${first}${hazards.length > 1 ? ' 외 ' + (hazards.length - 1) + '곳' : ''}</small></div>`;
       sumList.forEach((h, i) => { html += `<div class="sbox ${h.cls}" data-i="${i}"><b class="n">${i + 1}</b>${sumName(h)} / ${sumKind(h)}</div>`; });
       sumPanel.innerHTML = html;
       sumPanel.classList.add('show');
@@ -2559,7 +2601,7 @@
       try { map.panBy(0, Math.round(window.innerHeight * 0.15)); } catch (e) {}
       sumCard.className = h.cls + ' show';
       sumCard.innerHTML = `<div>${i + 1}번 ${sumName(h)}<br><span style="font-weight:400;font-size:14px">${sumKind(h)}</span></div>` +
-        `<div class="sc-nav"><button data-a="prev"${i === 0 ? ' disabled' : ''}>◀ 이전</button><button class="rv" data-a="rv">로드뷰</button><button data-a="next"${i === sumList.length - 1 ? ' disabled' : ''}>다음 ▶</button><button data-a="x">✕</button></div>`;
+        `<div class="sc-nav"><button data-a="prev"${i === 0 ? ' disabled' : ''}>◀ 이전</button><button class="rv" data-a="rv">로드뷰</button><button data-a="next"${i === sumList.length - 1 ? ' disabled' : ''}>다음 ▶</button><button data-a="rp">제보</button><button data-a="x">✕</button></div>`;
       setMarkerNums(true);
     }
     function closeSumCard() {
@@ -2584,6 +2626,7 @@
       if (a === 'prev') showSumCard(sumIdx - 1);
       else if (a === 'next') showSumCard(sumIdx + 1);
       else if (a === 'x') closeSumCard();
+      else if (a === 'rp') { const h = sumList[sumIdx]; if (h) openReport(sumName(h), h.lat, h.lng); }
       else if (a === 'rv' && typeof window.openRoadviewAt === 'function') {
         const h = sumList[sumIdx]; if (!h) return;
         window.openRoadviewAt(new kakao.maps.LatLng(h.lat, h.lng), sumBearing(h));
