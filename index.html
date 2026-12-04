@@ -1025,7 +1025,7 @@
         const now = Date.now();
         if (simActive && now - lastIdleAt < 1500) return;   // 모의주행 중에는 1.5초에 한 번만
         lastIdleAt = now;
-        updateVisible(); updateFacilities(); updateGaekubu();
+        updateVisible(); updateFacilities();
       });
       bindRouteMapEvents();
       kakao.maps.event.addListener(map, 'dragstart', () => setTrackMode('none'));
@@ -1915,78 +1915,6 @@
       renderFacilities();
     }
 
-    // ===== 중앙분리대 개구부: 고속도로 위에 작은 청록 마름모로 표시 (확대했을 때만) =====
-    const GK_MAX_LEVEL = 6;
-    let gkMarkers = null, gkLoading = false;
-    function gkInfoBox(g) {
-      const box = document.createElement('div');
-      box.style.cssText = 'padding:10px 12px;font-size:13px;line-height:1.55;min-width:240px;max-width:340px;box-sizing:border-box;word-break:keep-all;overflow-wrap:anywhere;';
-      const line = (text, bold, muted) => {
-        const d = document.createElement(bold ? 'b' : 'div');
-        d.textContent = text;
-        if (bold) d.style.cssText = 'font-size:14px;white-space:nowrap;';
-        else d.style.cssText = muted ? 'margin-top:4px;color:#64748b;font-size:11px;white-space:nowrap;' : 'white-space:nowrap;';
-        box.appendChild(d);
-        if (bold) box.appendChild(document.createElement('br'));
-      };
-      line('중앙분리대 개구부', true);
-      line(g[2] + ' / ' + g[3] + 'k');
-      line('절단 방식: ' + g[4]);
-      line('형태: ' + g[5]);
-      line('폭 ' + g[6] + 'm / 높이 ' + g[7] + 'm');
-      line('※ 참고용, 실제와 다를 수 있음', false, true);
-      return box;
-    }
-    function makeGkEl() {
-      const el = document.createElement('div');
-      el.setAttribute('role', 'button');
-      el.setAttribute('aria-label', '중앙분리대 개구부 정보 보기');
-      el.style.cssText = 'width:26px;height:26px;display:flex;align-items:center;justify-content:center;transform-origin:50% 50%;transform:rotate(' + mapRotation + 'deg);cursor:pointer;';
-      const dm = document.createElement('div');
-      dm.style.cssText = 'width:18px;height:18px;background:#0891b2;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);transform:rotate(45deg);display:flex;align-items:center;justify-content:center;';
-      const t = document.createElement('div');
-      t.textContent = '⇄';
-      t.style.cssText = 'transform:rotate(-45deg);color:#fff;font:700 11px/1 sans-serif;';
-      dm.appendChild(t); el.appendChild(dm);
-      return el;
-    }
-    function loadGaekubu() {
-      if (gkLoading || !location.protocol.startsWith('http')) return;
-      gkLoading = true;
-      fetch('./gaekubu.json').then(r => r.ok ? r.json() : null).then(d => {
-        if (!d || !Array.isArray(d.g)) { gkLoading = false; return; }
-        gkMarkers = d.g.map(g => {
-          const pos = new kakao.maps.LatLng(g[0], g[1]);
-          const el = makeGkEl();
-          const m = new kakao.maps.CustomOverlay({ position: pos, xAnchor: 0.5, yAnchor: 0.5, zIndex: 6, content: el });
-          el.addEventListener('click', ev => {
-            ev.stopPropagation();
-            if (rvPickerActive) { if (typeof window.moveRvPickerTo === 'function') window.moveRvPickerTo(pos); return; }
-            infoWin.setContent(gkInfoBox(g));
-            infoWin.setPosition(pos);
-            infoWin.open(map);
-          });
-          return { m, el, shown: false, lat: g[0], lng: g[1] };
-        });
-        updateGaekubu();
-      }).catch(() => { gkLoading = false; });
-    }
-    function updateGaekubu() {
-      if (!map) return;
-      const show = map.getLevel() <= GK_MAX_LEVEL;
-      if (show && !gkMarkers) { loadGaekubu(); return; }
-      if (!gkMarkers) return;
-      let sw = null, ne = null;
-      if (show) { const bd = map.getBounds(); sw = bd.getSouthWest(); ne = bd.getNorthEast(); }
-      const pad = 0.01;
-      gkMarkers.forEach(o => {
-        const vis = show && o.lat >= sw.getLat() - pad && o.lat <= ne.getLat() + pad && o.lng >= sw.getLng() - pad && o.lng <= ne.getLng() + pad;
-        if (vis) o.el.style.transform = 'rotate(' + mapRotation + 'deg)';
-        if (vis && !o.shown) { o.m.setMap(map); o.shown = true; }
-        else if (!vis && o.shown) { o.m.setMap(null); o.shown = false; }
-      });
-    }
-
     function startWatch(high) {
       if (watchId !== null) navigator.geolocation.clearWatch(watchId);
       watchId = navigator.geolocation.watchPosition(onPosition, err => {
@@ -2176,6 +2104,31 @@
       const ox = side * (vy / len) * off, oy = side * (-vx / len) * off;
       return { x: lng + ox / kx, y: lat + oy / ky };
     }
+    // 진입 IC를 막 지난 본선 위 지점 (진행 방향으로 IC에서 300m 앞, 고른 방향 차로 쪽 9m)
+    // IC 좌표 자체를 경유로 쓰면 반대 차로로 잡힐 수 있어서 이 점을 경유로 사용
+    function hwViaPoint(d, hw, lane, ic, destKm) {
+      const fallback = { x: ic.x, y: ic.y };
+      const cfg = HW_KM_NAME[hw];
+      const f = hwKmData && cfg && hwKmData.r[cfg.n];
+      if (!f) return fallback;
+      const fwd = (lane === '상') === d.inc;
+      const dist = Math.abs(destKm - ic.km);
+      const step = Math.max(0.1, Math.min(0.3, dist / 2));
+      const target = ic.km + (fwd ? step : -step) - cfg.off;
+      for (let i = 0; i + 5 < f.length; i += 3) {
+        const k1 = f[i], k2 = f[i + 3];
+        if (Math.abs(k2 - k1) > 0.5 || target < Math.min(k1, k2) || target > Math.max(k1, k2)) continue;
+        const t = k2 !== k1 ? (target - k1) / (k2 - k1) : 0;
+        const lat = f[i + 1] + t * (f[i + 4] - f[i + 1]), lng = f[i + 2] + t * (f[i + 5] - f[i + 2]);
+        const ky = 110540, kx = 111320 * Math.cos(toRad(lat));
+        const vx = (f[i + 5] - f[i + 2]) * kx, vy = (f[i + 4] - f[i + 1]) * ky, len = Math.hypot(vx, vy);
+        if (!len) return { x: lng, y: lat };
+        const side = fwd ? 1 : -1, off = 9;
+        const sx = vx * (k2 >= k1 ? 1 : -1), sy = vy * (k2 >= k1 ? 1 : -1);
+        return { x: lng + side * (sy / len) * off / kx, y: lat + side * (-sx / len) * off / ky };
+      }
+      return fallback;
+    }
     // 상행(km 증가 방향)은 사고 지점보다 앞(낮은 km) IC, 하행은 뒤(높은 km) IC로 진입
     function hwEntry(d, lane, km) {
       const fwd = (lane === '상') === d.inc;   // 진행 방향으로 km가 늘어나는지
@@ -2218,7 +2171,7 @@
         b.type = 'button';
         b.textContent = '🧭 ' + ic.n + ' 거쳐 출동경로';
         b.style.cssText = 'margin-top:6px;width:100%;padding:9px 0;border:0;border-radius:8px;background:#2563eb;color:#fff;font:700 14px sans-serif;cursor:pointer;';
-        b.onclick = ev => { ev.stopPropagation(); const lp = hwLanePoint(data, hw, lane, Number(it.y), Number(it.x)); runRouteGuidance({ name: it.name, x: lp.x, y: lp.y, via: [{ x: ic.x, y: ic.y }] }); };
+        b.onclick = ev => { ev.stopPropagation(); const lp = hwLanePoint(data, hw, lane, Number(it.y), Number(it.x)); runRouteGuidance({ name: it.name, x: lp.x, y: lp.y, via: [hwViaPoint(data, hw, lane, ic, km)] }); };
         el.appendChild(b);
       }
     }
@@ -2305,6 +2258,7 @@
             });
             showHwResult(hw, lane.charAt(0), it, resBox);
             refEl.style.display = 'block';
+            ab.style.display = 'none';
           };
           btns.push(bt); row.appendChild(bt);
         });
