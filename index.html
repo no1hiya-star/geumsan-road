@@ -2079,7 +2079,7 @@
       return b ? b.km : null;
     }
     // 고르는 방향의 차로 쪽으로 목적지를 살짝 옮김 (우측통행: 상행은 km 증가 방향의 오른쪽 차로)
-    function hwLanePoint(d, hw, lane, lat, lng) {
+    function hwLanePoint(d, hw, lane, lat, lng, off0) {
       const b = hwBest(d, lat, lng);
       if (!b) return { x: lng, y: lat };
       const ky = 110540, kx = 111320 * Math.cos(toRad(lat));
@@ -2100,7 +2100,7 @@
       }
       const len = Math.hypot(vx, vy);
       if (!len) return { x: lng, y: lat };
-      const side = ((lane === '상') === d.inc) ? 1 : -1, off = 9;
+      const side = ((lane === '상') === d.inc) ? 1 : -1, off = off0 || 9;
       const ox = side * (vy / len) * off, oy = side * (-vx / len) * off;
       return { x: lng + ox / kx, y: lat + oy / ky };
     }
@@ -2174,7 +2174,20 @@
         b.type = 'button';
         b.textContent = '🧭 ' + ic.n + ' 거쳐 출동경로';
         b.style.cssText = 'margin-top:6px;width:100%;padding:9px 0;border:0;border-radius:8px;background:#2563eb;color:#fff;font:700 14px sans-serif;cursor:pointer;';
-        b.onclick = ev => { ev.stopPropagation(); const lp = hwLanePoint(data, hw, lane, Number(it.y), Number(it.x)); runRouteGuidance({ name: it.name, x: lp.x, y: lp.y }); };
+        b.onclick = ev => {
+          ev.stopPropagation();
+          // 중심선에서 옮기는 거리를 9 / 20 / 35 / 50m로 바꿔 가며, 경로 끝이 고속도로 위에서 고른 방향으로 들어오는 점을 찾음
+          const kk0 = hwKmAt(hw, Number(it.y), Number(it.x));
+          const fwd0 = (lane === '상') === data.inc;
+          const eh = kk0 ? (Math.atan2(kk0.tx, kk0.ty) * 180 / Math.PI + 360 + (fwd0 ? 0 : 180)) % 360 : null;
+          const cands = [9, 20, 35, 50].map(o => hwLanePoint(data, hw, lane, Number(it.y), Number(it.x), o));
+          const okFn = path => {
+            if (eh === null) return true;
+            const e = path[path.length - 1], h = pathEndHeading(path), k = hwKmAt(hw, e.lat, e.lng);
+            return !!(k && k.dist < 80 && h !== null && angDiff(h, eh) < 60);
+          };
+          runRouteGuidance({ name: it.name, x: cands[0].x, y: cands[0].y, cands, okFn });
+        };
         el.appendChild(b);
       }
     }
@@ -3155,6 +3168,16 @@
       kakao.maps.event.addListener(map, 'idle', () => { if (activeRouteData && routeUserTouched) scheduleRouteFollow(); scheduleRouteArrows(); });
     }
 
+    // 경로 끝에서 약 60m 앞 지점에서 끝점으로 향하는 방향(도)
+    function pathEndHeading(path) {
+      const n = path.length; if (n < 2) return null;
+      const e = path[n - 1], ky = 110540, kx = 111320 * Math.cos(e.lat * Math.PI / 180);
+      for (let i = n - 2; i >= 0; i--) {
+        const dx = (e.lng - path[i].lng) * kx, dy = (e.lat - path[i].lat) * ky;
+        if (Math.hypot(dx, dy) >= 60) return (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
+      }
+      return null;
+    }
     function distToPath(lat, lng, path) {
       const ky = 110540, kx = 111320 * Math.cos(lat * Math.PI / 180);
       let best = 1e9, bh = null;
@@ -3251,8 +3274,9 @@
         // 고속도로 진입 IC 경유 (재탐색 때는 이미 지났을 수 있어 경유지를 빼고 탐색)
         // 먼저 경유 없이 탐색해서 진입할 IC 톨게이트 150m 안을 지나면 그대로 쓰고, 아니면 경유를 넣어 다시 탐색
         const hasVia = !isReroute && Array.isArray(destItem.via) && destItem.via.length;
-        const fetchRoute = async useVia => {
+        const fetchRoute = async (useVia, dst) => {
           const p = new URLSearchParams(params);
+          if (dst) p.set('destination', `${dst.x},${dst.y}`);
           if (useVia) p.set('waypoints', destItem.via.map(v => `${v.x},${v.y}`).join('|'));
           const res = await fetch(`${ROUTE_API_BASE}?${p.toString()}`);
           const d = await res.json();
@@ -3262,7 +3286,15 @@
           return d;
         };
         let data;
-        if (hasVia && destItem.gate) {
+        if (!isReroute && Array.isArray(destItem.cands) && destItem.cands.length && destItem.okFn) {
+          // 고속도로 상행/하행: 도착점을 옮겨 가며 경로 끝이 맞는 차로로 들어오는 첫 경로를 사용
+          for (let i = 0; i < destItem.cands.length; i++) {
+            const c = destItem.cands[i];
+            const d = await fetchRoute(false, c);
+            if (i === 0) { data = d; destItem.x = c.x; destItem.y = c.y; }
+            if (destItem.okFn(d.path)) { data = d; destItem.x = c.x; destItem.y = c.y; break; }
+          }
+        } else if (hasVia && destItem.gate) {
           data = await fetchRoute(false);
           if (distToPath(destItem.gate.y, destItem.gate.x, data.path).d > 150) data = await fetchRoute(true);
         } else {
