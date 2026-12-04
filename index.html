@@ -2111,14 +2111,14 @@
     function hwGate(hw, ic) { const g = HW_TG[hw] && HW_TG[hw][ic.n]; return g ? { x: g[0], y: g[1] } : { x: ic.x, y: ic.y }; }
     // 진입 IC를 막 지난 본선 위 지점 (진행 방향으로 IC에서 300m 앞, 고른 방향 차로 쪽 9m)
     // IC 좌표 자체를 경유로 쓰면 반대 차로로 잡힐 수 있어서 이 점을 경유로 사용
-    function hwViaPoint(d, hw, lane, ic, destKm) {
+    function hwViaPoint(d, hw, lane, ic, destKm, st) {
       const fallback = { x: ic.x, y: ic.y };
       const cfg = HW_KM_NAME[hw];
       const f = hwKmData && cfg && hwKmData.r[cfg.n];
       if (!f) return fallback;
       const fwd = (lane === '상') === d.inc;
       const dist = Math.abs(destKm - ic.km);
-      const step = Math.max(0.1, Math.min(0.3, dist / 2));
+      const step = st || Math.max(0.1, Math.min(0.3, dist / 2));
       const target = ic.km + (fwd ? step : -step) - cfg.off;
       for (let i = 0; i + 5 < f.length; i += 3) {
         const k1 = f[i], k2 = f[i + 3];
@@ -2225,19 +2225,19 @@
           const g0 = hwGate(hw, ic);
           const g = await hwTgFind(ic, g0);
           const kk0 = hwKmAt(hw, Number(it.y), Number(it.x));
-          // IC 바로 뒤 본선 위(고른 방향 차로) 점: 카카오가 IC 램프를 직접 타고 오르게 하는 1순위 도착점
-          let pt = null, eh = null;
+          // IC 뒤 본선 위(고른 방향 차로) 점들: 카카오가 IC 램프를 직접 타고 오르게 하는 1순위 도착점 (가까운 순서로 시도)
+          const pts = [];
           if (kk0) {
             const fwd1 = (lane === '상') === data.inc;
-            const P = hwViaPoint(data, hw, lane, ic, kk0.km);
-            const kp = hwKmAt(hw, P.y, P.x);
-            if (kp && kp.dist < 30) {
-              pt = { x: P.x, y: P.y, km: kp.km };
-              // 끝 방향 기준은 주소가 아니라 도착점(IC 바로 뒤 본선)에서의 도로 방향
-              eh = (Math.atan2(kp.tx, kp.ty) * 180 / Math.PI + 360 + (fwd1 ? 0 : 180)) % 360;
-            }
+            const span = Math.abs(kk0.km - ic.km);
+            [0.3, 0.8, 1.5, 3].forEach(st => {
+              if (st > span - 0.2) return;
+              const P = hwViaPoint(data, hw, lane, ic, kk0.km, st);
+              const kp = hwKmAt(hw, P.y, P.x);
+              if (kp && kp.dist < 30) pts.push({ x: P.x, y: P.y, km: kp.km, eh: (Math.atan2(kp.tx, kp.ty) * 180 / Math.PI + 360 + (fwd1 ? 0 : 180)) % 360 });
+            });
           }
-          if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, hwLeg: { hw, k1: ic.km, k2: kk0.km, pt, eh }, alts: g.nm ? [g0] : [], dbgTg: (g.nm || '영업소좌표') + ' ' + g.x.toFixed(5) + ',' + g.y.toFixed(5) });
+          if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, hwLeg: { hw, k1: ic.km, k2: kk0.km, pts }, alts: g.nm ? [g0] : [], dbgTg: (g.nm || '영업소좌표') + ' ' + g.x.toFixed(5) + ',' + g.y.toFixed(5) });
           else runRouteGuidance({ name: it.name, x: Number(it.x), y: Number(it.y) });
         };
         el.appendChild(b);
@@ -3398,16 +3398,20 @@
           if (distToPath(destItem.gate.y, destItem.gate.x, data.path).d > 150) data = await fetchRoute(true);
         } else {
           let ptDone = false;
-          if (!isReroute && destItem.hwLeg && destItem.hwLeg.pt) {
-            try {
-              const P = destItem.hwLeg.pt;
-              const d1 = await fetchRoute(false, P);
-              const why = hwLaneOk(d1.path, destItem.hwLeg.hw, destItem.hwLeg.eh);
-              if (why === '') {
-                data = d1; destItem.x = P.x; destItem.y = P.y; destItem.hwLeg.k1 = P.km; destItem.alts = [];
-                destItem.dbgTg = '본선점'; ptDone = true;
-              } else destItem.dbgTg = '본선점실패 ' + why + ' / ' + (destItem.dbgTg || '');
-            } catch (e) { destItem.dbgTg = '본선점오류 / ' + (destItem.dbgTg || ''); }
+          if (!isReroute && destItem.hwLeg && Array.isArray(destItem.hwLeg.pts) && destItem.hwLeg.pts.length) {
+            const why = [];
+            for (const P of destItem.hwLeg.pts) {
+              try {
+                const d1 = await fetchRoute(false, P);
+                const w = hwLaneOk(d1.path, destItem.hwLeg.hw, P.eh);
+                if (w === '') {
+                  data = d1; destItem.x = P.x; destItem.y = P.y; destItem.hwLeg.k1 = P.km; destItem.alts = [];
+                  destItem.dbgTg = '본선점'; ptDone = true; break;
+                }
+                why.push(w);
+              } catch (e) { why.push('오류'); }
+            }
+            if (!ptDone) destItem.dbgTg = '본선점실패 ' + why.join(',') + ' / ' + (destItem.dbgTg || '');
           }
           if (!ptDone) data = await fetchRoute(!!hasVia);
           // 톨게이트 후보가 둘이면(카카오 TG 점 / 영업소 좌표) 더 짧은 경로를 사용
