@@ -3341,7 +3341,11 @@
 
         const kakaoPath = data.path;
         if (destItem.hwLeg) {
-          const ln = hwLine(destItem.hwLeg.hw, destItem.hwLeg.k1, destItem.hwLeg.k2);
+          // 고속도로 선은 톨게이트에서 가장 가까운 본선 지점(진행 방향으로 주소보다 앞)에서 시작
+          let kS = destItem.hwLeg.k1;
+          const kt = hwKmAt(destItem.hwLeg.hw, Number(destItem.y), Number(destItem.x));
+          if (kt && (destItem.hwLeg.k2 > destItem.hwLeg.k1 ? kt.km < destItem.hwLeg.k2 : kt.km > destItem.hwLeg.k2)) kS = kt.km;
+          const ln = hwLine(destItem.hwLeg.hw, kS, destItem.hwLeg.k2);
           if (ln.length > 1) {
             let len = 0;
             for (let i = 1; i < ln.length; i++) {
