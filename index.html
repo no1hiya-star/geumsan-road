@@ -2158,12 +2158,12 @@
           bt.innerHTML = lane + (dirs[i] ? '<br><span style="font-size:11px;font-weight:600;">' + dirs[i] + ' 방향</span>' : '');
           bt.onclick = ev => {
             ev.stopPropagation();
-            destHw = { rn: hw, lane };
+            destHw = { rn: hw, lane: lane.charAt(0) };
             btns.forEach((x, j) => {
               const on = j === i;
               x.style.background = on ? '#2563eb' : '#fff'; x.style.color = on ? '#fff' : '#2563eb';
             });
-            showHwResult(hw, lane, it, resBox);
+            showHwResult(hw, lane.charAt(0), it, resBox);
           };
           btns.push(bt); row.appendChild(bt);
         });
