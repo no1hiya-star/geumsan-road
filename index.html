@@ -2160,6 +2160,23 @@
       });
       return find(base + 'TG').then(r => r || find(base + ' 톨게이트')).then(r => r || g);
     }
+    // 본선 위 점으로 간 경로가 실제 본선으로 들어왔는지: 끝 방향이 맞고, 끝에서 거꾸로 200m 이상이 차로 40m 안이어야 통과 (통과면 빈 글자, 아니면 이유)
+    function hwLaneOk(path, hw, eh) {
+      if (eh === null || eh === undefined) return '방향없음';
+      const h = pathEndHeading(path);
+      if (h === null) return '끝방향없음';
+      const ad = Math.round(angDiff(h, eh));
+      if (ad >= 60) return '방향' + ad;
+      let acc = 0;
+      for (let i = path.length - 1; i > 0; i--) {
+        const k = hwKmAt(hw, path[i].lat, path[i].lng);
+        if (!k || k.dist >= 40) return '이탈' + Math.round(acc) + 'm/' + (k ? Math.round(k.dist) : '-');
+        const kx = 111320 * Math.cos(path[i].lat * Math.PI / 180);
+        acc += Math.hypot((path[i].lng - path[i - 1].lng) * kx, (path[i].lat - path[i - 1].lat) * 110540);
+        if (acc >= 200) return '';
+      }
+      return '짧음' + Math.round(acc);
+    }
     // 상행(km 증가 방향)은 사고 지점보다 앞(낮은 km) IC, 하행은 뒤(높은 km) IC로 진입
     function hwEntry(d, lane, km) {
       const fwd = (lane === '상') === d.inc;   // 진행 방향으로 km가 늘어나는지
@@ -2208,7 +2225,16 @@
           const g0 = hwGate(hw, ic);
           const g = await hwTgFind(ic, g0);
           const kk0 = hwKmAt(hw, Number(it.y), Number(it.x));
-          if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, hwLeg: { hw, k1: ic.km, k2: kk0.km }, alts: g.nm ? [g0] : [], dbgTg: (g.nm || '영업소좌표') + ' ' + g.x.toFixed(5) + ',' + g.y.toFixed(5) });
+          // IC 바로 뒤 본선 위(고른 방향 차로) 점: 카카오가 IC 램프를 직접 타고 오르게 하는 1순위 도착점
+          let pt = null, eh = null;
+          if (kk0) {
+            const fwd1 = (lane === '상') === data.inc;
+            eh = (Math.atan2(kk0.tx, kk0.ty) * 180 / Math.PI + 360 + (fwd1 ? 0 : 180)) % 360;
+            const P = hwViaPoint(data, hw, lane, ic, kk0.km);
+            const kp = hwKmAt(hw, P.y, P.x);
+            if (kp && kp.dist < 30) pt = { x: P.x, y: P.y, km: kp.km };
+          }
+          if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, hwLeg: { hw, k1: ic.km, k2: kk0.km, pt, eh }, alts: g.nm ? [g0] : [], dbgTg: (g.nm || '영업소좌표') + ' ' + g.x.toFixed(5) + ',' + g.y.toFixed(5) });
           else runRouteGuidance({ name: it.name, x: Number(it.x), y: Number(it.y) });
         };
         el.appendChild(b);
@@ -3368,7 +3394,19 @@
           data = await fetchRoute(false);
           if (distToPath(destItem.gate.y, destItem.gate.x, data.path).d > 150) data = await fetchRoute(true);
         } else {
-          data = await fetchRoute(!!hasVia);
+          let ptDone = false;
+          if (!isReroute && destItem.hwLeg && destItem.hwLeg.pt) {
+            try {
+              const P = destItem.hwLeg.pt;
+              const d1 = await fetchRoute(false, P);
+              const why = hwLaneOk(d1.path, destItem.hwLeg.hw, destItem.hwLeg.eh);
+              if (why === '') {
+                data = d1; destItem.x = P.x; destItem.y = P.y; destItem.hwLeg.k1 = P.km; destItem.alts = [];
+                destItem.dbgTg = '본선점'; ptDone = true;
+              } else destItem.dbgTg = '본선점실패 ' + why + ' / ' + (destItem.dbgTg || '');
+            } catch (e) { destItem.dbgTg = '본선점오류 / ' + (destItem.dbgTg || ''); }
+          }
+          if (!ptDone) data = await fetchRoute(!!hasVia);
           // 톨게이트 후보가 둘이면(카카오 TG 점 / 영업소 좌표) 더 짧은 경로를 사용
           if (!isReroute && destItem.hwLeg && Array.isArray(destItem.alts)) {
             for (const a of destItem.alts) {
