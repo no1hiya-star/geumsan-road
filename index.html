@@ -2145,6 +2145,21 @@
       pts.sort((p, q) => a <= b ? p.k - q.k : q.k - p.k);
       return pts.map(p => ({ lat: p.lat, lng: p.lng }));
     }
+    // 카카오 장소검색으로 "{IC이름}TG"(없으면 "{IC이름}톨게이트") 좌표를 찾음 (영업소 좌표에서 3km 이내만 인정). 없으면 g 그대로
+    function hwTgFind(ic, g) {
+      const base = String(ic.n).replace(/IC$/, '');
+      const find = q => new Promise(res => {
+        try {
+          new kakao.maps.services.Places().keywordSearch(q, (r, st) => {
+            if (st !== kakao.maps.services.Status.OK) return res(null);
+            const kx = 111320 * Math.cos(g.y * Math.PI / 180);
+            const hit = r.find(p => /TG|톨게이트/i.test(p.place_name) && Math.hypot((Number(p.x) - g.x) * kx, (Number(p.y) - g.y) * 110540) < 3000);
+            res(hit ? { x: Number(hit.x), y: Number(hit.y) } : null);
+          }, { location: new kakao.maps.LatLng(g.y, g.x), radius: 5000, size: 10 });
+        } catch (e) { res(null); }
+      });
+      return find(base + 'TG').then(r => r || find(base + ' 톨게이트')).then(r => r || g);
+    }
     // 상행(km 증가 방향)은 사고 지점보다 앞(낮은 km) IC, 하행은 뒤(높은 km) IC로 진입
     function hwEntry(d, lane, km) {
       const fwd = (lane === '상') === d.inc;   // 진행 방향으로 km가 늘어나는지
@@ -2187,10 +2202,10 @@
         b.type = 'button';
         b.textContent = '🧭 ' + ic.n + ' 거쳐 출동경로';
         b.style.cssText = 'margin-top:6px;width:100%;padding:9px 0;border:0;border-radius:8px;background:#2563eb;color:#fff;font:700 14px sans-serif;cursor:pointer;';
-        b.onclick = ev => {
+        b.onclick = async ev => {
           ev.stopPropagation();
           // 출동대 -> 진입 IC 톨게이트까지만 카카오로 탐색하고, IC -> 주소는 이정선을 따라 직접 이어 붙임
-          const g = hwGate(hw, ic);
+          const g = await hwTgFind(ic, hwGate(hw, ic));
           const kk0 = hwKmAt(hw, Number(it.y), Number(it.x));
           if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, hwLeg: { hw, k1: ic.km, k2: kk0.km } });
           else runRouteGuidance({ name: it.name, x: Number(it.x), y: Number(it.y) });
