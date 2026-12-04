@@ -2205,9 +2205,10 @@
         b.onclick = async ev => {
           ev.stopPropagation();
           // 출동대 -> 진입 IC 톨게이트까지만 카카오로 탐색하고, IC -> 주소는 이정선을 따라 직접 이어 붙임
-          const g = await hwTgFind(ic, hwGate(hw, ic));
+          const g0 = hwGate(hw, ic);
+          const g = await hwTgFind(ic, g0);
           const kk0 = hwKmAt(hw, Number(it.y), Number(it.x));
-          if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, hwLeg: { hw, k1: ic.km, k2: kk0.km }, dbgTg: (g.nm || '영업소좌표') + ' ' + g.x.toFixed(5) + ',' + g.y.toFixed(5) });
+          if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, hwLeg: { hw, k1: ic.km, k2: kk0.km }, alts: g.nm ? [g0] : [], dbgTg: (g.nm || '영업소좌표') + ' ' + g.x.toFixed(5) + ',' + g.y.toFixed(5) });
           else runRouteGuidance({ name: it.name, x: Number(it.x), y: Number(it.y) });
         };
         el.appendChild(b);
@@ -2261,6 +2262,12 @@
 
       // 고속도로로 판별되면 위쪽 출동경로 버튼은 빼고, 상행 / 하행 선택 아래에 "주소로 출동경로"를 둠
       const hw = highwayAt(Number(it.y), Number(it.x));
+      // 4m 초과 도로 데이터가 아직 안 올라온 상태면 다 올라온 뒤 정보창을 다시 열어 상행/하행을 판별
+      if (!hw && !wideLoaded && !it._wRetry) {
+        it._wRetry = true;
+        const tmr = setInterval(() => { if (wideLoaded) { clearInterval(tmr); if (destItem === it) openDestInfo(); } }, 500);
+        setTimeout(() => clearInterval(tmr), 30000);
+      }
       if (!hw) {
         const rb = document.createElement('button');
         rb.className = 'bldg-open-btn';
@@ -3321,6 +3328,15 @@
           if (distToPath(destItem.gate.y, destItem.gate.x, data.path).d > 150) data = await fetchRoute(true);
         } else {
           data = await fetchRoute(!!hasVia);
+          // 톨게이트 후보가 둘이면(카카오 TG 점 / 영업소 좌표) 더 짧은 경로를 사용
+          if (!isReroute && destItem.hwLeg && Array.isArray(destItem.alts)) {
+            for (const a of destItem.alts) {
+              try {
+                const d2 = await fetchRoute(false, a);
+                if (Number(d2.distance) < Number(data.distance)) { data = d2; destItem.x = a.x; destItem.y = a.y; destItem.dbgTg = (destItem.dbgTg || '') + ' / 영업소좌표'; }
+              } catch (e) { /* 후보 실패는 무시 */ }
+            }
+          }
         }
 
         const kakaoPath = data.path;
