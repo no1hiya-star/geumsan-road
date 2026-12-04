@@ -1678,8 +1678,8 @@
         const badge = `${fmtDist(s.dist)} / ${typeTxt}`;
         const btTxt = isNaN(s.bt) ? '정보 없음' : `${s.bt.toFixed(1)}m`;
         const infoHtml =
-          `<div style="padding:8px 10px;font-size:12px;line-height:1.5;">` +
-          `<b>${typeTxt}</b> (${s.rn})<br>` +
+          `<div style="padding:8px 10px;font-size:12px;line-height:1.5;white-space:nowrap;">` +
+          `<b style="font-size:14px;">${typeTxt}</b> (${s.rn})<br>` +
           `도로폭: <b>${btTxt}</b><br>` +
           `${v.name} 전폭 <b>${fmtMm(v.widthMm)}m</b> / 축간거리 <b>${fmtMm(v.wheelbaseMm)}m</b><br>` +
           `판정: <b>${s.verdict}</b>${s.limit > 0 ? ` / 통과 한계 축간거리 ${s.limit.toFixed(2)}m` : ''}` +
@@ -1781,11 +1781,12 @@
     const FAC_MAX_LEVEL = 5;
     function infoBox(props, label, lat, lng) {
       const box = document.createElement('div');
-      box.style.cssText = 'padding:10px 12px;font-size:13px;line-height:1.55;min-width:220px;max-width:290px;box-sizing:border-box;word-break:break-word;';
+      box.style.cssText = 'padding:10px 12px;font-size:13px;line-height:1.55;min-width:220px;max-width:340px;box-sizing:border-box;word-break:keep-all;overflow-wrap:anywhere;';
       const addLine = (text, bold, muted) => {
         const d = document.createElement(bold ? 'b' : 'div');
         d.textContent = text;
-        if (muted) d.style.cssText = 'margin-top:4px;color:#64748b;font-size:11px;';
+        if (bold) d.style.cssText = 'font-size:14px;white-space:nowrap;';
+        if (muted) d.style.cssText = 'margin-top:4px;color:#64748b;font-size:11px;white-space:nowrap;';
         box.appendChild(d);
         if (bold) box.appendChild(document.createElement('br'));
       };
@@ -1805,7 +1806,7 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.textContent = '🧭 출동경로';
-        btn.style.cssText = 'margin-top:8px;width:100%;padding:7px 10px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-weight:700;font-size:12px;cursor:pointer;';
+        btn.style.cssText = 'margin:8px 0 0 44px;width:calc(100% - 44px);padding:7px 10px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-weight:700;font-size:12px;cursor:pointer;';
         btn.addEventListener('click', ev => {
           ev.stopPropagation();
           runRouteGuidance({ name: props.name || label, x: lng, y: lat });
@@ -1995,9 +1996,10 @@
       const ll = destMarker.getPosition();
 
       const box = document.createElement('div');
-      box.style.cssText = 'position:relative;text-align:center;padding:8px 10px;font-size:12px;line-height:1.4;width:230px;box-sizing:border-box;word-break:keep-all;';
+      box.style.cssText = 'position:relative;text-align:center;padding:8px 10px;font-size:12px;line-height:1.4;width:210px;margin-left:44px;box-sizing:border-box;word-break:keep-all;';
 
       const b = document.createElement('b');
+      b.style.fontSize = '14px';
       b.textContent = it.name;
       box.appendChild(b);
 
@@ -2490,8 +2492,8 @@
             return;
           }
           const html =
-            `<div style="padding:8px 10px;font-size:12px;line-height:1.5;">` +
-            `<b>${hz.title}</b><br>` +
+            `<div style="padding:8px 10px;font-size:12px;line-height:1.5;white-space:nowrap;">` +
+            `<b style="font-size:14px;">${hz.title}</b><br>` +
             (hz.sub ? `${hz.sub}<br>` : `출발 기준 약 ${(hz.distFromStart / 1000).toFixed(1)}km / ${hz.rn}<br>`) +
             `<div style="margin-top:4px;color:#64748b;font-size:11px;">※ 공공데이터 기준, 실제와 다를 수 있음</div></div>`;
           infoWin.setContent(html);
