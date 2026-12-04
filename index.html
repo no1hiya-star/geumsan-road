@@ -1215,7 +1215,7 @@
               const vLine = v && !isNaN(it.bt)
                 ? `<br>여유 폭(${v.name}): <b style="white-space:nowrap">${(it.bt - v.width).toFixed(2)}m</b>`
                 : '';
-              infoWin.setContent(`<div style="padding:6px 8px;font-size:12px;">` +
+              infoWin.setContent(`<div style="padding:6px 8px;font-size:12px;white-space:nowrap;">` +
                 `<b>${it.rn || '도로명 없음'}</b><br>도로폭: <b>${isNaN(it.bt) ? '정보 없음' : it.bt + 'm'}</b>${vLine}<br>${it.rbp ? it.rbp + ' <span style="color:#94a3b8;font-size:11px;">(도로기점주소)</span>' : ''}` +
                 `<div style="margin-top:4px;color:#64748b;font-size:11px;">※ 공공데이터 기준, 실제와 다를 수 있음</div>` +
                 `<button type="button" onclick="openReportHere()" style="margin-top:6px;padding:6px 12px;border:1px solid #94a3b8;border-radius:8px;background:#fff;font:700 13px sans-serif;">제보</button></div>`);
