@@ -2029,9 +2029,15 @@
         segs: [{"l": "상", "lo": 23.5, "hi": 27.2, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "상", "lo": 27.2, "hi": 30.9, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "상", "lo": 30.9, "hi": 32.66, "t": ["청당", "풍세", "구성(구조구급)"]}, {"l": "상", "lo": 32.66, "hi": 34.42, "t": ["청당", "풍세", "구성(구조구급)"]}, {"l": "상", "lo": 34.42, "hi": 36.18, "t": ["청당", "풍세", "구성(구조구급)"]}, {"l": "상", "lo": 36.18, "hi": 37.94, "t": ["청당", "풍세", "구성(구조구급)"]}, {"l": "상", "lo": 37.94, "hi": 39.7, "t": ["청당", "풍세", "구성(구조구급)"]}, {"l": "상", "lo": 39.7, "hi": 41.75, "t": ["독립", "성남", "구성(구조구급)"]}, {"l": "상", "lo": 41.75, "hi": 43.8, "t": ["독립", "성남", "구성(구조구급)"]}, {"l": "하", "lo": 23.5, "hi": 27.2, "t": ["신창", "모종(구조구급)", "배방"]}, {"l": "하", "lo": 27.2, "hi": 30.9, "t": ["신창", "모종(구조구급)", "배방"]}, {"l": "하", "lo": 30.9, "hi": 32.66, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "하", "lo": 32.66, "hi": 34.42, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "하", "lo": 34.42, "hi": 36.18, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "하", "lo": 36.18, "hi": 37.94, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "하", "lo": 37.94, "hi": 39.7, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "하", "lo": 39.7, "hi": 41.75, "t": ["청당", "풍세", "구성(구조구급)"]}, {"l": "하", "lo": 41.75, "hi": 43.8, "t": ["청당", "풍세", "구성(구조구급)"]}]
       }
     };
+    // 다른 노선의 IC로 진입해서 이어 오는 경우: 이 노선 이 방향에 진입 IC가 없으면 아래 IC(다른 노선)로 진입하고,
+    // pre 구간(다른 노선 선)을 지나 jct(이 노선 시작 km)부터 이어 간다
+    const HW_LINK = {
+      '논산천안고속도로': { '상': { n: '논산IC', km: 195.5, x: 127.132461, y: 36.124035, link: { jct: 195.5, pre: { hw: '호남고속도로(지선)', k1: 5.5, k2: 0 } } } }
+    };
     // 고속도로 위 좌표의 대략적 km (진입 IC 사이를 좌표 비율로 계산)
     // 고속도로 이정(km) 좌표 파일: 처음 필요할 때 한 번만 불러옴 (좌표 -> km 변환)
     const HW_KM_NAME = {
+      '호남고속도로(지선)': { n: '호남선의 지선', off: 0 },
       '통영대전고속도로': { n: '통영대전선', off: 0 }, '경부고속도로': { n: '경부선', off: 0 },
       '당진영덕고속도로': { n: '서산영덕선(당진대전선)', off: 0 }, '논산천안고속도로': { n: '논산천안선', off: 195.5 },
       '서천공주고속도로': { n: '서천공주선', off: 0 }, '서해안고속도로': { n: '서해안선', off: 0 },
@@ -2206,7 +2212,8 @@
       const kk = hwKmAt(hw, Number(it.y), Number(it.x));
       const km = kk ? kk.km : hwEstKm(data, Number(it.y), Number(it.x));
       if (km === null) { add('위치를 찾지 못했습니다', 'color:#64748b;'); return; }
-      const ic = hwEntry(data, lane, km);
+      let ic = hwEntry(data, lane, km);
+      if (!ic && HW_LINK[hw] && HW_LINK[hw][lane]) ic = HW_LINK[hw][lane];
       const tm = hwTeams(data, lane, km);
       if (ic) add('진입 ' + ic.n, 'font-weight:700;');
       else add('이 방향 진입 IC가 없습니다', 'color:#64748b;');
@@ -2227,7 +2234,7 @@
           const kk0 = hwKmAt(hw, Number(it.y), Number(it.x));
           // IC 뒤 본선 위(고른 방향 차로) 점들: 카카오가 IC 램프를 직접 타고 오르게 하는 1순위 도착점 (가까운 순서로 시도)
           const pts = [];
-          if (kk0) {
+          if (kk0 && !ic.link) {
             const fwd1 = (lane === '상') === data.inc;
             const span = Math.abs(kk0.km - ic.km);
             [0.3, 0.8, 1.5, 3].forEach(st => {
@@ -2237,7 +2244,7 @@
               if (kp && kp.dist < 30) pts.push({ x: P.x, y: P.y, km: kp.km, eh: (Math.atan2(kp.tx, kp.ty) * 180 / Math.PI + 360 + (fwd1 ? 0 : 180)) % 360 });
             });
           }
-          if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, hwLeg: { hw, k1: ic.km, k2: kk0.km, pts }, alts: g.nm ? [g0] : [], dbgTg: (g.nm || '영업소좌표') + ' ' + g.x.toFixed(5) + ',' + g.y.toFixed(5) });
+          if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, hwLeg: { hw, k1: ic.link ? ic.link.jct : ic.km, k2: kk0.km, pts, pre: ic.link ? ic.link.pre : null }, alts: g.nm ? [g0] : [], dbgTg: (g.nm || '영업소좌표') + ' ' + g.x.toFixed(5) + ',' + g.y.toFixed(5) });
           else runRouteGuidance({ name: it.name, x: Number(it.x), y: Number(it.y) });
         };
         el.appendChild(b);
@@ -3431,8 +3438,9 @@
           // 고속도로 선은 톨게이트에서 가장 가까운 본선 지점(진행 방향으로 주소보다 앞)에서 시작
           let kS = destItem.hwLeg.k1;
           const kt = hwKmAt(destItem.hwLeg.hw, Number(destItem.y), Number(destItem.x));
-          if (kt && (destItem.hwLeg.k2 > destItem.hwLeg.k1 ? kt.km < destItem.hwLeg.k2 : kt.km > destItem.hwLeg.k2)) kS = kt.km;
-          const ln = hwLine(destItem.hwLeg.hw, kS, destItem.hwLeg.k2);
+          if (!destItem.hwLeg.pre && kt && (destItem.hwLeg.k2 > destItem.hwLeg.k1 ? kt.km < destItem.hwLeg.k2 : kt.km > destItem.hwLeg.k2)) kS = kt.km;
+          const pre = destItem.hwLeg.pre ? hwLine(destItem.hwLeg.pre.hw, destItem.hwLeg.pre.k1, destItem.hwLeg.pre.k2) : [];
+          const ln = pre.concat(hwLine(destItem.hwLeg.hw, kS, destItem.hwLeg.k2));
           if (ln.length > 1) {
             let len = 0;
             for (let i = 1; i < ln.length; i++) {
