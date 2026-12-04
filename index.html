@@ -1025,7 +1025,7 @@
         const now = Date.now();
         if (simActive && now - lastIdleAt < 1500) return;   // 모의주행 중에는 1.5초에 한 번만
         lastIdleAt = now;
-        updateVisible(); updateFacilities();
+        updateVisible(); updateFacilities(); updateGaekubu();
       });
       bindRouteMapEvents();
       kakao.maps.event.addListener(map, 'dragstart', () => setTrackMode('none'));
@@ -1915,6 +1915,78 @@
       renderFacilities();
     }
 
+    // ===== 중앙분리대 개구부: 고속도로 위에 작은 청록 마름모로 표시 (확대했을 때만) =====
+    const GK_MAX_LEVEL = 6;
+    let gkMarkers = null, gkLoading = false;
+    function gkInfoBox(g) {
+      const box = document.createElement('div');
+      box.style.cssText = 'padding:10px 12px;font-size:13px;line-height:1.55;min-width:240px;max-width:340px;box-sizing:border-box;word-break:keep-all;overflow-wrap:anywhere;';
+      const line = (text, bold, muted) => {
+        const d = document.createElement(bold ? 'b' : 'div');
+        d.textContent = text;
+        if (bold) d.style.cssText = 'font-size:14px;white-space:nowrap;';
+        else d.style.cssText = muted ? 'margin-top:4px;color:#64748b;font-size:11px;white-space:nowrap;' : 'white-space:nowrap;';
+        box.appendChild(d);
+        if (bold) box.appendChild(document.createElement('br'));
+      };
+      line('중앙분리대 개구부', true);
+      line(g[2] + ' / ' + g[3] + 'k');
+      line('절단 방식: ' + g[4]);
+      line('형태: ' + g[5]);
+      line('폭 ' + g[6] + 'm / 높이 ' + g[7] + 'm');
+      line('※ 참고용, 실제와 다를 수 있음', false, true);
+      return box;
+    }
+    function makeGkEl() {
+      const el = document.createElement('div');
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-label', '중앙분리대 개구부 정보 보기');
+      el.style.cssText = 'width:26px;height:26px;display:flex;align-items:center;justify-content:center;transform-origin:50% 50%;transform:rotate(' + mapRotation + 'deg);cursor:pointer;';
+      const dm = document.createElement('div');
+      dm.style.cssText = 'width:18px;height:18px;background:#0891b2;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);transform:rotate(45deg);display:flex;align-items:center;justify-content:center;';
+      const t = document.createElement('div');
+      t.textContent = '⇄';
+      t.style.cssText = 'transform:rotate(-45deg);color:#fff;font:700 11px/1 sans-serif;';
+      dm.appendChild(t); el.appendChild(dm);
+      return el;
+    }
+    function loadGaekubu() {
+      if (gkLoading || !location.protocol.startsWith('http')) return;
+      gkLoading = true;
+      fetch('./gaekubu.json').then(r => r.ok ? r.json() : null).then(d => {
+        if (!d || !Array.isArray(d.g)) { gkLoading = false; return; }
+        gkMarkers = d.g.map(g => {
+          const pos = new kakao.maps.LatLng(g[0], g[1]);
+          const el = makeGkEl();
+          const m = new kakao.maps.CustomOverlay({ position: pos, xAnchor: 0.5, yAnchor: 0.5, zIndex: 6, content: el });
+          el.addEventListener('click', ev => {
+            ev.stopPropagation();
+            if (rvPickerActive) { if (typeof window.moveRvPickerTo === 'function') window.moveRvPickerTo(pos); return; }
+            infoWin.setContent(gkInfoBox(g));
+            infoWin.setPosition(pos);
+            infoWin.open(map);
+          });
+          return { m, el, shown: false, lat: g[0], lng: g[1] };
+        });
+        updateGaekubu();
+      }).catch(() => { gkLoading = false; });
+    }
+    function updateGaekubu() {
+      if (!map) return;
+      const show = map.getLevel() <= GK_MAX_LEVEL;
+      if (show && !gkMarkers) { loadGaekubu(); return; }
+      if (!gkMarkers) return;
+      let sw = null, ne = null;
+      if (show) { const bd = map.getBounds(); sw = bd.getSouthWest(); ne = bd.getNorthEast(); }
+      const pad = 0.01;
+      gkMarkers.forEach(o => {
+        const vis = show && o.lat >= sw.getLat() - pad && o.lat <= ne.getLat() + pad && o.lng >= sw.getLng() - pad && o.lng <= ne.getLng() + pad;
+        if (vis) o.el.style.transform = 'rotate(' + mapRotation + 'deg)';
+        if (vis && !o.shown) { o.m.setMap(map); o.shown = true; }
+        else if (!vis && o.shown) { o.m.setMap(null); o.shown = false; }
+      });
+    }
+
     function startWatch(high) {
       if (watchId !== null) navigator.geolocation.clearWatch(watchId);
       watchId = navigator.geolocation.watchPosition(onPosition, err => {
@@ -1992,11 +2064,73 @@
     // 고속도로별 진입 IC와 구간별 출동대 (통영대전 먼저 적용, km는 출동대 자료 기준)
     const HW_DATA = {
       '통영대전고속도로': {
-        ics: [{"n": "남대전IC", "km": 204.6, "x": 127.474086, "y": 36.265539}, {"n": "추부IC", "km": 196, "x": 127.483998, "y": 36.193676}, {"n": "금산IC", "km": 184.7, "x": 127.52323, "y": 36.104877}, {"n": "무주IC", "km": 167.5, "x": 127.645608, "y": 35.977492}],
+        inc: true,
+        ics: [{"n": "남대전IC", "km": 204.5, "x": 127.474086, "y": 36.265539}, {"n": "추부IC", "km": 196.1, "x": 127.483998, "y": 36.193676}, {"n": "금산IC", "km": 184.7, "x": 127.52323, "y": 36.104877}, {"n": "무주IC", "km": 165.6, "x": 127.645608, "y": 35.977492}],
         segs: [{"l": "상", "lo": 204.6, "hi": 208, "t": ["대전소방본부"]}, {"l": "상", "lo": 200, "hi": 204.6, "t": ["추부", "제원", "금산"]}, {"l": "상", "lo": 196, "hi": 200, "t": ["추부", "제원", "금산"]}, {"l": "상", "lo": 189, "hi": 196, "t": ["제원", "금산", "추부"]}, {"l": "상", "lo": 184.7, "hi": 189, "t": ["제원", "금산", "추부"]}, {"l": "상", "lo": 179, "hi": 184.7, "t": ["전북소방본부"]}, {"l": "상", "lo": 167.5, "hi": 179, "t": ["전북소방본부"]}, {"l": "하", "lo": 204.6, "hi": 208, "t": ["대전소방본부"]}, {"l": "하", "lo": 200, "hi": 204.6, "t": ["대전소방본부"]}, {"l": "하", "lo": 196, "hi": 200, "t": ["대전소방본부"]}, {"l": "하", "lo": 189, "hi": 196, "t": ["추부", "금산", "제원"]}, {"l": "하", "lo": 184.7, "hi": 189, "t": ["추부", "금산", "제원"]}, {"l": "하", "lo": 179, "hi": 184.7, "t": ["제원", "금산", "추부"]}, {"l": "하", "lo": 167.5, "hi": 179, "t": ["제원", "금산", "추부"]}]
+      },
+      '경부고속도로': {
+        inc: true,
+        ics: [{"n": "청주IC", "km": 305.1, "x": 127.381149, "y": 36.625222}, {"n": "목천IC", "km": 329.9, "x": 127.228806, "y": 36.765348}, {"n": "천안IC", "km": 340.1, "x": 127.169628, "y": 36.825941}, {"n": "북천안IC", "km": 348.6, "x": 127.181623, "y": 36.899822}, {"n": "안성IC", "km": 359.8, "x": 127.155463, "y": 36.992526}],
+        segs: [{"l": "상", "lo": 354, "hi": 360.1, "t": ["직산", "입장", "성거"]}, {"l": "상", "lo": 348.2, "hi": 354, "t": ["직산", "입장", "성거"]}, {"l": "상", "lo": 340.14, "hi": 348.2, "t": ["구성", "두정", "서부"]}, {"l": "상", "lo": 335.6, "hi": 340.14, "t": ["독립", "청당", "성남"]}, {"l": "상", "lo": 333.4, "hi": 335.6, "t": ["독립", "청당", "성남"]}, {"l": "상", "lo": 329.9, "hi": 333.4, "t": ["독립", "성남", "구성"]}, {"l": "상", "lo": 316, "hi": 321, "t": ["충북소방본부"]}, {"l": "상", "lo": 305.1, "hi": 316, "t": ["충북소방본부"]}, {"l": "하", "lo": 350.4, "hi": 360.1, "t": ["경기소방본부"]}, {"l": "하", "lo": 348.2, "hi": 350.4, "t": ["경기소방본부"]}, {"l": "하", "lo": 343.6, "hi": 348.2, "t": ["직산", "입장", "성거"]}, {"l": "하", "lo": 340.14, "hi": 343.6, "t": ["직산", "입장", "성거"]}, {"l": "하", "lo": 333.4, "hi": 340.14, "t": ["구성", "두정", "서부"]}, {"l": "하", "lo": 329.9, "hi": 333.4, "t": ["구성", "두정", "서부"]}, {"l": "하", "lo": 324.4, "hi": 329.9, "t": ["독립", "성남", "구성", "병천"]}, {"l": "하", "lo": 308.7, "hi": 324.4, "t": ["독립", "성남", "구성", "병천"]}, {"l": "하", "lo": 305.1, "hi": 308.7, "t": ["충북", "독립"]}]
+      },
+      '당진영덕고속도로': {
+        inc: true,
+        ics: [{"n": "면천IC", "km": 4.0, "x": 126.647797, "y": 36.824095}, {"n": "고덕IC", "km": 12.7, "x": 126.705417, "y": 36.761649}, {"n": "예산수덕사IC", "km": 24.8, "x": 126.780167, "y": 36.675584}, {"n": "신양IC", "km": 36.9, "x": 126.865077, "y": 36.592244}, {"n": "유구IC", "km": 46.9, "x": 126.96927, "y": 36.565608}, {"n": "마곡사IC", "km": 56.5, "x": 127.025285, "y": 36.496442, "no": "하"}, {"n": "공주IC", "km": 65.9, "x": 127.12082, "y": 36.492171}, {"n": "서세종IC", "km": 72.8, "x": 127.189224, "y": 36.491678}, {"n": "남세종IC", "km": 85.7, "x": 127.294529, "y": 36.423097}],
+        segs: [{"l": "상", "lo": 90.08, "hi": 91.86, "t": ["대전소방본부"]}, {"l": "상", "lo": 85.45, "hi": 90.08, "t": ["대전소방본부"]}, {"l": "상", "lo": 72.89, "hi": 85.45, "t": ["세종소방본부"]}, {"l": "상", "lo": 69.99, "hi": 72.89, "t": ["신관", "웅진", "우성"]}, {"l": "상", "lo": 65.89, "hi": 69.99, "t": ["신관", "웅진", "우성"]}, {"l": "상", "lo": 63.02, "hi": 65.89, "t": ["유구", "우성", "신관"]}, {"l": "상", "lo": 60.35, "hi": 63.02, "t": ["유구", "우성", "신관"]}, {"l": "상", "lo": 56.56, "hi": 60.35, "t": ["유구", "우성", "신관"]}, {"l": "상", "lo": 56.48, "hi": 56.56, "t": ["유구", "신양", "운곡"]}, {"l": "상", "lo": 55.67, "hi": 56.48, "t": ["유구", "신양", "운곡"]}, {"l": "상", "lo": 53, "hi": 55.67, "t": ["유구", "신양", "운곡"]}, {"l": "상", "lo": 49.21, "hi": 53, "t": ["유구", "신양", "운곡"]}, {"l": "상", "lo": 47.42, "hi": 49.21, "t": ["유구", "신양", "운곡"]}, {"l": "상", "lo": 44.2, "hi": 47.42, "t": ["신양", "운곡", "유구", "오가"]}, {"l": "상", "lo": 42.1, "hi": 44.2, "t": ["신양", "운곡", "유구", "오가"]}, {"l": "상", "lo": 36.89, "hi": 42.1, "t": ["신양", "운곡", "유구", "오가"]}, {"l": "상", "lo": 33.9, "hi": 36.89, "t": ["오가", "금오", "삽교"]}, {"l": "상", "lo": 30.33, "hi": 33.9, "t": ["오가", "금오", "삽교"]}, {"l": "상", "lo": 24.38, "hi": 30.33, "t": ["오가", "금오", "삽교"]}, {"l": "상", "lo": 12.7, "hi": 24.38, "t": ["덕산", "면천", "합덕"]}, {"l": "상", "lo": 8.68, "hi": 12.7, "t": ["면천", "순성", "합덕"]}, {"l": "상", "lo": 4.04, "hi": 8.68, "t": ["면천", "순성", "합덕"]}, {"l": "상", "lo": 0, "hi": 4.04, "t": ["운산", "기지시", "송산"]}, {"l": "하", "lo": 90.08, "hi": 91.86, "t": ["대전소방본부"]}, {"l": "하", "lo": 85.45, "hi": 90.08, "t": ["대전소방본부"]}, {"l": "하", "lo": 72.89, "hi": 85.45, "t": ["세종", "대전"]}, {"l": "하", "lo": 69.99, "hi": 72.89, "t": ["신관", "세종", "세종"]}, {"l": "하", "lo": 65.89, "hi": 69.99, "t": ["신관", "세종", "세종"]}, {"l": "하", "lo": 63.02, "hi": 65.89, "t": ["신관", "웅진", "우성"]}, {"l": "하", "lo": 60.35, "hi": 63.02, "t": ["신관", "웅진", "우성"]}, {"l": "하", "lo": 55.67, "hi": 56.48, "t": ["우성", "신관", "웅진"]}, {"l": "하", "lo": 53, "hi": 55.67, "t": ["우성", "신관", "웅진"]}, {"l": "하", "lo": 49.21, "hi": 53, "t": ["우성", "신관", "웅진"]}, {"l": "하", "lo": 47.42, "hi": 49.21, "t": ["우성", "신관", "웅진"]}, {"l": "하", "lo": 44.2, "hi": 47.42, "t": ["유구", "신양", "우성"]}, {"l": "하", "lo": 42.1, "hi": 44.2, "t": ["유구", "신양", "우성"]}, {"l": "하", "lo": 36.89, "hi": 42.1, "t": ["유구", "신양", "우성"]}, {"l": "하", "lo": 33.9, "hi": 36.89, "t": ["신양", "유구", "운곡", "오가"]}, {"l": "하", "lo": 30.33, "hi": 33.9, "t": ["신양", "유구", "운곡", "오가"]}, {"l": "하", "lo": 24.38, "hi": 30.33, "t": ["신양", "유구", "운곡", "오가"]}, {"l": "하", "lo": 12.7, "hi": 24.38, "t": ["오가", "금오", "삽교"]}, {"l": "하", "lo": 8.68, "hi": 12.7, "t": ["덕산", "면천", "합덕"]}, {"l": "하", "lo": 4.04, "hi": 8.68, "t": ["덕산", "면천", "합덕"]}, {"l": "하", "lo": 0, "hi": 4.04, "t": ["면천", "순성", "합덕"]}]
+      },
+      '논산천안고속도로': {
+        inc: true,
+        ics: [{"n": "연무IC", "km": 203.6, "x": 127.057635, "y": 36.144064}, {"n": "서논산IC", "km": 212.3, "x": 127.058105, "y": 36.220983}, {"n": "탄천IC", "km": 221.4, "x": 127.070231, "y": 36.301348}, {"n": "남공주IC", "km": 235.1, "x": 127.086528, "y": 36.423234}, {"n": "정안IC", "km": 258.3, "x": 127.122346, "y": 36.621468}, {"n": "남풍세IC", "km": 270.7, "x": 127.140671, "y": 36.71948}, {"n": "남천안IC", "km": 275.0, "x": 127.1665, "y": 36.7528}],
+        segs: [{"l": "상", "lo": 273, "hi": 276.1, "t": ["청당", "구성", "독립"]}, {"l": "상", "lo": 269, "hi": 273, "t": ["풍세", "독립", "청당"]}, {"l": "상", "lo": 263.18, "hi": 269, "t": ["정안", "신관", "풍세"]}, {"l": "상", "lo": 258.38, "hi": 263.18, "t": ["정안", "신관", "풍세"]}, {"l": "상", "lo": 252.26, "hi": 258.38, "t": ["신관", "웅진", "우성"]}, {"l": "상", "lo": 247.39, "hi": 252.26, "t": ["신관", "웅진", "우성"]}, {"l": "상", "lo": 243.44, "hi": 247.39, "t": ["신관", "웅진", "우성"]}, {"l": "상", "lo": 241.16, "hi": 243.44, "t": ["우성", "웅진", "신관"]}, {"l": "상", "lo": 235.14, "hi": 241.16, "t": ["웅진", "신관", "우성"]}, {"l": "상", "lo": 226.83, "hi": 235.14, "t": ["탄천", "이인", "반월"]}, {"l": "상", "lo": 220.67, "hi": 226.83, "t": ["탄천", "이인", "반월"]}, {"l": "상", "lo": 212.27, "hi": 220.67, "t": ["반월", "내동", "강경"]}, {"l": "상", "lo": 203.57, "hi": 212.27, "t": ["강경", "연무", "내동"]}, {"l": "상", "lo": 198, "hi": 203.57, "t": ["연무", "강경", "내동"]}, {"l": "상", "lo": 195.16, "hi": 198, "t": ["연무", "강경", "내동"]}, {"l": "하", "lo": 273, "hi": 276.1, "t": ["독립", "구성", "두정"]}, {"l": "하", "lo": 269, "hi": 273, "t": ["독립", "청당", "구성"]}, {"l": "하", "lo": 263.18, "hi": 269, "t": ["풍세", "독립", "청당"]}, {"l": "하", "lo": 258.38, "hi": 263.18, "t": ["풍세", "독립", "청당"]}, {"l": "하", "lo": 252.26, "hi": 258.38, "t": ["정안", "신관", "풍세"]}, {"l": "하", "lo": 247.39, "hi": 252.26, "t": ["정안", "신관", "풍세"]}, {"l": "하", "lo": 243.44, "hi": 247.39, "t": ["정안", "신관", "풍세"]}, {"l": "하", "lo": 241.16, "hi": 243.44, "t": ["정안", "신관"]}, {"l": "하", "lo": 235.14, "hi": 241.16, "t": ["신관", "우성", "정안"]}, {"l": "하", "lo": 226.83, "hi": 235.14, "t": ["탄천", "이인", "계룡"]}, {"l": "하", "lo": 220.67, "hi": 226.83, "t": ["탄천", "이인", "계룡"]}, {"l": "하", "lo": 212.27, "hi": 220.67, "t": ["탄천", "이인", "반월"]}, {"l": "하", "lo": 203.57, "hi": 212.27, "t": ["반월", "내동", "강경"]}, {"l": "하", "lo": 198, "hi": 203.57, "t": ["강경", "연무", "내동"]}, {"l": "하", "lo": 195.16, "hi": 198, "t": ["강경", "연무", "내동"]}]
+      },
+      '서천공주고속도로': {
+        inc: true,
+        ics: [{"n": "서부여IC", "km": 22.9, "x": 126.790051, "y": 36.239917}, {"n": "부여IC", "km": 31.7, "x": 126.852165, "y": 36.29819}, {"n": "청양IC", "km": 43.9, "x": 126.94612, "y": 36.376452}, {"n": "서공주IC", "km": 57.8, "x": 127.054846, "y": 36.457543}],
+        segs: [{"l": "상", "lo": 57.8, "hi": 61.4, "t": ["우성", "신관", "웅진"]}, {"l": "상", "lo": 48.3, "hi": 57.8, "t": ["정산", "장평", "백제"]}, {"l": "상", "lo": 46.6, "hi": 48.3, "t": ["정산", "장평", "백제"]}, {"l": "상", "lo": 44.13, "hi": 46.6, "t": ["정산", "장평", "백제"]}, {"l": "상", "lo": 34.9, "hi": 44.13, "t": ["백제", "사비", "홍산"]}, {"l": "상", "lo": 33.8, "hi": 34.9, "t": ["백제", "사비", "홍산"]}, {"l": "상", "lo": 31.72, "hi": 33.8, "t": ["백제", "사비", "홍산"]}, {"l": "상", "lo": 25.07, "hi": 31.72, "t": ["홍산", "백제", "임천"]}, {"l": "상", "lo": 22.86, "hi": 25.07, "t": ["홍산", "백제", "임천"]}, {"l": "상", "lo": 16.95, "hi": 22.86, "t": ["한산", "서천", "군산-장항"]}, {"l": "상", "lo": 16, "hi": 16.95, "t": ["한산", "서천", "군산-장항"]}, {"l": "상", "lo": 10.1, "hi": 16, "t": ["한산", "서천", "군산-장항"]}, {"l": "상", "lo": 4.72, "hi": 10.1, "t": ["한산", "서천", "군산-장항"]}, {"l": "상", "lo": 1.57, "hi": 4.72, "t": ["한산", "서천", "군산-장항"]}, {"l": "상", "lo": 1.52, "hi": 1.57, "t": ["한산", "서천", "군산-장항"]}, {"l": "하", "lo": 57.8, "hi": 61.4, "t": ["신관", "웅진", "우성"]}, {"l": "하", "lo": 48.3, "hi": 57.8, "t": ["우성", "신관", "웅진"]}, {"l": "하", "lo": 46.6, "hi": 48.3, "t": ["우성", "신관", "웅진"]}, {"l": "하", "lo": 44.13, "hi": 46.6, "t": ["우성", "신관", "웅진"]}, {"l": "하", "lo": 33.8, "hi": 44.13, "t": ["정산", "장평", "백제"]}, {"l": "하", "lo": 31.72, "hi": 33.8, "t": ["정산", "장평", "백제"]}, {"l": "하", "lo": 25.07, "hi": 31.72, "t": ["백제", "사비", "홍산"]}, {"l": "하", "lo": 22.86, "hi": 25.07, "t": ["백제", "사비", "홍산"]}, {"l": "하", "lo": 16.95, "hi": 22.86, "t": ["홍산", "백제", "사비"]}, {"l": "하", "lo": 16, "hi": 16.95, "t": ["홍산", "백제", "사비"]}, {"l": "하", "lo": 4.72, "hi": 16, "t": ["홍산", "백제", "사비"]}, {"l": "하", "lo": 1.57, "hi": 4.72, "t": ["홍산", "백제", "사비"]}, {"l": "하", "lo": 1.52, "hi": 1.57, "t": ["홍산", "백제", "사비"]}]
+      },
+      '서해안고속도로': {
+        inc: true,
+        ics: [{"n": "군산IC", "km": 145.7, "x": 126.795854, "y": 36.007256}, {"n": "서천IC", "km": 161.0, "x": 126.688894, "y": 36.097015}, {"n": "춘장대IC", "km": 172.8, "x": 126.603718, "y": 36.168139}, {"n": "무창포IC", "km": 181.7, "x": 126.564116, "y": 36.24055}, {"n": "대천IC", "km": 193.5, "x": 126.575118, "y": 36.333093}, {"n": "광천IC", "km": 213.3, "x": 126.58597, "y": 36.498469}, {"n": "홍성IC", "km": 224.1, "x": 126.560061, "y": 36.592}, {"n": "해미IC", "km": 237.5, "x": 126.558131, "y": 36.710074}, {"n": "서산IC", "km": 248.6, "x": 126.56897, "y": 36.808721}, {"n": "당진IC", "km": 264.3, "x": 126.702757, "y": 36.894839}, {"n": "송악IC", "km": 273.2, "x": 126.788329, "y": 36.936333}, {"n": "서평택IC", "km": 285.2, "x": 126.86942, "y": 36.998219}],
+        segs: [{"l": "상", "lo": 275.4, "hi": 284.18, "t": ["송악", "기지시", "송간"]}, {"l": "상", "lo": 272.64, "hi": 275.4, "t": ["송악", "기지시", "송간"]}, {"l": "상", "lo": 265.9, "hi": 272.64, "t": ["기지시", "송산", "신평"]}, {"l": "상", "lo": 264.57, "hi": 265.9, "t": ["기지시", "송산", "신평"]}, {"l": "상", "lo": 255.2, "hi": 264.57, "t": ["면천", "운산", "음암"]}, {"l": "상", "lo": 248.62, "hi": 255.2, "t": ["운산", "음암", "해미"]}, {"l": "상", "lo": 243.77, "hi": 248.62, "t": ["해미", "갈산", "운산"]}, {"l": "상", "lo": 241.2, "hi": 243.77, "t": ["해미", "갈산", "운산"]}, {"l": "상", "lo": 237.9, "hi": 241.2, "t": ["해미", "갈산", "운산"]}, {"l": "상", "lo": 229, "hi": 237.9, "t": ["갈산", "옥암", "광천"]}, {"l": "상", "lo": 224.22, "hi": 229, "t": ["갈산", "옥암", "광천"]}, {"l": "상", "lo": 219.38, "hi": 224.22, "t": ["광천", "갈산", "주포"]}, {"l": "상", "lo": 213.42, "hi": 219.38, "t": ["광천", "갈산", "주포"]}, {"l": "상", "lo": 212, "hi": 213.42, "t": ["신흑", "명천", "웅천"]}, {"l": "상", "lo": 198.59, "hi": 212, "t": ["신흑", "명천", "웅천"]}, {"l": "상", "lo": 193.68, "hi": 198.59, "t": ["신흑", "명천", "웅천"]}, {"l": "상", "lo": 186, "hi": 193.68, "t": ["웅천", "비인", "서천"]}, {"l": "상", "lo": 181.56, "hi": 186, "t": ["웅천", "비인", "서천"]}, {"l": "상", "lo": 177, "hi": 181.56, "t": ["비인", "서천", "서면"]}, {"l": "상", "lo": 176, "hi": 177, "t": ["비인", "서천", "서면"]}, {"l": "상", "lo": 172.99, "hi": 176, "t": ["비인", "서천", "서면"]}, {"l": "상", "lo": 169.9, "hi": 172.99, "t": ["서천", "판교", "한산"]}, {"l": "상", "lo": 168, "hi": 169.9, "t": ["서천", "판교", "한산"]}, {"l": "상", "lo": 162.9, "hi": 168, "t": ["서천", "판교", "한산"]}, {"l": "상", "lo": 160.99, "hi": 162.9, "t": ["서천", "판교", "한산"]}, {"l": "상", "lo": 154, "hi": 160.99, "t": ["한산", "서천", "장항"]}, {"l": "상", "lo": 152, "hi": 154, "t": ["한산", "서천", "장항"]}, {"l": "상", "lo": 148, "hi": 152, "t": ["전북소방본부"]}, {"l": "상", "lo": 147, "hi": 148, "t": ["전북소방본부"]}, {"l": "상", "lo": 145.76, "hi": 147, "t": ["전북소방본부"]}, {"l": "하", "lo": 275.4, "hi": 284.18, "t": ["경기소방본부", "송악(행담도휴게소~송악IC일 경우)"]}, {"l": "하", "lo": 272.64, "hi": 275.4, "t": ["경기소방본부", "송악(행담도휴게소~송악IC일 경우)"]}, {"l": "하", "lo": 265.6, "hi": 272.64, "t": ["송악", "신평", "기지시"]}, {"l": "하", "lo": 264.57, "hi": 265.6, "t": ["송악", "신평", "기지시"]}, {"l": "하", "lo": 255.2, "hi": 264.57, "t": ["기지시", "송산", "신평"]}, {"l": "하", "lo": 251.6, "hi": 255.2, "t": ["면천", "기지시", "송산"]}, {"l": "하", "lo": 248.62, "hi": 251.6, "t": ["면천", "기지시", "송산"]}, {"l": "하", "lo": 243.77, "hi": 248.62, "t": ["운산", "음암", "동부"]}, {"l": "하", "lo": 241.2, "hi": 243.77, "t": ["운산", "음암", "동부"]}, {"l": "하", "lo": 237.9, "hi": 241.2, "t": ["운산", "음암", "동부"]}, {"l": "하", "lo": 229, "hi": 237.9, "t": ["해미", "운산", "갈산"]}, {"l": "하", "lo": 224.22, "hi": 229, "t": ["해미", "운산", "갈산"]}, {"l": "하", "lo": 219.38, "hi": 224.22, "t": ["갈산", "옥암", "해미"]}, {"l": "하", "lo": 213.42, "hi": 219.38, "t": ["갈산", "옥암", "해미"]}, {"l": "하", "lo": 198.59, "hi": 213.42, "t": ["광천", "갈산", "주포"]}, {"l": "하", "lo": 193.68, "hi": 198.59, "t": ["광천", "갈산", "주포"]}, {"l": "하", "lo": 186, "hi": 193.68, "t": ["신흑", "명천", "청라"]}, {"l": "하", "lo": 181.56, "hi": 186, "t": ["신흑", "명천", "청라"]}, {"l": "하", "lo": 177, "hi": 181.56, "t": ["웅천", "신흑", "명천"]}, {"l": "하", "lo": 176, "hi": 177, "t": ["웅천", "신흑", "명천"]}, {"l": "하", "lo": 172.99, "hi": 176, "t": ["웅천", "신흑", "명천"]}, {"l": "하", "lo": 169.9, "hi": 172.99, "t": ["비인", "서면", "웅천"]}, {"l": "하", "lo": 168, "hi": 169.9, "t": ["비인", "서면", "웅천"]}, {"l": "하", "lo": 162.9, "hi": 168, "t": ["비인", "서면", "웅천"]}, {"l": "하", "lo": 160.99, "hi": 162.9, "t": ["비인", "서면", "웅천"]}, {"l": "하", "lo": 154, "hi": 160.99, "t": ["서천", "판교", "장항"]}, {"l": "하", "lo": 152, "hi": 154, "t": ["서천", "판교", "장항"]}, {"l": "하", "lo": 148, "hi": 152, "t": ["한산", "서천"]}, {"l": "하", "lo": 145.76, "hi": 148, "t": ["한산", "서천"]}]
+      },
+      '아산청주고속도로': {
+        inc: false,
+        ics: [{"n": "아산IC", "km": 23.7, "x": 126.9758, "y": 36.821652}, {"n": "현충사IC", "km": 31.4, "x": 127.049751, "y": 36.787673}, {"n": "서천안IC", "km": 39.9, "x": 127.137789, "y": 36.762104}],
+        segs: [{"l": "상", "lo": 23.5, "hi": 27.2, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "상", "lo": 27.2, "hi": 30.9, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "상", "lo": 30.9, "hi": 32.66, "t": ["청당", "풍세", "구성(구조구급)"]}, {"l": "상", "lo": 32.66, "hi": 34.42, "t": ["청당", "풍세", "구성(구조구급)"]}, {"l": "상", "lo": 34.42, "hi": 36.18, "t": ["청당", "풍세", "구성(구조구급)"]}, {"l": "상", "lo": 36.18, "hi": 37.94, "t": ["청당", "풍세", "구성(구조구급)"]}, {"l": "상", "lo": 37.94, "hi": 39.7, "t": ["청당", "풍세", "구성(구조구급)"]}, {"l": "상", "lo": 39.7, "hi": 41.75, "t": ["독립", "성남", "구성(구조구급)"]}, {"l": "상", "lo": 41.75, "hi": 43.8, "t": ["독립", "성남", "구성(구조구급)"]}, {"l": "하", "lo": 23.5, "hi": 27.2, "t": ["신창", "모종(구조구급)", "배방"]}, {"l": "하", "lo": 27.2, "hi": 30.9, "t": ["신창", "모종(구조구급)", "배방"]}, {"l": "하", "lo": 30.9, "hi": 32.66, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "하", "lo": 32.66, "hi": 34.42, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "하", "lo": 34.42, "hi": 36.18, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "하", "lo": 36.18, "hi": 37.94, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "하", "lo": 37.94, "hi": 39.7, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "하", "lo": 39.7, "hi": 41.75, "t": ["청당", "풍세", "구성(구조구급)"]}, {"l": "하", "lo": 41.75, "hi": 43.8, "t": ["청당", "풍세", "구성(구조구급)"]}]
       }
     };
     // 고속도로 위 좌표의 대략적 km (진입 IC 사이를 좌표 비율로 계산)
+    // 고속도로 이정(km) 좌표 파일: 처음 필요할 때 한 번만 불러옴 (좌표 -> km 변환)
+    const HW_KM_NAME = {
+      '통영대전고속도로': { n: '통영대전선', off: 0 }, '경부고속도로': { n: '경부선', off: 0 },
+      '당진영덕고속도로': { n: '서산영덕선(당진대전선)', off: 0 }, '논산천안고속도로': { n: '논산천안선', off: 195.5 },
+      '서천공주고속도로': { n: '서천공주선', off: 0 }, '서해안고속도로': { n: '서해안선', off: 0 },
+      '아산청주고속도로': { n: '당진청주선', off: 0 }
+    };
+    let hwKmData = null, hwKmPromise = null;
+    function loadHwKm() {
+      if (!hwKmPromise) hwKmPromise = fetch('./highway_km.json').then(r => r.ok ? r.json() : null).then(d => { hwKmData = d; return d; }).catch(() => null);
+      return hwKmPromise;
+    }
+    // 좌표에 가장 가까운 이정 선분을 찾아 km와 진행(km 증가) 방향을 돌려줌
+    function hwKmAt(hw, lat, lng) {
+      const cfg = HW_KM_NAME[hw];
+      const f = hwKmData && cfg && hwKmData.r[cfg.n];
+      if (!f) return null;
+      const ky = 110540, kx = 111320 * Math.cos(toRad(lat));
+      let best = null;
+      for (let i = 0; i + 5 < f.length; i += 3) {
+        const k1 = f[i], k2 = f[i + 3];
+        if (Math.abs(k2 - k1) > 0.5) continue;
+        const ax = (f[i + 2] - lng) * kx, ay = (f[i + 1] - lat) * ky;
+        const bx = (f[i + 5] - lng) * kx, by = (f[i + 4] - lat) * ky;
+        const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+        const t = l2 > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+        const dd = Math.hypot(ax + t * dx, ay + t * dy);
+        if (!best || dd < best.dist) best = { dist: dd, km: k1 + t * (k2 - k1) + cfg.off, tx: dx, ty: dy };
+      }
+      return (best && best.dist < 400) ? best : null;
+    }
     function hwBest(d, lat, lng) {
       const ky = 110540, kx = 111320 * Math.cos(toRad(lat));
       const a = d.ics.slice().sort((p, q) => p.km - q.km);
@@ -2022,7 +2156,10 @@
       if (!b) return { x: lng, y: lat };
       const ky = 110540, kx = 111320 * Math.cos(toRad(lat));
       let vx = b.dx, vy = b.dy;
+      const kk = hwKmAt(hw, lat, lng);
+      if (kk) { vx = kk.tx; vy = kk.ty; }
       let best = null;
+      if (!kk)
       nearbyWideSegs(lat, lng, 60).forEach(sg => {
         if (sg.rn !== hw) return;
         const dd = segDist(sg, lat, lng, kx, ky);
@@ -2035,15 +2172,16 @@
       }
       const len = Math.hypot(vx, vy);
       if (!len) return { x: lng, y: lat };
-      const side = lane === '상' ? 1 : -1, off = 9;
+      const side = ((lane === '상') === d.inc) ? 1 : -1, off = 9;
       const ox = side * (vy / len) * off, oy = side * (-vx / len) * off;
       return { x: lng + ox / kx, y: lat + oy / ky };
     }
     // 상행(km 증가 방향)은 사고 지점보다 앞(낮은 km) IC, 하행은 뒤(높은 km) IC로 진입
     function hwEntry(d, lane, km) {
-      const c = d.ics.filter(i => lane === '상' ? i.km <= km : i.km >= km);
+      const fwd = (lane === '상') === d.inc;   // 진행 방향으로 km가 늘어나는지
+      const c = d.ics.filter(i => (fwd ? i.km <= km : i.km >= km) && !(i.no && i.no === lane));
       if (!c.length) return null;
-      return c.reduce((m, i) => (lane === '상' ? i.km > m.km : i.km < m.km) ? i : m);
+      return c.reduce((m, i) => (fwd ? i.km > m.km : i.km < m.km) ? i : m);
     }
     function hwTeams(d, lane, km) {
       const sg = d.segs.find(s => s.l === lane && km >= s.lo && km <= s.hi);
@@ -2058,30 +2196,31 @@
     };
 
     // 상행 / 하행을 누르면 진입 IC와 출동대를 보여 줌
-    function showHwResult(hw, lane, it, el) {
+    async function showHwResult(hw, lane, it, el) {
       el.innerHTML = '';
       const add = (txt, css) => { const d = document.createElement('div'); d.textContent = txt; if (css) d.style.cssText = css; el.appendChild(d); return d; };
       const data = HW_DATA[hw];
       if (!data) { add('이 노선은 준비 중입니다', 'color:#64748b;'); return; }
-      const km = hwEstKm(data, Number(it.y), Number(it.x));
+      await loadHwKm();
+      const kk = hwKmAt(hw, Number(it.y), Number(it.x));
+      const km = kk ? kk.km : hwEstKm(data, Number(it.y), Number(it.x));
       if (km === null) { add('위치를 찾지 못했습니다', 'color:#64748b;'); return; }
-      add('📍 약 ' + Math.round(km) + 'k', 'font-weight:700;');
       const ic = hwEntry(data, lane, km);
-      if (!ic) { add('이 방향 진입 IC가 없습니다', 'color:#64748b;'); }
-      else {
-        add('🚪 진입 ' + ic.n);
-        const tm = hwTeams(data, lane, km);
-        if (tm) add('🚒 ' + tm.join(' / '));
+      const tm = hwTeams(data, lane, km);
+      if (ic) add('진입 ' + ic.n, 'font-weight:700;');
+      else add('이 방향 진입 IC가 없습니다', 'color:#64748b;');
+      if (tm) {
+        const NUM = ['①', '②', '③', '④', '⑤'];
+        add('🚒 출동대 ' + tm.map((t, i) => (NUM[i] || (i + 1) + '.') + t).join(' '));
+      }
+      if (ic) {
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = '🧭 ' + ic.n + ' 거쳐 출동경로';
         b.style.cssText = 'margin-top:6px;width:100%;padding:9px 0;border:0;border-radius:8px;background:#2563eb;color:#fff;font:700 14px sans-serif;cursor:pointer;';
         b.onclick = ev => { ev.stopPropagation(); const lp = hwLanePoint(data, hw, lane, Number(it.y), Number(it.x)); runRouteGuidance({ name: it.name, x: lp.x, y: lp.y, via: [{ x: ic.x, y: ic.y }] }); };
         el.appendChild(b);
-        return;
       }
-      const tm2 = hwTeams(data, lane, km);
-      if (tm2) add('🚒 ' + tm2.join(' / '));
     }
 
     // 검색한 위치가 고속도로 위인지 판별 (4m 초과 도로 데이터의 고속도로 선에서 45m 이내)
@@ -2129,22 +2268,23 @@
       };
       box.appendChild(ob);
 
-      const rb = document.createElement('button');
-      rb.className = 'bldg-open-btn';
-      rb.type = 'button';
-      rb.style.background = '#2563eb';
-      rb.textContent = '🧭 출동경로';
-      rb.onclick = ev => {
-        ev.stopPropagation();
-        runRouteGuidance(it);
-      };
-      box.appendChild(rb);
-
-      // 고속도로 근처로 판별되면 상행 / 하행 선택 줄 추가 (선택만 기억, 경로는 다음 단계)
+      // 고속도로로 판별되면 위쪽 출동경로 버튼은 빼고, 상행 / 하행 선택 아래에 "주소로 출동경로"를 둠
       const hw = highwayAt(Number(it.y), Number(it.x));
+      if (!hw) {
+        const rb = document.createElement('button');
+        rb.className = 'bldg-open-btn';
+        rb.type = 'button';
+        rb.style.background = '#2563eb';
+        rb.textContent = '🧭 출동경로';
+        rb.onclick = ev => {
+          ev.stopPropagation();
+          runRouteGuidance(it);
+        };
+        box.appendChild(rb);
+      }
       if (hw) {
         const hd = document.createElement('div');
-        hd.textContent = '🛣 ' + hw + ' 근처';
+        hd.textContent = '🛣 ' + hw;
         hd.style.cssText = 'margin-top:8px;font-size:13px;font-weight:700;color:#b45309;';
         box.appendChild(hd);
         const dirs = HW_DIRS[hw] || ['', ''];
@@ -2164,6 +2304,7 @@
               x.style.background = on ? '#2563eb' : '#fff'; x.style.color = on ? '#fff' : '#2563eb';
             });
             showHwResult(hw, lane.charAt(0), it, resBox);
+            refEl.style.display = 'block';
           };
           btns.push(bt); row.appendChild(bt);
         });
@@ -2171,6 +2312,16 @@
         var resBox = document.createElement('div');
         resBox.style.cssText = 'margin-top:8px;font-size:13px;line-height:1.5;text-align:center;';
         box.appendChild(resBox);
+        const ab = document.createElement('button');
+        ab.type = 'button';
+        ab.textContent = '🧭 주소로 출동경로';
+        ab.style.cssText = 'display:block;width:100%;margin-top:8px;padding:8px 0;border:1px solid #94a3b8;border-radius:8px;background:#f1f5f9;color:#334155;font:600 13px sans-serif;cursor:pointer;';
+        ab.onclick = ev => { ev.stopPropagation(); runRouteGuidance(it); };
+        box.appendChild(ab);
+        var refEl = document.createElement('div');
+        refEl.textContent = '참고용 / 출동경로 한번 더 확인';
+        refEl.style.cssText = 'display:none;margin-top:6px;font-size:11px;color:#64748b;';
+        box.appendChild(refEl);
       }
 
       infoWin.setContent(box);
