@@ -49,19 +49,23 @@
     #centerPopup.caution { background: rgba(22, 163, 74, 0.92); }
     #sumPanel { position: fixed; left: 50%; top: 32vh; transform: translateX(-50%); z-index: 1200; width: 93vw; max-width: 520px; display: none; flex-direction: column; gap: 6px; }
     #sumPanel.show { display: flex; }
-    #sumPanel .sbox { background: #0f172a; color: #fff; border-radius: 12px; box-shadow: 0 3px 12px rgba(0,0,0,.45); padding: 10px 12px; font: 700 17px/1.3 sans-serif; border-left: 6px solid #475569; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; gap: 11px; word-break: keep-all; }
-    #sumPanel .sbox.stitle { display: block; text-align: center; font-size: 19px; padding: 9px 12px; border-left: 0; background: #fff; color: #0f172a; }
-    #sumPanel .sbox.stitle small { color: #475569; }
+    #sumPanel .sbox { background: #0f172a; color: #fff; border-radius: 12px; box-shadow: 0 3px 12px rgba(0,0,0,.45); padding: 10px 12px; font: 700 17px/1.3 sans-serif; border-left: 6px solid #475569; border-right: 6px solid #475569; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; gap: 11px; word-break: keep-all; }
+    #sumPanel .sbox.stitle { display: block; text-align: center; font-size: 19px; padding: 9px 12px; border-left: 6px solid #fff; border-right: 6px solid #fff; background: #020617; color: #fff; }
+    #sumPanel .sbox.stitle small { color: #cbd5e1; }
     #sumPanel .sbox small { display: block; font: 400 13px/1.3 sans-serif; margin-top: 3px; color: #cbd5e1; }
     #sumPanel .sbox b.n { flex: none; width: 28px; height: 28px; border-radius: 50%; text-align: center; line-height: 28px; font-size: 16px; background: #64748b; color: #fff; }
+    #sumPanel .sbox.danger { border-left-color: #dc2626; border-right-color: #dc2626; }
+    #sumPanel .sbox.warn { border-left-color: #eab308; border-right-color: #eab308; }
+    #sumPanel .sbox.caution { border-left-color: #16a34a; border-right-color: #16a34a; }
     #sumPanel .sbox.danger b.n { background: #dc2626; }
     #sumPanel .sbox.warn b.n { background: #eab308; color: #0f172a; }
     #sumPanel .sbox.caution b.n { background: #16a34a; }
-    #sumCard { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 90px); z-index: 1250; display: none; max-width: 520px; margin: 0 auto; background: #0f172a; color: #fff; border-radius: 14px; padding: 13px 14px; box-shadow: 0 4px 18px rgba(0,0,0,.5); border-left: 8px solid #64748b; font: 700 18px/1.3 sans-serif; word-break: keep-all; }
+    #sumCard { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 90px); z-index: 1250; display: none; max-width: 520px; margin: 0 auto; background: #0f172a; color: #fff; border-radius: 14px; padding: 13px 14px; box-shadow: 0 4px 18px rgba(0,0,0,.5); border-left: 8px solid #64748b; border-right: 8px solid #64748b; font: 700 18px/1.3 sans-serif; word-break: keep-all; }
     #sumCard.show { display: block; }
-    #sumCard.danger { border-left-color: #dc2626; }
-    #sumCard.warn { border-left-color: #eab308; }
-    #sumCard.caution { border-left-color: #16a34a; }
+    #sumCard.danger { border-left-color: #dc2626; border-right-color: #dc2626; }
+    #sumCard.warn { border-left-color: #eab308; border-right-color: #eab308; }
+    #sumCard.caution { border-left-color: #16a34a; border-right-color: #16a34a; }
+    #sumCard .sc-nav button.rp { background: #1e293b; color: #fff; border-color: #94a3b8; }
     #sumCard .sc-nav { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 10px; font: 700 14px/1 sans-serif; }
     #sumCard .sc-nav button { min-height: 40px; padding: 0 12px; border: 1px solid #94a3b8; border-radius: 8px; background: #fff; color: #0f172a; font: 700 14px/1 sans-serif; cursor: pointer; }
     #sumCard .sc-nav button:disabled { opacity: .35; }
@@ -1217,8 +1221,8 @@
                 : '';
               infoWin.setContent(`<div style="padding:6px 8px;font-size:12px;white-space:nowrap;">` +
                 `<b style="font-size:14px;">${it.rn || '도로명 없음'}</b><br>도로폭: <b>${isNaN(it.bt) ? '정보 없음' : it.bt + 'm'}</b>${vLine}<br>${it.rbp ? it.rbp + ' <span style="color:#94a3b8;font-size:11px;">(도로기점주소)</span>' : ''}` +
-                `<div style="margin-top:4px;color:#64748b;font-size:11px;">※ 공공데이터 기준,<br>실제와 다를 수 있음</div>` +
-                `<button type="button" onclick="openReportHere()" style="position:absolute;right:3px;bottom:3px;min-width:28px;height:28px;padding:0 8px;border:0;border-radius:6px;background:#e2e8f0;color:#0f172a;font:700 14px/1 sans-serif;cursor:pointer;">제보</button></div>`);
+                `<div style="margin-top:4px;padding-right:74px;color:#64748b;font-size:11px;">※ 공공데이터 기준, 실제와 다를 수 있음</div>` +
+                `<button type="button" onclick="openReportHere()" style="position:absolute;right:3px;bottom:3px;min-width:28px;height:28px;padding:0 8px;border:0;border-radius:6px;background:#0f172a;color:#fff;font:700 14px/1 sans-serif;cursor:pointer;">🚨 제보</button></div>`);
               window.__rpHere = { rn: it.rn || '이름 없음', lat: ev.latLng.getLat(), lng: ev.latLng.getLng() };
               infoWin.setPosition(ev.latLng);
               infoWin.open(map);
@@ -2629,7 +2633,7 @@
       try { map.panBy(0, Math.round(window.innerHeight * 0.15)); } catch (e) {}
       sumCard.className = h.cls + ' show';
       sumCard.innerHTML = `<div>${i + 1}번 ${sumName(h)}<br><span style="font-weight:400;font-size:14px">${sumKind(h)}</span></div>` +
-        `<div class="sc-nav"><button data-a="prev"${i === 0 ? ' disabled' : ''}>◀ 이전</button><button class="rv" data-a="rv">로드뷰</button><button data-a="next"${i === sumList.length - 1 ? ' disabled' : ''}>다음 ▶</button><button data-a="rp">제보</button><button data-a="x">닫기</button></div>`;
+        `<div class="sc-nav"><button data-a="prev"${i === 0 ? ' disabled' : ''}>◀ 이전</button><button class="rv" data-a="rv">로드뷰</button><button data-a="next"${i === sumList.length - 1 ? ' disabled' : ''}>다음 ▶</button><button class="rp" data-a="rp">🚨 제보</button><button data-a="x">닫기</button></div>`;
       setMarkerNums(true);
     }
     function closeSumCard() {
