@@ -3268,11 +3268,52 @@
       }
     }
 
+    // 시험용 임시 출발지: 지도를 길게 누르면 지정, 내 위치 버튼을 누르면 해제
+    let testOrigin = null, testOriginOv = null;
+    function clearTestOrigin() {
+      testOrigin = null;
+      if (testOriginOv) { testOriginOv.setMap(null); testOriginOv = null; }
+    }
+    function setTestOrigin(lat, lng) {
+      clearTestOrigin();
+      testOrigin = { lat, lng };
+      const d = document.createElement('div');
+      d.textContent = '📍 임시 출발';
+      d.style.cssText = 'padding:3px 8px;border-radius:8px;background:#7c3aed;color:#fff;font:700 12px sans-serif;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.4);';
+      testOriginOv = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(lat, lng), content: d, yAnchor: 1.2, zIndex: 9 });
+      testOriginOv.setMap(map);
+    }
+    (function () {
+      const el = document.getElementById('map');
+      let tm = null, sx = 0, sy = 0;
+      const stop = () => { if (tm) { clearTimeout(tm); tm = null; } };
+      el.addEventListener('touchstart', e => {
+        stop();
+        if (e.touches.length !== 1) return;
+        sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+        tm = setTimeout(() => {
+          tm = null;
+          try {
+            const r = el.getBoundingClientRect();
+            const ll = map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(sx - r.left, sy - r.top));
+            if (confirm('여기를 임시 출발지로 지정할까요?')) setTestOrigin(ll.getLat(), ll.getLng());
+          } catch (err) { console.warn('임시 출발지 지정 실패', err); }
+        }, 700);
+      }, { passive: true });
+      el.addEventListener('touchmove', e => {
+        if (tm && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 10) stop();
+      }, { passive: true });
+      ['touchend', 'touchcancel'].forEach(ev => el.addEventListener(ev, stop, { passive: true }));
+    })();
+
     async function runRouteGuidance(destItem, isReroute) {
       if (!destItem || !isFinite(destItem.x) || !isFinite(destItem.y)) return;
 
       let originLat, originLng;
-      if (lastPos) {
+      if (testOrigin) {
+        originLat = testOrigin.lat;
+        originLng = testOrigin.lng;
+      } else if (lastPos) {
         [originLat, originLng] = lastPos;
       } else {
         const saved = loadSavedPos();
@@ -4127,7 +4168,7 @@
     };
     document.getElementById('zoomIn').onclick = () => { if (map) map.setLevel(map.getLevel() - 1, { animate: true }); };
     document.getElementById('zoomOut').onclick = () => { if (map) map.setLevel(map.getLevel() + 1, { animate: true }); };
-    document.getElementById('followBtn').onclick = () => setTrackMode(trackMode === 'follow' ? 'none' : 'follow');
+    document.getElementById('followBtn').onclick = () => { if (testOrigin) clearTestOrigin(); setTrackMode(trackMode === 'follow' ? 'none' : 'follow'); };
     document.getElementById('northBtn').onclick = () => setTrackMode(trackMode === 'north' ? 'none' : 'north');
 
     // ===== Windy 기상 지도 =====
