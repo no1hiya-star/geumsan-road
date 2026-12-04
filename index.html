@@ -205,7 +205,7 @@
     /* ===== 지도가 돌아가도 똑바로 서 있는 정보창 ===== */
     .uw-frame {
       position: relative; display: inline-block; min-width: 120px; max-width: min(420px, 92vw);
-      padding: 0 48px 0 14px; white-space: normal; word-break: keep-all; background: #fff; border: 1px solid #94a3b8; border-radius: 8px;
+      padding: 0 58px 0 14px; white-space: normal; word-break: keep-all; background: #fff; border: 1px solid #94a3b8; border-radius: 8px;
       box-shadow: 0 2px 8px rgba(0,0,0,.3); color: #0f172a;
     }
     .uw-arrow {
@@ -213,8 +213,8 @@
       background: #fff; border: solid #94a3b8; border-width: 0 1px 1px 0; transform: rotate(45deg);
     }
     .uw-x {
-      position: absolute; top: 3px; right: 3px; width: 28px; height: 28px; border: 0; border-radius: 6px;
-      background: #e2e8f0; color: #0f172a; font: 700 16px/1 sans-serif; cursor: pointer; padding: 0;
+      position: absolute; top: 3px; right: 3px; min-width: 28px; height: 28px; border: 0; border-radius: 6px;
+      background: #e2e8f0; color: #0f172a; font: 700 14px/1 sans-serif; cursor: pointer; padding: 0 8px;
       display: flex; align-items: center; justify-content: center;
     }
     .uw-x:active { background: #cbd5e1; }
@@ -526,7 +526,7 @@
     <button id="zoomIn" type="button" aria-label="지도 확대">+</button>
     <button id="zoomOut" type="button" aria-label="지도 축소">−</button>
   </div>
-  <div id="briefPage" role="dialog" aria-label="출동 브리핑"><div id="briefHead"><span>📋 출동 브리핑</span><button id="briefClose" type="button" aria-label="닫기">✕ 닫기</button></div><div id="briefBody"></div></div>
+  <div id="briefPage" role="dialog" aria-label="출동 브리핑"><div id="briefHead"><span>📋 출동 브리핑</span><button id="briefClose" type="button" aria-label="닫기">닫기</button></div><div id="briefBody"></div></div>
 
   <div id="bldgSheet" role="dialog" aria-label="건축물대장 정보">
     <div id="bldgHandleArea">
@@ -535,7 +535,7 @@
         <button id="bldgTitleBtn" type="button" aria-label="건축물대장 창 크기 전환"></button>
         <div id="bldgHeaderActions">
           <button id="bldgExpandBtn" class="bldg-ctl-btn" type="button" aria-label="펼치기">▲</button>
-          <button id="bldgClose" class="bldg-ctl-btn" type="button" aria-label="닫기">✕</button>
+          <button id="bldgClose" class="bldg-ctl-btn" type="button" aria-label="닫기">닫기</button>
         </div>
       </div>
     </div>
@@ -547,7 +547,7 @@
   <div id="roadviewWrap" role="dialog" aria-label="로드뷰 화면">
     <div id="rvHeader">
       <div id="rvTitle">로드뷰</div>
-      <button id="rvClose" type="button" aria-label="로드뷰 닫기">✕</button>
+      <button id="rvClose" type="button" aria-label="로드뷰 닫기">닫기</button>
     </div>
     <div id="rvNotice" role="status" aria-live="polite"></div>
     <div id="rvContainer"></div>
@@ -764,7 +764,7 @@
       if (typeof this.content === 'string') body.innerHTML = this.content;
       else if (this.content) body.appendChild(this.content);
       const x = document.createElement('button');
-      x.type = 'button'; x.className = 'uw-x'; x.setAttribute('aria-label', '닫기'); x.textContent = '✕';
+      x.type = 'button'; x.className = 'uw-x'; x.setAttribute('aria-label', '닫기'); x.textContent = '닫기';
       x.addEventListener('click', ev => { ev.stopPropagation(); self.close(); });
       const arrow = document.createElement('div');
       arrow.className = 'uw-arrow';
@@ -2629,7 +2629,7 @@
       try { map.panBy(0, Math.round(window.innerHeight * 0.15)); } catch (e) {}
       sumCard.className = h.cls + ' show';
       sumCard.innerHTML = `<div>${i + 1}번 ${sumName(h)}<br><span style="font-weight:400;font-size:14px">${sumKind(h)}</span></div>` +
-        `<div class="sc-nav"><button data-a="prev"${i === 0 ? ' disabled' : ''}>◀ 이전</button><button class="rv" data-a="rv">로드뷰</button><button data-a="next"${i === sumList.length - 1 ? ' disabled' : ''}>다음 ▶</button><button data-a="rp">제보</button><button data-a="x">✕</button></div>`;
+        `<div class="sc-nav"><button data-a="prev"${i === 0 ? ' disabled' : ''}>◀ 이전</button><button class="rv" data-a="rv">로드뷰</button><button data-a="next"${i === sumList.length - 1 ? ' disabled' : ''}>다음 ▶</button><button data-a="rp">제보</button><button data-a="x">닫기</button></div>`;
       setMarkerNums(true);
     }
     function closeSumCard() {
