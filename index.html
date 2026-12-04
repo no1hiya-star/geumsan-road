@@ -3308,8 +3308,9 @@
       testOrigin = { lat, lng };
       const d = document.createElement('div');
       d.textContent = '📍 임시 출발';
-      d.style.cssText = 'padding:3px 8px;border-radius:8px;background:#7c3aed;color:#fff;font:700 12px sans-serif;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.4);';
-      testOriginOv = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(lat, lng), content: d, yAnchor: 1.2, zIndex: 9 });
+      d.style.cssText = 'padding:3px 8px;border-radius:8px;background:#7c3aed;color:#fff;font:700 12px sans-serif;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.4);cursor:pointer;';
+      d.addEventListener('click', ev => { ev.stopPropagation(); if (confirm('임시 출발지를 해제할까요?')) clearTestOrigin(); });
+      testOriginOv = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(lat, lng), content: d, yAnchor: 1.2, zIndex: 9, clickable: true });
       testOriginOv.setMap(map);
     }
     (function () {
