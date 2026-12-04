@@ -2174,7 +2174,7 @@
         b.type = 'button';
         b.textContent = '🧭 ' + ic.n + ' 거쳐 출동경로';
         b.style.cssText = 'margin-top:6px;width:100%;padding:9px 0;border:0;border-radius:8px;background:#2563eb;color:#fff;font:700 14px sans-serif;cursor:pointer;';
-        b.onclick = ev => { ev.stopPropagation(); const lp = hwLanePoint(data, hw, lane, Number(it.y), Number(it.x)); runRouteGuidance({ name: it.name, x: lp.x, y: lp.y, via: [hwGate(hw, ic), hwViaPoint(data, hw, lane, ic, km)], gate: hwGate(hw, ic) }); };
+        b.onclick = ev => { ev.stopPropagation(); const lp = hwLanePoint(data, hw, lane, Number(it.y), Number(it.x)); runRouteGuidance({ name: it.name, x: lp.x, y: lp.y }); };
         el.appendChild(b);
       }
     }
