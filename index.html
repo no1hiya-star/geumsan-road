@@ -1988,6 +1988,26 @@
     }
 
     let destItem = null;
+    let destHw = null;   // 고속도로 근처 검색 시 고른 방향 { rn, lane }
+    // 고속도로별 상행 / 하행 방향 이름 (충남 고속도로 출동대 자료 기준)
+    const HW_DIRS = {
+      '경부고속도로': ['서울', '부산'], '통영대전고속도로': ['대전', '통영'], '당진영덕고속도로': ['대전', '당진'],
+      '논산천안고속도로': ['천안', '논산'], '서천공주고속도로': ['공주', '서천'], '서해안고속도로': ['서울', '목포'],
+      '아산청주고속도로': ['당진', '청주']
+    };
+
+    // 검색한 위치가 고속도로 위인지 판별 (4m 초과 도로 데이터의 고속도로 선에서 45m 이내)
+    function highwayAt(lat, lng) {
+      if (isNaN(lat) || isNaN(lng)) return null;
+      const ky = 110540, kx = 111320 * Math.cos(toRad(lat));
+      let best = null, bd = 45;
+      nearbyWideSegs(lat, lng, 60).forEach(sg => {
+        if (!/고속도로$/.test(sg.rn || '') || /고속철/.test(sg.rn)) return;
+        const d = segDist(sg, lat, lng, kx, ky);
+        if (d <= bd) { bd = d; best = sg.rn; }
+      });
+      return best;
+    }
 
     // 검색 마커의 정보창(대장·로드뷰·출동경로)을 열기 - 마커를 다시 눌러도 이 함수로 열림
     function openDestInfo() {
@@ -1996,11 +2016,16 @@
       const ll = destMarker.getPosition();
 
       const box = document.createElement('div');
-      box.style.cssText = 'position:relative;text-align:center;padding:8px 10px;font-size:12px;line-height:1.4;width:210px;margin-left:44px;box-sizing:border-box;word-break:keep-all;';
+      box.style.cssText = 'position:relative;text-align:center;padding:8px 10px;font-size:12px;line-height:1.4;width:min(260px, calc(92vw - 116px));margin-left:44px;box-sizing:border-box;word-break:keep-all;';
 
       const b = document.createElement('b');
       b.style.fontSize = '14px';
-      b.textContent = it.name;
+      const nm = /^(.*?)(\s*)([0-9]+(?:-[0-9]+)?)$/.exec(it.name || '');
+      if (nm && nm[1]) {
+        b.appendChild(document.createTextNode(nm[1] + nm[2]));
+        const nn = document.createElement('span'); nn.style.whiteSpace = 'nowrap'; nn.textContent = nm[3];
+        b.appendChild(nn);
+      } else b.textContent = it.name;
       box.appendChild(b);
 
       box.appendChild(document.createElement('br'));
@@ -2026,6 +2051,35 @@
         runRouteGuidance(it);
       };
       box.appendChild(rb);
+
+      // 고속도로 근처로 판별되면 상행 / 하행 선택 줄 추가 (선택만 기억, 경로는 다음 단계)
+      const hw = highwayAt(Number(it.y), Number(it.x));
+      if (hw) {
+        const hd = document.createElement('div');
+        hd.textContent = '🛣 ' + hw + ' 근처';
+        hd.style.cssText = 'margin-top:8px;font-size:13px;font-weight:700;color:#b45309;';
+        box.appendChild(hd);
+        const dirs = HW_DIRS[hw] || ['', ''];
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;gap:6px;margin-top:6px;';
+        const btns = [];
+        ['상행', '하행'].forEach((lane, i) => {
+          const bt = document.createElement('button');
+          bt.type = 'button';
+          bt.style.cssText = 'flex:1;padding:8px 0;border:2px solid #2563eb;border-radius:8px;background:#fff;color:#2563eb;font:700 15px/1.25 sans-serif;cursor:pointer;';
+          bt.innerHTML = lane + (dirs[i] ? '<br><span style="font-size:11px;font-weight:600;">' + dirs[i] + ' 방향</span>' : '');
+          bt.onclick = ev => {
+            ev.stopPropagation();
+            destHw = { rn: hw, lane };
+            btns.forEach((x, j) => {
+              const on = j === i;
+              x.style.background = on ? '#2563eb' : '#fff'; x.style.color = on ? '#fff' : '#2563eb';
+            });
+          };
+          btns.push(bt); row.appendChild(bt);
+        });
+        box.appendChild(row);
+      }
 
       infoWin.setContent(box);
       infoWin.open(map, destMarker);
