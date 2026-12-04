@@ -50,7 +50,8 @@
     #sumPanel { position: fixed; left: 50%; top: 32vh; transform: translateX(-50%); z-index: 1200; width: 93vw; max-width: 520px; display: none; flex-direction: column; gap: 6px; }
     #sumPanel.show { display: flex; }
     #sumPanel .sbox { background: #0f172a; color: #fff; border-radius: 12px; box-shadow: 0 3px 12px rgba(0,0,0,.45); padding: 10px 12px; font: 700 17px/1.3 sans-serif; border-left: 6px solid #475569; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; gap: 11px; word-break: keep-all; }
-    #sumPanel .sbox.stitle { display: block; text-align: center; font-size: 19px; padding: 9px 12px; border-left: 0; }
+    #sumPanel .sbox.stitle { display: block; text-align: center; font-size: 19px; padding: 9px 12px; border-left: 0; background: #fff; color: #0f172a; }
+    #sumPanel .sbox.stitle small { color: #475569; }
     #sumPanel .sbox small { display: block; font: 400 13px/1.3 sans-serif; margin-top: 3px; color: #cbd5e1; }
     #sumPanel .sbox b.n { flex: none; width: 28px; height: 28px; border-radius: 50%; text-align: center; line-height: 28px; font-size: 16px; background: #64748b; color: #fff; }
     #sumPanel .sbox.danger b.n { background: #dc2626; }
@@ -167,7 +168,9 @@
       transform-origin: 50% 50%; pointer-events: auto; cursor: pointer;
       filter: drop-shadow(0 2px 4px rgba(0,0,0,.45));
     }
+    .turn-marker { position: relative; }
     .turn-marker .badge {
+      position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
       margin-top: 2px; padding: 2px 6px; border-radius: 4px;
       background: rgba(15,23,42,.92); color: #fff; font: 700 11px/1.2 sans-serif;
       white-space: nowrap; text-align: center;
@@ -1355,7 +1358,7 @@
       });
       if (!hazardOverlay) {
         hazardOverlay = new kakao.maps.CustomOverlay({
-          position: pos, xAnchor: 0.5, yAnchor: 0.85, zIndex: 15, content: el
+          position: pos, xAnchor: 0.5, yAnchor: 0.93, zIndex: 15, content: el
         });
         hazardOverlay.setMap(map);
       } else {
@@ -2331,13 +2334,18 @@
               bearing(at(j + K).lat, at(j + K).lng, at(j + 2 * K).lat, at(j + 2 * K).lng));
             if (turnAt(i) < CORNER_MIN_DEG) { i++; continue; }
             // 꺾임이 이어지는 구간의 가운데 지점 하나만 사용하고, 그 구간의 가장 큰 꺾임 각도를 씀
-            let peakTurn = turnAt(i), peakIdx = i, j = i + 1;
+            let peakTurn = turnAt(i), j = i + 1;
+            const tv = [turnAt(i)];
             while (j < fine.length - 1 - K && turnAt(j) >= CORNER_MIN_DEG) {
               const tj = turnAt(j);
-              if (tj > peakTurn) { peakTurn = tj; peakIdx = j; }
+              tv.push(tj);
+              if (tj > peakTurn) peakTurn = tj;
               j++;
             }
-            const peak = peakIdx;   // 마커는 가장 심하게 꺾이는 한 점에
+            // 가장 심하게 꺾이는 값(±3°) 구간의 가운데에 마커를 찍음 (같은 값이 이어져도 맨 앞 점이 아니라 굽이 한가운데)
+            let fi = -1, la = -1;
+            for (let t = 0; t < tv.length; t++) { if (tv[t] >= peakTurn - 3) { if (fi < 0) fi = t; la = t; } }
+            const peak = i + Math.round((fi + la) / 2);
             i = j + 1;
 
             const a = fine[peak - K], b = fine[peak], c = fine[peak + K];
@@ -2470,7 +2478,7 @@
         const ov = new kakao.maps.CustomOverlay({
           position: new kakao.maps.LatLng(hz.lat, hz.lng),
           xAnchor: 0.5,
-          yAnchor: 0.85,
+          yAnchor: 0.93,
           zIndex: 14,
           content: el
         });
