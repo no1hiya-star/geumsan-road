@@ -224,6 +224,8 @@
       display: flex; align-items: center; justify-content: center;
     }
     .uw-x:active { background: #cbd5e1; }
+    /* 검색 장소 정보창은 닫기를 왼쪽 위로 (오른쪽은 확대/축소 버튼이 가림) */
+    .uw-frame:has(.dest-box) .uw-x { left: 3px; right: auto; }
 
     /* ===== 건축물대장 바텀시트 ===== */
     .bldg-open-btn {
@@ -2271,6 +2273,7 @@
       const ll = destMarker.getPosition();
 
       const box = document.createElement('div');
+      box.className = 'dest-box';
       box.style.cssText = 'position:relative;text-align:center;padding:8px 10px;font-size:12px;line-height:1.4;width:min(260px, calc(92vw - 116px));margin-left:44px;box-sizing:border-box;word-break:keep-all;';
 
       const b = document.createElement('b');
