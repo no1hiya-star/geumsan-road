@@ -2104,6 +2104,9 @@
       const ox = side * (vy / len) * off, oy = side * (-vx / len) * off;
       return { x: lng + ox / kx, y: lat + oy / ky };
     }
+    // 톨게이트(영업소) 좌표: 한국도로공사 영업소 위치정보 기준. 여기 없는 IC는 IC 좌표가 이미 톨게이트 입구 좌표
+    const HW_TG = {"통영대전고속도로":{"남대전IC":[127.476199,36.268537],"추부IC":[127.480964,36.19674],"금산IC":[127.525487,36.105032],"무주IC":[127.652212,35.976051]},"경부고속도로":{"청주IC":[127.37979,36.625153],"천안IC":[127.166314,36.826143],"북천안IC":[127.183964,36.898911],"안성IC":[127.15041,36.995586]},"당진영덕고속도로":{"면천IC":[126.651897,36.82312],"고덕IC":[126.702002,36.757723],"예산수덕사IC":[126.779615,36.675416],"신양IC":[126.862915,36.590209],"유구IC":[126.970844,36.565458],"마곡사IC":[127.026066,36.496789],"공주IC":[127.127873,36.485286],"서세종IC":[127.190551,36.492847],"남세종IC":[127.29561,36.422759]},"서천공주고속도로":{"서부여IC":[126.795567,36.237728],"부여IC":[126.854106,36.294428],"서공주IC":[127.054294,36.458471]},"서해안고속도로":{"군산IC":[126.790774,36.002506],"서천IC":[126.689046,36.095569],"춘장대IC":[126.605476,36.168064],"무창포IC":[126.56535,36.241003],"대천IC":[126.570493,36.332006],"광천IC":[126.593303,36.498494],"홍성IC":[126.562018,36.595656],"해미IC":[126.55674,36.7086],"서산IC":[126.569653,36.809913],"당진IC":[126.702448,36.895637],"송악IC":[126.785895,36.934057],"서평택IC":[126.863858,36.99411]},"아산청주고속도로":{"아산IC":[126.972734,36.821694],"현충사IC":[127.041541,36.786703],"서천안IC":[127.137303,36.761278]}};
+    function hwGate(hw, ic) { const g = HW_TG[hw] && HW_TG[hw][ic.n]; return g ? { x: g[0], y: g[1] } : { x: ic.x, y: ic.y }; }
     // 진입 IC를 막 지난 본선 위 지점 (진행 방향으로 IC에서 300m 앞, 고른 방향 차로 쪽 9m)
     // IC 좌표 자체를 경유로 쓰면 반대 차로로 잡힐 수 있어서 이 점을 경유로 사용
     function hwViaPoint(d, hw, lane, ic, destKm) {
@@ -2171,7 +2174,7 @@
         b.type = 'button';
         b.textContent = '🧭 ' + ic.n + ' 거쳐 출동경로';
         b.style.cssText = 'margin-top:6px;width:100%;padding:9px 0;border:0;border-radius:8px;background:#2563eb;color:#fff;font:700 14px sans-serif;cursor:pointer;';
-        b.onclick = ev => { ev.stopPropagation(); const lp = hwLanePoint(data, hw, lane, Number(it.y), Number(it.x)); runRouteGuidance({ name: it.name, x: lp.x, y: lp.y, via: [hwViaPoint(data, hw, lane, ic, km)] }); };
+        b.onclick = ev => { ev.stopPropagation(); const lp = hwLanePoint(data, hw, lane, Number(it.y), Number(it.x)); runRouteGuidance({ name: it.name, x: lp.x, y: lp.y, via: [hwGate(hw, ic), hwViaPoint(data, hw, lane, ic, km)] }); };
         el.appendChild(b);
       }
     }
@@ -2243,7 +2246,7 @@
         const dirs = HW_DIRS[hw] || ['', ''];
         const row = document.createElement('div');
         row.style.cssText = 'display:flex;gap:6px;margin-top:6px;';
-        const btns = [];
+        const btns = []; let curLane = null;
         ['상행', '하행'].forEach((lane, i) => {
           const bt = document.createElement('button');
           bt.type = 'button';
@@ -2251,7 +2254,15 @@
           bt.innerHTML = lane + (dirs[i] ? '<br><span style="font-size:11px;font-weight:600;">' + dirs[i] + ' 방향</span>' : '');
           bt.onclick = ev => {
             ev.stopPropagation();
-            destHw = { rn: hw, lane: lane.charAt(0) };
+            if (curLane === lane) {   // 선택한 버튼을 다시 누르면 해제
+              curLane = null; destHw = null;
+              btns.forEach(x => { x.style.background = '#fff'; x.style.color = '#2563eb'; });
+              resBox.innerHTML = '';
+              refEl.style.display = 'none';
+              ab.style.display = 'block';
+              return;
+            }
+            curLane = lane; destHw = { rn: hw, lane: lane.charAt(0) };
             btns.forEach((x, j) => {
               const on = j === i;
               x.style.background = on ? '#2563eb' : '#fff'; x.style.color = on ? '#fff' : '#2563eb';
