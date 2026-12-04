@@ -2229,10 +2229,13 @@
           let pt = null, eh = null;
           if (kk0) {
             const fwd1 = (lane === '상') === data.inc;
-            eh = (Math.atan2(kk0.tx, kk0.ty) * 180 / Math.PI + 360 + (fwd1 ? 0 : 180)) % 360;
             const P = hwViaPoint(data, hw, lane, ic, kk0.km);
             const kp = hwKmAt(hw, P.y, P.x);
-            if (kp && kp.dist < 30) pt = { x: P.x, y: P.y, km: kp.km };
+            if (kp && kp.dist < 30) {
+              pt = { x: P.x, y: P.y, km: kp.km };
+              // 끝 방향 기준은 주소가 아니라 도착점(IC 바로 뒤 본선)에서의 도로 방향
+              eh = (Math.atan2(kp.tx, kp.ty) * 180 / Math.PI + 360 + (fwd1 ? 0 : 180)) % 360;
+            }
           }
           if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, hwLeg: { hw, k1: ic.km, k2: kk0.km, pt, eh }, alts: g.nm ? [g0] : [], dbgTg: (g.nm || '영업소좌표') + ' ' + g.x.toFixed(5) + ',' + g.y.toFixed(5) });
           else runRouteGuidance({ name: it.name, x: Number(it.x), y: Number(it.y) });
