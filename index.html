@@ -1989,6 +1989,67 @@
 
     let destItem = null;
     let destHw = null;   // 고속도로 근처 검색 시 고른 방향 { rn, lane }
+    // 고속도로별 진입 IC와 구간별 출동대 (통영대전 먼저 적용, km는 출동대 자료 기준)
+    const HW_DATA = {
+      '통영대전고속도로': {
+        ics: [{"n": "남대전IC", "km": 204.6, "x": 127.474086, "y": 36.265539}, {"n": "추부IC", "km": 196, "x": 127.483998, "y": 36.193676}, {"n": "금산IC", "km": 184.7, "x": 127.52323, "y": 36.104877}, {"n": "무주IC", "km": 167.5, "x": 127.645608, "y": 35.977492}],
+        segs: [{"l": "상", "lo": 204.6, "hi": 208, "t": ["대전소방본부"]}, {"l": "상", "lo": 200, "hi": 204.6, "t": ["추부", "제원", "금산"]}, {"l": "상", "lo": 196, "hi": 200, "t": ["추부", "제원", "금산"]}, {"l": "상", "lo": 189, "hi": 196, "t": ["제원", "금산", "추부"]}, {"l": "상", "lo": 184.7, "hi": 189, "t": ["제원", "금산", "추부"]}, {"l": "상", "lo": 179, "hi": 184.7, "t": ["전북소방본부"]}, {"l": "상", "lo": 167.5, "hi": 179, "t": ["전북소방본부"]}, {"l": "하", "lo": 204.6, "hi": 208, "t": ["대전소방본부"]}, {"l": "하", "lo": 200, "hi": 204.6, "t": ["대전소방본부"]}, {"l": "하", "lo": 196, "hi": 200, "t": ["대전소방본부"]}, {"l": "하", "lo": 189, "hi": 196, "t": ["추부", "금산", "제원"]}, {"l": "하", "lo": 184.7, "hi": 189, "t": ["추부", "금산", "제원"]}, {"l": "하", "lo": 179, "hi": 184.7, "t": ["제원", "금산", "추부"]}, {"l": "하", "lo": 167.5, "hi": 179, "t": ["제원", "금산", "추부"]}]
+      }
+    };
+    // 고속도로 위 좌표의 대략적 km (진입 IC 사이를 좌표 비율로 계산)
+    function hwBest(d, lat, lng) {
+      const ky = 110540, kx = 111320 * Math.cos(toRad(lat));
+      const a = d.ics.slice().sort((p, q) => p.km - q.km);
+      let best = null;
+      for (let i = 0; i < a.length - 1; i++) {
+        const p = a[i], q = a[i + 1];
+        const ax = (p.x - lng) * kx, ay = (p.y - lat) * ky, bx = (q.x - lng) * kx, by = (q.y - lat) * ky;
+        const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+        const t = l2 > 0 ? -(ax * dx + ay * dy) / l2 : 0;
+        const tc = Math.max(0, Math.min(1, t));
+        const dd = Math.hypot(ax + tc * dx, ay + tc * dy);
+        if (!best || dd < best.dd) best = { dd, t, km: p.km + tc * (q.km - p.km), dx, dy };
+      }
+      return (best && best.t > -0.15 && best.t < 1.15) ? best : null;
+    }
+    function hwEstKm(d, lat, lng) {
+      const b = hwBest(d, lat, lng);
+      return b ? b.km : null;
+    }
+    // 고르는 방향의 차로 쪽으로 목적지를 살짝 옮김 (우측통행: 상행은 km 증가 방향의 오른쪽 차로)
+    function hwLanePoint(d, hw, lane, lat, lng) {
+      const b = hwBest(d, lat, lng);
+      if (!b) return { x: lng, y: lat };
+      const ky = 110540, kx = 111320 * Math.cos(toRad(lat));
+      let vx = b.dx, vy = b.dy;
+      let best = null;
+      nearbyWideSegs(lat, lng, 60).forEach(sg => {
+        if (sg.rn !== hw) return;
+        const dd = segDist(sg, lat, lng, kx, ky);
+        if (!best || dd < best.dd) best = { dd, sg };
+      });
+      if (best) {
+        const sx = (best.sg.x2 - best.sg.x1) * kx, sy = (best.sg.y2 - best.sg.y1) * ky;
+        vx = (sx * b.dx + sy * b.dy) >= 0 ? sx : -sx;
+        vy = (sx * b.dx + sy * b.dy) >= 0 ? sy : -sy;
+      }
+      const len = Math.hypot(vx, vy);
+      if (!len) return { x: lng, y: lat };
+      const side = lane === '상' ? 1 : -1, off = 9;
+      const ox = side * (vy / len) * off, oy = side * (-vx / len) * off;
+      return { x: lng + ox / kx, y: lat + oy / ky };
+    }
+    // 상행(km 증가 방향)은 사고 지점보다 앞(낮은 km) IC, 하행은 뒤(높은 km) IC로 진입
+    function hwEntry(d, lane, km) {
+      const c = d.ics.filter(i => lane === '상' ? i.km <= km : i.km >= km);
+      if (!c.length) return null;
+      return c.reduce((m, i) => (lane === '상' ? i.km > m.km : i.km < m.km) ? i : m);
+    }
+    function hwTeams(d, lane, km) {
+      const sg = d.segs.find(s => s.l === lane && km >= s.lo && km <= s.hi);
+      return sg ? sg.t : null;
+    }
+
     // 고속도로별 상행 / 하행 방향 이름 (충남 고속도로 출동대 자료 기준)
     const HW_DIRS = {
       '경부고속도로': ['서울', '부산'], '통영대전고속도로': ['대전', '통영'], '당진영덕고속도로': ['대전', '당진'],
@@ -1996,13 +2057,40 @@
       '아산청주고속도로': ['당진', '청주']
     };
 
+    // 상행 / 하행을 누르면 진입 IC와 출동대를 보여 줌
+    function showHwResult(hw, lane, it, el) {
+      el.innerHTML = '';
+      const add = (txt, css) => { const d = document.createElement('div'); d.textContent = txt; if (css) d.style.cssText = css; el.appendChild(d); return d; };
+      const data = HW_DATA[hw];
+      if (!data) { add('이 노선은 준비 중입니다', 'color:#64748b;'); return; }
+      const km = hwEstKm(data, Number(it.y), Number(it.x));
+      if (km === null) { add('위치를 찾지 못했습니다', 'color:#64748b;'); return; }
+      add('📍 약 ' + Math.round(km) + 'k', 'font-weight:700;');
+      const ic = hwEntry(data, lane, km);
+      if (!ic) { add('이 방향 진입 IC가 없습니다', 'color:#64748b;'); }
+      else {
+        add('🚪 진입 ' + ic.n);
+        const tm = hwTeams(data, lane, km);
+        if (tm) add('🚒 ' + tm.join(' / '));
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = '🧭 ' + ic.n + ' 거쳐 출동경로';
+        b.style.cssText = 'margin-top:6px;width:100%;padding:9px 0;border:0;border-radius:8px;background:#2563eb;color:#fff;font:700 14px sans-serif;cursor:pointer;';
+        b.onclick = ev => { ev.stopPropagation(); const lp = hwLanePoint(data, hw, lane, Number(it.y), Number(it.x)); runRouteGuidance({ name: it.name, x: lp.x, y: lp.y, via: [{ x: ic.x, y: ic.y }] }); };
+        el.appendChild(b);
+        return;
+      }
+      const tm2 = hwTeams(data, lane, km);
+      if (tm2) add('🚒 ' + tm2.join(' / '));
+    }
+
     // 검색한 위치가 고속도로 위인지 판별 (4m 초과 도로 데이터의 고속도로 선에서 45m 이내)
     function highwayAt(lat, lng) {
       if (isNaN(lat) || isNaN(lng)) return null;
       const ky = 110540, kx = 111320 * Math.cos(toRad(lat));
       let best = null, bd = 45;
       nearbyWideSegs(lat, lng, 60).forEach(sg => {
-        if (!/고속도로$/.test(sg.rn || '') || /고속철/.test(sg.rn)) return;
+        if (!HW_DIRS[sg.rn]) return;
         const d = segDist(sg, lat, lng, kx, ky);
         if (d <= bd) { bd = d; best = sg.rn; }
       });
@@ -2075,10 +2163,14 @@
               const on = j === i;
               x.style.background = on ? '#2563eb' : '#fff'; x.style.color = on ? '#fff' : '#2563eb';
             });
+            showHwResult(hw, lane, it, resBox);
           };
           btns.push(bt); row.appendChild(bt);
         });
         box.appendChild(row);
+        var resBox = document.createElement('div');
+        resBox.style.cssText = 'margin-top:8px;font-size:13px;line-height:1.5;text-align:center;';
+        box.appendChild(resBox);
       }
 
       infoWin.setContent(box);
@@ -3040,6 +3132,10 @@
           destination: `${destItem.x},${destItem.y}`,
           priority: 'TIME'
         });
+        // 고속도로 진입 IC를 거쳐 가는 경로 (재탐색 때는 이미 지났을 수 있어 경유지를 빼고 탐색)
+        if (!isReroute && Array.isArray(destItem.via) && destItem.via.length) {
+          params.set('waypoints', destItem.via.map(v => `${v.x},${v.y}`).join('|'));
+        }
         const res = await fetch(`${ROUTE_API_BASE}?${params.toString()}`);
         const data = await res.json();
         if (!res.ok || !data || data.ok === false || !Array.isArray(data.path) || data.path.length === 0) {
