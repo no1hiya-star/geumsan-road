@@ -52,6 +52,8 @@
     #sumPanel .sbox { background: #0f172a; color: #fff; border-radius: 12px; box-shadow: 0 3px 12px rgba(0,0,0,.45); padding: 10px 12px; font: 700 17px/1.3 sans-serif; border-left: 6px solid #475569; border-right: 6px solid #475569; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; gap: 11px; word-break: keep-all; }
     #sumPanel .sbox.stitle { display: block; text-align: center; font-size: 19px; padding: 9px 12px; border-left: 6px solid #fff; border-right: 6px solid #fff; background: #020617; color: #fff; }
     #sumPanel .sbox.stitle small { color: #cbd5e1; }
+    #sumPanel .sbox.stitle { position: relative; }
+    #sumPanel .sbox.stitle .sx { position: absolute; top: 6px; right: 8px; padding: 3px 9px; border-radius: 8px; background: #334155; color: #fff; font: 600 13px/1.2 sans-serif; }
     #sumPanel .sbox small { display: block; font: 400 13px/1.3 sans-serif; margin-top: 3px; color: #cbd5e1; }
     #sumPanel .sbox b.n { flex: none; width: 28px; height: 28px; border-radius: 50%; text-align: center; line-height: 28px; font-size: 16px; background: #64748b; color: #fff; }
     #sumPanel .sbox.danger { border-left-color: #dc2626; border-right-color: #dc2626; }
@@ -2181,10 +2183,20 @@
           const fwd0 = (lane === '상') === data.inc;
           const eh = kk0 ? (Math.atan2(kk0.tx, kk0.ty) * 180 / Math.PI + 360 + (fwd0 ? 0 : 180)) % 360 : null;
           const cands = [9, 20, 35, 50].map(o => hwLanePoint(data, hw, lane, Number(it.y), Number(it.x), o));
+          // 경로 끝이 고속도로 방향과 맞고, 끝에서 거꾸로 800m 이상 계속 고속도로 위(중심선 70m 안)를 달려야 통과 (옆 일반도로로 들어오는 경로는 제외)
           const okFn = path => {
             if (eh === null) return true;
-            const e = path[path.length - 1], h = pathEndHeading(path), k = hwKmAt(hw, e.lat, e.lng);
-            return !!(k && k.dist < 80 && h !== null && angDiff(h, eh) < 60);
+            const h = pathEndHeading(path);
+            if (h === null || angDiff(h, eh) >= 60) return false;
+            let acc = 0;
+            for (let i = path.length - 1; i > 0; i--) {
+              const k = hwKmAt(hw, path[i].lat, path[i].lng);
+              if (!k || k.dist >= 70) return false;
+              const kx = 111320 * Math.cos(path[i].lat * Math.PI / 180);
+              acc += Math.hypot((path[i].lng - path[i - 1].lng) * kx, (path[i].lat - path[i - 1].lat) * 110540);
+              if (acc >= 800) return true;
+            }
+            return false;
           };
           runRouteGuidance({ name: it.name, x: cands[0].x, y: cands[0].y, cands, okFn });
         };
@@ -2869,7 +2881,7 @@
       sumList = pickNumbered(hazards);
       clearTimeout(sumTimer);
       const first = sumName(sumList[0]);
-      let html = `<div class="sbox stitle" data-close="1">출동경로 주의사항<small>${first}${hazards.length > 1 ? ' 외 ' + (hazards.length - 1) + '곳' : ''}</small></div>`;
+      let html = `<div class="sbox stitle" data-close="1"><span class="sx">닫기</span>출동경로 주의사항<small>${first}${hazards.length > 1 ? ' 외 ' + (hazards.length - 1) + '곳' : ''}</small></div>`;
       sumList.forEach((h, i) => { html += `<div class="sbox ${h.cls}" data-i="${i}"><b class="n">${i + 1}</b>${sumName(h)} / ${sumKind(h)}</div>`; });
       sumPanel.innerHTML = html;
       sumPanel.classList.add('show');
