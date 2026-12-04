@@ -3478,7 +3478,7 @@
         renderRouteOnMap(data.path, hazards, !isReroute);
         if (!isReroute) routeStartUi();
 
-        const dbgTxt = destItem.hwLeg ? ' / 고속도로 추정' : '';
+        const dbgTxt = destItem.hwLeg ? ' / 고속도로 추정 / ' + (destItem.dbgTg || '') : '';
         const distKm = (Number(data.distance || 0) / 1000).toFixed(1);
         const mins = Math.max(1, Math.round(Number(data.duration || 0) / 60));
         const top = hazards[0];
