@@ -2201,6 +2201,42 @@
       return '짧음' + Math.round(acc);
     }
     // 상행(km 증가 방향)은 사고 지점보다 앞(낮은 km) IC, 하행은 뒤(높은 km) IC로 진입
+    // 졸음쉼터 / 휴게소 (rest_areas.json): 진입 IC와 다음 IC 사이의 같은 방향 시설을 길찾기 도착점으로 쓰면
+    // 카카오가 그 방향으로 IC를 타고 올라가는 경로를 만든다
+    let restData = null, restPromise = null;
+    function loadRest() {
+      if (!restPromise) restPromise = fetch('./rest_areas.json').then(r => r.ok ? r.json() : []).catch(() => []).then(a => (restData = a));
+      return restPromise;
+    }
+    const HW_REST = {
+      '경부고속도로': { rn: ['경부선'], zero: '부산' },
+      '통영대전고속도로': { rn: ['대전통영선', '통영대전선'], zero: '통영' },
+      '당진영덕고속도로': { rn: ['당진영덕선', '당진대전선'], zero: '당진' },
+      '서천공주고속도로': { rn: ['서천공주선'], zero: '서천' },
+      '서해안고속도로': { rn: ['서해안선'], zero: '목포' }
+    };
+    function hwRestFind(hw, d, lane, ic, addrKm) {
+      const cf = HW_REST[hw];
+      if (!cf || !restData || !restData.length) return null;
+      const fwd = (lane === '상') === d.inc;
+      const ks = d.ics.map(i => i.km);
+      let lo, hi;
+      if (fwd) { lo = ic.km; hi = Math.min(...ks.filter(k => k > ic.km + 0.01).concat([ic.km + 30])); }
+      else { hi = ic.km; lo = Math.max(...ks.filter(k => k < ic.km - 0.01).concat([ic.km - 30])); }
+      let best = null;
+      for (const r of restData) {
+        if (!cf.rn.includes(r.r)) continue;
+        let rl = null;
+        if (r.t === '휴게소') { if (r.d === '상행') rl = '상'; else if (r.d === '하행') rl = '하'; }
+        else if (r.a) rl = ((r.a === cf.zero) === d.inc) ? '상' : '하';
+        if (rl !== lane) continue;
+        const kk = hwKmAt(hw, r.y, r.x);
+        if (!kk || kk.km <= lo + 0.05 || kk.km >= hi - 0.05) continue;
+        const gap = Math.abs(kk.km - addrKm);
+        if (!best || gap < best.gap) best = { x: r.x, y: r.y, km: kk.km, name: r.n, gap };
+      }
+      return best;
+    }
     function hwEntry(d, lane, km) {
       const fwd = (lane === '상') === d.inc;   // 진행 방향으로 km가 늘어나는지
       const c = d.ics.filter(i => (fwd ? i.km <= km : i.km >= km) && !(i.no && i.no === lane));
@@ -2263,7 +2299,13 @@
               if (kp && kp.dist < 30) pts.push({ x: P.x, y: P.y, km: kp.km, eh: (Math.atan2(kp.tx, kp.ty) * 180 / Math.PI + 360 + (fwd1 ? 0 : 180)) % 360 });
             });
           }
-          if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, hwLeg: { hw, k1: ic.link ? ic.link.jct : ic.km, k2: kk0.km, pts, pre: ic.link ? ic.link.pre : null }, alts: g.nm ? [g0] : [], dbgTg: (g.nm || '영업소좌표') + ' ' + g.x.toFixed(5) + ',' + g.y.toFixed(5) });
+          let shelter = null;
+          if (kk0 && !ic.link && !rg) {
+            await loadRest();
+            shelter = hwRestFind(hw, data, lane, ic, kk0.km);
+            if (shelter) shelter.chk = [g0, g];
+          }
+          if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, hwLeg: { hw, shelter, k1: ic.link ? ic.link.jct : ic.km, k2: kk0.km, pts, pre: ic.link ? ic.link.pre : null }, alts: g.nm ? [g0] : [], dbgTg: (g.nm || '영업소좌표') + ' ' + g.x.toFixed(5) + ',' + g.y.toFixed(5) });
           else runRouteGuidance({ name: it.name, x: Number(it.x), y: Number(it.y) });
         };
         el.appendChild(b);
@@ -3426,7 +3468,20 @@
           if (distToPath(destItem.gate.y, destItem.gate.x, data.path).d > 150) data = await fetchRoute(true);
         } else {
           let ptDone = false;
-          if (!isReroute && destItem.hwLeg && Array.isArray(destItem.hwLeg.pts) && destItem.hwLeg.pts.length) {
+          // 진입 IC와 다음 IC 사이 같은 방향 졸음쉼터 / 휴게소로 먼저 탐색 (경로가 IC 톨게이트를 지나야 인정, 아니면 톨게이트 방식으로)
+          if (!isReroute && destItem.hwLeg && destItem.hwLeg.shelter) {
+            const S = destItem.hwLeg.shelter;
+            try {
+              const d0 = await fetchRoute(false, S);
+              const near = distToPath(S.y, S.x, d0.path).d <= 250;
+              const gate = (S.chk || []).some(c => distToPath(c.y, c.x, d0.path).d <= 350);
+              if (near && gate) {
+                data = d0; destItem.x = S.x; destItem.y = S.y; destItem.hwLeg.k1 = S.km; destItem.alts = [];
+                destItem.dbgTg = '쉼터 ' + S.name; ptDone = true;
+              } else destItem.dbgTg = '쉼터실패 ' + S.name + (near ? '' : ' 도착') + (gate ? '' : ' IC') + ' / ' + (destItem.dbgTg || '');
+            } catch (e) { destItem.dbgTg = '쉼터오류 / ' + (destItem.dbgTg || ''); }
+          }
+          if (!ptDone && !isReroute && destItem.hwLeg && Array.isArray(destItem.hwLeg.pts) && destItem.hwLeg.pts.length) {
             const why = [];
             for (const P of destItem.hwLeg.pts) {
               try {
