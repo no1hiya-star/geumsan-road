@@ -2343,8 +2343,8 @@
     function highwayAt(lat, lng) {
       if (isNaN(lat) || isNaN(lng)) return null;
       const ky = 110540, kx = 111320 * Math.cos(toRad(lat));
-      let best = null, bd = 45;
-      nearbyWideSegs(lat, lng, 60).forEach(sg => {
+      let best = null, bd = 80;
+      nearbyWideSegs(lat, lng, 100).forEach(sg => {
         if (!HW_DIRS[sg.rn]) return;
         const d = segDist(sg, lat, lng, kx, ky);
         if (d <= bd) { bd = d; best = sg.rn; }
