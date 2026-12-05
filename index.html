@@ -2237,6 +2237,20 @@
       }
       return best;
     }
+    // 경로 끝에서 250~650m 앞 구간이 전부 그 고속도로 본선 선 위(60m 안)인지: 국도로 와서 쉼터 근처만 스친 경로를 걸러냄
+    function hwTailOnLine(path, hw) {
+      let acc = 0, n = 0;
+      for (let i = path.length - 1; i > 0; i--) {
+        const kx = 111320 * Math.cos(path[i].lat * Math.PI / 180);
+        acc += Math.hypot((path[i].lng - path[i - 1].lng) * kx, (path[i].lat - path[i - 1].lat) * 110540);
+        if (acc < 250) continue;
+        const kk = hwKmAt(hw, path[i].lat, path[i].lng);
+        if (!kk || kk.dist > 60) return false;
+        n++;
+        if (acc > 650) break;
+      }
+      return n >= 3;
+    }
     function hwEntry(d, lane, km) {
       const fwd = (lane === '상') === d.inc;   // 진행 방향으로 km가 늘어나는지
       const c = d.ics.filter(i => (fwd ? i.km <= km : i.km >= km) && !(i.no && i.no === lane));
@@ -3474,11 +3488,13 @@
             try {
               const d0 = await fetchRoute(false, S);
               const near = distToPath(S.y, S.x, d0.path).d <= 250;
-              const gate = (S.chk || []).some(c => distToPath(c.y, c.x, d0.path).d <= 350);
-              if (near && gate) {
+              const gateD = Math.round(Math.min(...(S.chk || []).map(c => distToPath(c.y, c.x, d0.path).d)));
+              const gate = gateD <= 350;
+              const onHw = hwTailOnLine(d0.path, destItem.hwLeg.hw);
+              if (near && gate && onHw) {
                 data = d0; destItem.x = S.x; destItem.y = S.y; destItem.hwLeg.k1 = S.km; destItem.alts = [];
                 destItem.dbgTg = '쉼터 ' + S.name; ptDone = true;
-              } else destItem.dbgTg = '쉼터실패 ' + S.name + (near ? '' : ' 도착') + (gate ? '' : ' IC') + ' / ' + (destItem.dbgTg || '');
+              } else destItem.dbgTg = '쉼터실패 ' + S.name + (near ? '' : ' 도착') + (gate ? '' : ' IC ' + gateD + 'm') + (onHw ? '' : ' 본선') + ' / ' + (destItem.dbgTg || '');
             } catch (e) { destItem.dbgTg = '쉼터오류 / ' + (destItem.dbgTg || ''); }
           }
           if (!ptDone && !isReroute && destItem.hwLeg && Array.isArray(destItem.hwLeg.pts) && destItem.hwLeg.pts.length) {
