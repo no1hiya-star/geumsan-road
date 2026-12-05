@@ -3563,6 +3563,7 @@
           };
           // 주소 바로 뒤 IC로 진입해서 앞 IC에서 회차하는 경로와 비교해 더 빠른 쪽을 사용
           destItem.hwNote = '';
+          destItem.dbgAB = '';
           if (!isReroute && destItem.altB) {
             try {
               const B = destItem.altB;
@@ -3570,8 +3571,9 @@
               const lnB = hwLine(destItem.hwLeg.hw, B.k1, B.mid).concat(hwLine(destItem.hwLeg.hw, B.mid, destItem.hwLeg.k2));
               const tA = Number(data.duration || 0) + lenOf(ln) / 80000 * 3600;
               const tB = Number(dB.duration || 0) + lenOf(lnB) / 80000 * 3600;
+              destItem.dbgAB = ' / A ' + Math.round(tA / 60) + '분 B ' + Math.round(tB / 60) + '분';
               if (tB < tA) { data = dB; kakaoPath = dB.path; ln = lnB; destItem.x = B.x; destItem.y = B.y; destItem.hwNote = B.name; }
-            } catch (e) { /* 회차 경로 실패는 무시 */ }
+            } catch (e) { destItem.dbgAB = ' / B 실패'; }
           }
           if (ln.length > 1) {
             const len = lenOf(ln);
@@ -3586,7 +3588,7 @@
         renderRouteOnMap(data.path, hazards, !isReroute);
         if (!isReroute) routeStartUi();
 
-        const dbgTxt = destItem.hwLeg ? ' / 고속도로 추정' + (destItem.hwNote ? ' / ' + destItem.hwNote : '') + ' / ' + (destItem.dbgTg || '') : '';
+        const dbgTxt = destItem.hwLeg ? ' / 고속도로 추정' + (destItem.hwNote ? ' / ' + destItem.hwNote : '') + (destItem.dbgAB || '') + ' / ' + (destItem.dbgTg || '') : '';
         const distKm = (Number(data.distance || 0) / 1000).toFixed(1);
         const mins = Math.max(1, Math.round(Number(data.duration || 0) / 60));
         const top = hazards[0];
