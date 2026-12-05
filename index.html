@@ -2328,7 +2328,7 @@
             if (cand.length) {
               const ia = cand.reduce((m, i) => (fwd2 ? i.km < m.km : i.km > m.km) ? i : m);
               const gB = await hwTgFind(ia, hwGate(hw, ia));
-              altB = { x: gB.x, y: gB.y, k1: ia.km, mid: ic.km, name: ia.n + ' 진입 / ' + ic.n + ' 회차' };
+              altB = { x: gB.x, y: gB.y, k1: ia.km, mid: ic.km, nameA: ic.n + ' 진입', name: ia.n + ' 진입 / ' + ic.n + ' 회차' };
             }
           }
           if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, altB, hwLeg: { hw, shelter, k1: ic.link ? ic.link.jct : ic.km, k2: kk0.km, pts, pre: ic.link ? ic.link.pre : null }, alts: g.nm ? [g0] : [], dbgTg: (g.nm || '영업소좌표') + ' ' + g.x.toFixed(5) + ',' + g.y.toFixed(5) });
@@ -2578,6 +2578,7 @@
       routeMarkers = [];
       activeRouteDest = null;
       activeRouteData = null;
+      try { const ob = document.getElementById('routeOptBar'); if (ob) ob.remove(); } catch (e) {}
       activeRouteHazards = [];
     }
 
@@ -3561,51 +3562,82 @@
             }
             return s;
           };
-          // 주소 바로 뒤 IC로 진입해서 앞 IC에서 회차하는 경로와 비교해 더 빠른 쪽을 사용
+          // 주소 바로 뒤 IC로 진입해서 앞 IC에서 회차하는 경로(B)도 만들어 둘 다 선택 가능하게 함 (처음에는 더 빠른 쪽)
+          const mkOpt = (d, kp, l, x, y, name, note) => {
+            const len = l.length > 1 ? lenOf(l) : 0;
+            return { kp, x, y, name, note, data: l.length > 1 ? Object.assign({}, d, { path: kp.concat(l), distance: Number(d.distance || 0) + len, duration: Number(d.duration || 0) + len / 80000 * 3600 }) : d };
+          };
           destItem.hwNote = '';
           destItem.dbgAB = '';
+          const opts = [mkOpt(data, kakaoPath, ln, destItem.x, destItem.y, destItem.altB ? destItem.altB.nameA : '', '')];
+          let pick = 0;
           if (!isReroute && destItem.altB) {
             try {
               const B = destItem.altB;
               const dB = await fetchRoute(false, B);
               const lnB = hwLine(destItem.hwLeg.hw, B.k1, B.mid).concat(hwLine(destItem.hwLeg.hw, B.mid, destItem.hwLeg.k2));
-              const tA = Number(data.duration || 0) + lenOf(ln) / 80000 * 3600;
-              const tB = Number(dB.duration || 0) + lenOf(lnB) / 80000 * 3600;
-              destItem.dbgAB = ' / A ' + Math.round(tA / 60) + '분 B ' + Math.round(tB / 60) + '분';
-              if (tB < tA) { data = dB; kakaoPath = dB.path; ln = lnB; destItem.x = B.x; destItem.y = B.y; destItem.hwNote = B.name; }
+              opts.push(mkOpt(dB, dB.path, lnB, B.x, B.y, B.name, B.name));
+              destItem.dbgAB = ' / A ' + Math.round(opts[0].data.duration / 60) + '분 B ' + Math.round(opts[1].data.duration / 60) + '분';
+              if (opts[1].data.duration < opts[0].data.duration) pick = 1;
             } catch (e) { destItem.dbgAB = ' / B 실패'; }
           }
-          if (ln.length > 1) {
-            const len = lenOf(ln);
-            data = Object.assign({}, data, { path: kakaoPath.concat(ln), distance: Number(data.distance || 0) + len, duration: Number(data.duration || 0) + len / 80000 * 3600 });
+          destItem.opts = opts;
+          destItem.optIdx = pick;
+          data = opts[pick].data; kakaoPath = opts[pick].kp; destItem.x = opts[pick].x; destItem.y = opts[pick].y; destItem.hwNote = opts[pick].note;
+        }
+        const present = async (first) => {
+          await ensureTilesForPath(kakaoPath);
+          activeRouteDest = destItem;
+          activeRouteData = data;
+
+          const hazards = analyzeRouteBottlenecks(kakaoPath);
+          renderRouteOnMap(data.path, hazards, !isReroute);
+          if (first && !isReroute) routeStartUi();
+
+          const dbgTxt = destItem.hwLeg ? ' / 고속도로 추정' + (destItem.hwNote ? ' / ' + destItem.hwNote : '') + (destItem.dbgAB || '') + ' / ' + (destItem.dbgTg || '') : '';
+          const distKm = (Number(data.distance || 0) / 1000).toFixed(1);
+          const mins = Math.max(1, Math.round(Number(data.duration || 0) / 60));
+          const top = hazards[0];
+
+          if (top && (top.cls === 'danger' || top.cls === 'warn')) {
+            const sub = `${destItem.name} / ${distKm}km / 약 ${mins}분 / 주의 구간 ${hazards.length}곳${selectedVehicleKey ? '' : ' / 최대 차량 기준'}${dbgTxt}`;
+            setBanner(top.cls, top.title, sub, true);
+            if (!isReroute && canShowSummary(destItem)) showSummaryList(hazards);
+            onAlertTrigger(top.cls, top.title, `route_${top.rn}_${top.distFromStart}`);
+          } else {
+            setBanner(
+              'caution',
+              `출동경로 / ${distKm}km / 약 ${mins}분`,
+              `${destItem.name} / 경로 위 주의 구간 ${hazards.length}곳 표시됨${dbgTxt}`,
+              true
+            );
           }
-        }
-        await ensureTilesForPath(kakaoPath);
-        activeRouteDest = destItem;
-        activeRouteData = data;
-
-        const hazards = analyzeRouteBottlenecks(kakaoPath);
-        renderRouteOnMap(data.path, hazards, !isReroute);
-        if (!isReroute) routeStartUi();
-
-        const dbgTxt = destItem.hwLeg ? ' / 고속도로 추정' + (destItem.hwNote ? ' / ' + destItem.hwNote : '') + (destItem.dbgAB || '') + ' / ' + (destItem.dbgTg || '') : '';
-        const distKm = (Number(data.distance || 0) / 1000).toFixed(1);
-        const mins = Math.max(1, Math.round(Number(data.duration || 0) / 60));
-        const top = hazards[0];
-
-        if (top && (top.cls === 'danger' || top.cls === 'warn')) {
-          const sub = `${destItem.name} / ${distKm}km / 약 ${mins}분 / 주의 구간 ${hazards.length}곳${selectedVehicleKey ? '' : ' / 최대 차량 기준'}${dbgTxt}`;
-          setBanner(top.cls, top.title, sub, true);
-          if (!isReroute && canShowSummary(destItem)) showSummaryList(hazards);
-          onAlertTrigger(top.cls, top.title, `route_${top.rn}_${top.distFromStart}`);
-        } else {
-          setBanner(
-            'caution',
-            `출동경로 / ${distKm}km / 약 ${mins}분`,
-            `${destItem.name} / 경로 위 주의 구간 ${hazards.length}곳 표시됨${dbgTxt}`,
-            true
-          );
-        }
+        };
+        const drawOptBar = () => {
+          const old = document.getElementById('routeOptBar');
+          if (old) old.remove();
+          if (!destItem.opts || destItem.opts.length < 2) return;
+          const bar = document.createElement('div');
+          bar.id = 'routeOptBar';
+          bar.style.cssText = 'position:fixed;left:8px;right:60px;top:calc(env(safe-area-inset-top,0px) + 158px);z-index:1050;display:flex;gap:6px';
+          destItem.opts.forEach((o, i) => {
+            const b = document.createElement('button');
+            const on = i === destItem.optIdx;
+            b.style.cssText = 'flex:1;min-width:0;border-radius:12px;padding:7px 4px;font:13px/1.3 sans-serif;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid ' + (on ? '#1d4ed8' : '#cbd5e1') + ';background:' + (on ? '#1d4ed8' : '#fff') + ';color:' + (on ? '#fff' : '#0f172a');
+            b.innerHTML = '<b>' + o.name + '</b><br>' + Math.max(1, Math.round(o.data.duration / 60)) + '분 / ' + (o.data.distance / 1000).toFixed(1) + 'km';
+            b.onclick = async () => {
+              if (i === destItem.optIdx) return;
+              const o2 = destItem.opts[i];
+              data = o2.data; kakaoPath = o2.kp; destItem.x = o2.x; destItem.y = o2.y; destItem.hwNote = o2.note; destItem.optIdx = i;
+              await present(false);
+              drawOptBar();
+            };
+            bar.appendChild(b);
+          });
+          document.body.appendChild(bar);
+        };
+        await present(true);
+        drawOptBar();
       } catch (err) {
         console.warn('출동경로 탐색 오류:', err);
         setBanner('warn', '출동경로를 불러오지 못했습니다', '기존 지도·도로폭·용수시설 안내는 계속 이용 가능합니다', true);
