@@ -2515,7 +2515,7 @@
 
     let routePolyline = null;
     let routeMarkers = [];
-    const HW_WARN = '고속도로 길안내는 시스템 알고리즘상 부정확할 수 있음 / 진입 IC만 참조 / AVL 단말기 확인이 필요합니다';
+    const HW_WARN = '고속도로 구간은 정확한 길안내가 어렵습니다\n진입 IC만 참고하시고 AVL 단말기를 반드시 확인하세요';
     let activeRouteDest = null;
     let activeRouteData = null;
     let activeRouteHazards = [];
@@ -3026,6 +3026,7 @@
       clearTimeout(sumTimer);
       const first = sumName(sumList[0]);
       let html = `<div class="sbox stitle" data-close="1"><span class="sx">닫기</span>출동경로 주의사항<small>${first}${hazards.length > 1 ? ' 외 ' + (hazards.length - 1) + '곳' : ''}</small></div>`;
+      if (activeRouteDest && activeRouteDest.hwLeg) html += '<div class="hwWarn" style="margin:4px 0">' + HW_WARN.replace('\n', '<br>') + '</div>';
       sumList.forEach((h, i) => { html += `<div class="sbox ${h.cls}" data-i="${i}"><b class="n">${i + 1}</b>${sumName(h)} / ${sumKind(h)}</div>`; });
       sumPanel.innerHTML = html;
       sumPanel.classList.add('show');
@@ -3589,7 +3590,8 @@
               const lnB = hwLine(destItem.hwLeg.hw, B.k1, B.mid).concat(hwLine(destItem.hwLeg.hw, B.mid, destItem.hwLeg.k2));
               opts.push(Object.assign(mkOpt(dB, dB.path, lnB, B.x, B.y, B.name, B.name), { avoid: 'motorway' }));
               destItem.dbgAB = ' / A ' + Math.round(opts[0].data.duration / 60) + '분 B ' + Math.round(opts[1].data.duration / 60) + '분';
-              if (opts[1].data.duration < opts[0].data.duration) pick = 1;
+              if (opts[1].data.duration > opts[0].data.duration * 2) opts.pop();   // B가 A보다 2배 이상 걸리면 B는 보여 주지 않음
+              else if (opts[1].data.duration < opts[0].data.duration) pick = 1;
             } catch (e) { destItem.dbgAB = ' / B 실패'; }
           }
           if (isReroute && destItem.opts && destItem.opts[destItem.optIdx]) {
@@ -3615,7 +3617,7 @@
           renderRouteOnMap(data.path, hazards, !isReroute);
           if (first && !isReroute) routeStartUi();
 
-          const dbgTxt = destItem.hwLeg ? ' / 고속도로' + (destItem.hwNote ? ' / ' + destItem.hwNote : '') + (destItem.dbgAB || '') + ' / ' + (destItem.dbgTg || '') + '<span class="hwWarn">' + HW_WARN + '</span>' : '';
+          const dbgTxt = destItem.hwLeg ? ' / 고속도로' + (destItem.hwNote ? ' / ' + destItem.hwNote : '') + (destItem.dbgAB || '') + ' / ' + (destItem.dbgTg || '') + '<span class="hwWarn">' + HW_WARN.replace('\n', '<br>') + '</span>' : '';
           const distKm = (Number(data.distance || 0) / 1000).toFixed(1);
           const mins = Math.max(1, Math.round(Number(data.duration || 0) / 60));
           const top = hazards[0];
@@ -3683,7 +3685,7 @@
           const warn = document.createElement('div');
           warn.id = 'routeWarnBar';
           warn.textContent = HW_WARN;
-          warn.style.cssText = 'position:fixed;left:8px;right:60px;top:calc(env(safe-area-inset-top,0px) + 158px);z-index:1050;background:#fef08a;color:#713f12;border:2px solid #eab308;border-radius:10px;padding:5px 8px;font:700 13px/1.3 sans-serif;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.3)';
+          warn.style.cssText = 'position:fixed;left:8px;right:60px;top:calc(env(safe-area-inset-top,0px) + 158px);z-index:1050;background:#fef08a;color:#713f12;border:2px solid #eab308;border-radius:10px;padding:5px 8px;font:700 13px/1.3 sans-serif;text-align:center;white-space:pre-line;box-shadow:0 2px 6px rgba(0,0,0,.3)';
           document.body.appendChild(warn);
           bar.style.cssText = 'position:fixed;left:8px;right:60px;top:calc(env(safe-area-inset-top,0px) + 222px);z-index:1050;display:flex;gap:6px';
           destItem.opts.forEach((o, i) => {
