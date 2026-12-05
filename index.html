@@ -2578,7 +2578,7 @@
       routeMarkers = [];
       activeRouteDest = null;
       activeRouteData = null;
-      try { const ob = document.getElementById('routeOptBar'); if (ob) ob.remove(); } catch (e) {}
+      try { ['routeOptBar', 'routeChoiceBar'].forEach(id => { const ob = document.getElementById(id); if (ob) ob.remove(); }); (window._rcPolys || []).forEach(p => p.setMap(null)); window._rcPolys = []; } catch (e) {}
       activeRouteHazards = [];
     }
 
@@ -3443,6 +3443,7 @@
 
     async function runRouteGuidance(destItem, isReroute) {
       if (!destItem || !isFinite(destItem.x) || !isFinite(destItem.y)) return;
+      if (isReroute && destItem.optIdx === -1) return;
 
       let originLat, originLng;
       if (testOrigin) {
@@ -3479,9 +3480,10 @@
         // 고속도로 진입 IC 경유 (재탐색 때는 이미 지났을 수 있어 경유지를 빼고 탐색)
         // 먼저 경유 없이 탐색해서 진입할 IC 톨게이트 150m 안을 지나면 그대로 쓰고, 아니면 경유를 넣어 다시 탐색
         const hasVia = !isReroute && Array.isArray(destItem.via) && destItem.via.length;
-        const fetchRoute = async (useVia, dst) => {
+        const fetchRoute = async (useVia, dst, avoid) => {
           const p = new URLSearchParams(params);
           if (dst) p.set('destination', `${dst.x},${dst.y}`);
+          if (avoid) p.set('avoid', avoid);
           if (useVia) p.set('waypoints', destItem.via.map(v => `${v.x},${v.y}`).join('|'));
           const res = await fetch(`${ROUTE_API_BASE}?${p.toString()}`);
           const d = await res.json();
@@ -3565,7 +3567,7 @@
           // 주소 바로 뒤 IC로 진입해서 앞 IC에서 회차하는 경로(B)도 만들어 둘 다 선택 가능하게 함 (처음에는 더 빠른 쪽)
           const mkOpt = (d, kp, l, x, y, name, note) => {
             const len = l.length > 1 ? lenOf(l) : 0;
-            return { kp, x, y, name, note, data: l.length > 1 ? Object.assign({}, d, { path: kp.concat(l), distance: Number(d.distance || 0) + len, duration: Number(d.duration || 0) + len / 80000 * 3600 }) : d };
+            return { kp, x, y, name, note, ln: l, data: l.length > 1 ? Object.assign({}, d, { path: kp.concat(l), distance: Number(d.distance || 0) + len, duration: Number(d.duration || 0) + len / 80000 * 3600 }) : d };
           };
           destItem.hwNote = '';
           destItem.dbgAB = '';
@@ -3574,16 +3576,26 @@
           if (!isReroute && destItem.altB) {
             try {
               const B = destItem.altB;
-              const dB = await fetchRoute(false, B);
+              const dB = await fetchRoute(false, B, 'motorway');
               const lnB = hwLine(destItem.hwLeg.hw, B.k1, B.mid).concat(hwLine(destItem.hwLeg.hw, B.mid, destItem.hwLeg.k2));
               opts.push(mkOpt(dB, dB.path, lnB, B.x, B.y, B.name, B.name));
               destItem.dbgAB = ' / A ' + Math.round(opts[0].data.duration / 60) + '분 B ' + Math.round(opts[1].data.duration / 60) + '분';
               if (opts[1].data.duration < opts[0].data.duration) pick = 1;
             } catch (e) { destItem.dbgAB = ' / B 실패'; }
           }
-          destItem.opts = opts;
-          destItem.optIdx = pick;
-          data = opts[pick].data; kakaoPath = opts[pick].kp; destItem.x = opts[pick].x; destItem.y = opts[pick].y; destItem.hwNote = opts[pick].note;
+          if (isReroute && destItem.opts && destItem.opts[destItem.optIdx]) {
+            // 재탐색: 고른 쪽의 고속도로 선은 그대로 두고 카카오 구간만 새로 반영
+            const old = destItem.opts[destItem.optIdx];
+            const o2 = mkOpt(data, kakaoPath, old.ln, destItem.x, destItem.y, old.name, old.note);
+            const arr = destItem.opts.slice();
+            arr[destItem.optIdx] = o2;
+            destItem.opts = arr;
+            data = o2.data; kakaoPath = o2.kp; destItem.hwNote = old.note;
+          } else {
+            destItem.opts = opts;
+            destItem.optIdx = opts.length > 1 ? -1 : 0;   // 경로가 둘이면 사용자가 고를 때까지 선택 안 함
+            data = opts[0].data; kakaoPath = opts[0].kp; destItem.x = opts[0].x; destItem.y = opts[0].y; destItem.hwNote = opts[0].note;
+          }
         }
         const present = async (first) => {
           await ensureTilesForPath(kakaoPath);
@@ -3613,31 +3625,65 @@
             );
           }
         };
+        const clearChoice = () => {
+          (window._rcPolys || []).forEach(p => p.setMap(null));
+          window._rcPolys = [];
+          const cb = document.getElementById('routeChoiceBar');
+          if (cb) cb.remove();
+        };
+        const btnCss = (c, fill) => 'min-width:0;border-radius:12px;padding:7px 8px;font:13px/1.3 sans-serif;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid ' + c + ';background:' + (fill ? c : '#fff') + ';color:' + (fill ? '#fff' : '#0f172a');
+        const optLabel = o => '<b>' + o.name + '</b><br>' + Math.max(1, Math.round(o.data.duration / 60)) + '분 / ' + (o.data.distance / 1000).toFixed(1) + 'km';
         const drawOptBar = () => {
           const old = document.getElementById('routeOptBar');
           if (old) old.remove();
-          if (!destItem.opts || destItem.opts.length < 2) return;
+          if (!destItem.opts || destItem.opts.length < 2 || destItem.optIdx < 0) return;
+          const j = 1 - destItem.optIdx;
+          const b = document.createElement('button');
+          b.id = 'routeOptBar';
+          b.style.cssText = 'position:fixed;left:8px;max-width:62%;top:calc(env(safe-area-inset-top,0px) + 158px);z-index:1050;' + btnCss('#1d4ed8', false);
+          b.innerHTML = optLabel(destItem.opts[j]);
+          b.onclick = async () => {
+            const o2 = destItem.opts[j];
+            data = o2.data; kakaoPath = o2.kp; destItem.x = o2.x; destItem.y = o2.y; destItem.hwNote = o2.note; destItem.optIdx = j;
+            await present(false);
+            drawOptBar();
+          };
+          document.body.appendChild(b);
+        };
+        const choose = async i => {
+          clearChoice();
+          const o = destItem.opts[i];
+          data = o.data; kakaoPath = o.kp; destItem.x = o.x; destItem.y = o.y; destItem.hwNote = o.note; destItem.optIdx = i;
+          await present(true);
+          drawOptBar();
+        };
+        const startChoice = () => {
+          clearRouteOverlay();
+          clearChoice();
+          activeRouteDest = destItem;
+          const cols = ['#1d4ed8', '#ea580c'];
+          const bounds = new kakao.maps.LatLngBounds();
+          window._rcPolys = destItem.opts.map((o, i) => {
+            const ll = o.data.path.map(p => new kakao.maps.LatLng(p.lat, p.lng));
+            ll.forEach(x => bounds.extend(x));
+            return new kakao.maps.Polyline({ map, path: ll, strokeWeight: 6, strokeColor: cols[i], strokeOpacity: 0.85 });
+          });
+          try { map.setBounds(bounds, 60, 60, 200, 60); } catch (e) {}
+          setBanner('caution', '경로를 선택하세요', `${destItem.name} / 두 경로 중 하나를 눌러 주세요`, true);
           const bar = document.createElement('div');
-          bar.id = 'routeOptBar';
+          bar.id = 'routeChoiceBar';
           bar.style.cssText = 'position:fixed;left:8px;right:60px;top:calc(env(safe-area-inset-top,0px) + 158px);z-index:1050;display:flex;gap:6px';
           destItem.opts.forEach((o, i) => {
-            const b = document.createElement('button');
-            const on = i === destItem.optIdx;
-            b.style.cssText = 'flex:1;min-width:0;border-radius:12px;padding:7px 4px;font:13px/1.3 sans-serif;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid ' + (on ? '#1d4ed8' : '#cbd5e1') + ';background:' + (on ? '#1d4ed8' : '#fff') + ';color:' + (on ? '#fff' : '#0f172a');
-            b.innerHTML = '<b>' + o.name + '</b><br>' + Math.max(1, Math.round(o.data.duration / 60)) + '분 / ' + (o.data.distance / 1000).toFixed(1) + 'km';
-            b.onclick = async () => {
-              if (i === destItem.optIdx) return;
-              const o2 = destItem.opts[i];
-              data = o2.data; kakaoPath = o2.kp; destItem.x = o2.x; destItem.y = o2.y; destItem.hwNote = o2.note; destItem.optIdx = i;
-              await present(false);
-              drawOptBar();
-            };
-            bar.appendChild(b);
+            const bt = document.createElement('button');
+            bt.style.cssText = 'flex:1;' + btnCss(cols[i], true);
+            bt.innerHTML = optLabel(o);
+            bt.onclick = () => choose(i);
+            bar.appendChild(bt);
           });
           document.body.appendChild(bar);
         };
-        await present(true);
-        drawOptBar();
+        if (destItem.optIdx === -1 && !isReroute) startChoice();
+        else { await present(true); drawOptBar(); }
       } catch (err) {
         console.warn('출동경로 탐색 오류:', err);
         setBanner('warn', '출동경로를 불러오지 못했습니다', '기존 지도·도로폭·용수시설 안내는 계속 이용 가능합니다', true);
