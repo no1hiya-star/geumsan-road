@@ -3417,6 +3417,15 @@
         if (tm && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 10) stop();
       }, { passive: true });
       ['touchend', 'touchcancel'].forEach(ev => el.addEventListener(ev, stop, { passive: true }));
+      // 컴퓨터: 지도에서 마우스 오른쪽 클릭으로 임시 출발지 지정
+      el.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        try {
+          const r = el.getBoundingClientRect();
+          const ll = map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(e.clientX - r.left, e.clientY - r.top));
+          if (confirm('여기를 임시 출발지로 지정할까요?')) setTestOrigin(ll.getLat(), ll.getLng());
+        } catch (err) { console.warn('임시 출발지 지정 실패', err); }
+      });
     })();
 
     async function runRouteGuidance(destItem, isReroute) {
