@@ -2319,7 +2319,19 @@
             shelter = hwRestFind(hw, data, lane, ic, kk0.km);
             if (shelter) shelter.chk = [g0, g];
           }
-          if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, hwLeg: { hw, shelter, k1: ic.link ? ic.link.jct : ic.km, k2: kk0.km, pts, pre: ic.link ? ic.link.pre : null }, alts: g.nm ? [g0] : [], dbgTg: (g.nm || '영업소좌표') + ' ' + g.x.toFixed(5) + ',' + g.y.toFixed(5) });
+          // 회차 후보: 진행 방향으로 주소 다음에 오는 IC로 반대 방향 진입 -> 앞 IC에서 회차 -> 주소
+          let altB = null;
+          if (kk0 && !ic.link && !rg) {
+            const fwd2 = (lane === '상') === data.inc;
+            const L2 = lane === '상' ? '하' : '상';
+            const cand = data.ics.filter(i => (fwd2 ? i.km > kk0.km : i.km < kk0.km) && i.no !== L2);
+            if (cand.length) {
+              const ia = cand.reduce((m, i) => (fwd2 ? i.km < m.km : i.km > m.km) ? i : m);
+              const gB = await hwTgFind(ia, hwGate(hw, ia));
+              altB = { x: gB.x, y: gB.y, k1: ia.km, mid: ic.km, name: ia.n + ' 진입 / ' + ic.n + ' 회차' };
+            }
+          }
+          if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, altB, hwLeg: { hw, shelter, k1: ic.link ? ic.link.jct : ic.km, k2: kk0.km, pts, pre: ic.link ? ic.link.pre : null }, alts: g.nm ? [g0] : [], dbgTg: (g.nm || '영업소좌표') + ' ' + g.x.toFixed(5) + ',' + g.y.toFixed(5) });
           else runRouteGuidance({ name: it.name, x: Number(it.x), y: Number(it.y) });
         };
         el.appendChild(b);
@@ -3533,20 +3545,36 @@
           }
         }
 
-        const kakaoPath = data.path;
+        let kakaoPath = data.path;
         if (destItem.hwLeg) {
           // 고속도로 선은 톨게이트에서 가장 가까운 본선 지점(진행 방향으로 주소보다 앞)에서 시작
           let kS = destItem.hwLeg.k1;
           const kt = hwKmAt(destItem.hwLeg.hw, Number(destItem.y), Number(destItem.x));
           if (!destItem.hwLeg.pre && kt && (destItem.hwLeg.k2 > destItem.hwLeg.k1 ? kt.km < destItem.hwLeg.k2 : kt.km > destItem.hwLeg.k2)) kS = kt.km;
           const pre = destItem.hwLeg.pre ? hwLine(destItem.hwLeg.pre.hw, destItem.hwLeg.pre.k1, destItem.hwLeg.pre.k2) : [];
-          const ln = pre.concat(hwLine(destItem.hwLeg.hw, kS, destItem.hwLeg.k2));
-          if (ln.length > 1) {
-            let len = 0;
-            for (let i = 1; i < ln.length; i++) {
-              const kx = 111320 * Math.cos(ln[i].lat * Math.PI / 180);
-              len += Math.hypot((ln[i].lng - ln[i - 1].lng) * kx, (ln[i].lat - ln[i - 1].lat) * 110540);
+          let ln = pre.concat(hwLine(destItem.hwLeg.hw, kS, destItem.hwLeg.k2));
+          const lenOf = l => {
+            let s = 0;
+            for (let i = 1; i < l.length; i++) {
+              const kx = 111320 * Math.cos(l[i].lat * Math.PI / 180);
+              s += Math.hypot((l[i].lng - l[i - 1].lng) * kx, (l[i].lat - l[i - 1].lat) * 110540);
             }
+            return s;
+          };
+          // 주소 바로 뒤 IC로 진입해서 앞 IC에서 회차하는 경로와 비교해 더 빠른 쪽을 사용
+          destItem.hwNote = '';
+          if (!isReroute && destItem.altB) {
+            try {
+              const B = destItem.altB;
+              const dB = await fetchRoute(false, B);
+              const lnB = hwLine(destItem.hwLeg.hw, B.k1, B.mid).concat(hwLine(destItem.hwLeg.hw, B.mid, destItem.hwLeg.k2));
+              const tA = Number(data.duration || 0) + lenOf(ln) / 80000 * 3600;
+              const tB = Number(dB.duration || 0) + lenOf(lnB) / 80000 * 3600;
+              if (tB < tA) { data = dB; kakaoPath = dB.path; ln = lnB; destItem.x = B.x; destItem.y = B.y; destItem.hwNote = B.name; }
+            } catch (e) { /* 회차 경로 실패는 무시 */ }
+          }
+          if (ln.length > 1) {
+            const len = lenOf(ln);
             data = Object.assign({}, data, { path: kakaoPath.concat(ln), distance: Number(data.distance || 0) + len, duration: Number(data.duration || 0) + len / 80000 * 3600 });
           }
         }
@@ -3558,7 +3586,7 @@
         renderRouteOnMap(data.path, hazards, !isReroute);
         if (!isReroute) routeStartUi();
 
-        const dbgTxt = destItem.hwLeg ? ' / 고속도로 추정 / ' + (destItem.dbgTg || '') : '';
+        const dbgTxt = destItem.hwLeg ? ' / 고속도로 추정' + (destItem.hwNote ? ' / ' + destItem.hwNote : '') + ' / ' + (destItem.dbgTg || '') : '';
         const distKm = (Number(data.distance || 0) / 1000).toFixed(1);
         const mins = Math.max(1, Math.round(Number(data.duration || 0) / 60));
         const top = hazards[0];
