@@ -2314,7 +2314,7 @@
             });
           }
           let shelter = null;
-          if (kk0 && !ic.link && !rg) {
+          if (false && kk0 && !ic.link && !rg) {   // 쉼터 방식은 사용 안 함 (진입 IC 톨게이트까지 국도로만 탐색)
             await loadRest();
             shelter = hwRestFind(hw, data, lane, ic, kk0.km);
             if (shelter) shelter.chk = [g0, g];
@@ -3483,6 +3483,7 @@
         const fetchRoute = async (useVia, dst, avoid) => {
           const p = new URLSearchParams(params);
           if (dst) p.set('destination', `${dst.x},${dst.y}`);
+          if (!avoid && isReroute && destItem.opts && destItem.opts[destItem.optIdx]) avoid = destItem.opts[destItem.optIdx].avoid;
           if (avoid) p.set('avoid', avoid);
           if (useVia) p.set('waypoints', destItem.via.map(v => `${v.x},${v.y}`).join('|'));
           const res = await fetch(`${ROUTE_API_BASE}?${p.toString()}`);
@@ -3536,12 +3537,18 @@
             }
             if (!ptDone) destItem.dbgTg = '본선점실패 ' + why.join(',') + ' / ' + (destItem.dbgTg || '');
           }
-          if (!ptDone) data = await fetchRoute(!!hasVia);
+          if (!ptDone) {
+            if (destItem.hwLeg) {
+              // 진입 IC 톨게이트까지 고속도로를 타지 않고 국도로만 탐색 (안 되면 옵션 없이)
+              try { data = await fetchRoute(!!hasVia, null, 'motorway'); destItem.avoidA = 'motorway'; }
+              catch (e) { destItem.avoidA = undefined; data = await fetchRoute(!!hasVia); }
+            } else data = await fetchRoute(!!hasVia);
+          }
           // 톨게이트 후보가 둘이면(카카오 TG 점 / 영업소 좌표) 더 짧은 경로를 사용
           if (!isReroute && destItem.hwLeg && Array.isArray(destItem.alts)) {
             for (const a of destItem.alts) {
               try {
-                const d2 = await fetchRoute(false, a);
+                const d2 = await fetchRoute(false, a, destItem.avoidA);
                 if (Number(d2.distance) < Number(data.distance)) { data = d2; destItem.x = a.x; destItem.y = a.y; destItem.dbgTg = (destItem.dbgTg || '') + ' / 영업소좌표'; }
               } catch (e) { /* 후보 실패는 무시 */ }
             }
@@ -3571,14 +3578,14 @@
           };
           destItem.hwNote = '';
           destItem.dbgAB = '';
-          const opts = [mkOpt(data, kakaoPath, ln, destItem.x, destItem.y, destItem.altB ? destItem.altB.nameA : '', '')];
+          const opts = [Object.assign(mkOpt(data, kakaoPath, ln, destItem.x, destItem.y, destItem.altB ? destItem.altB.nameA : '', ''), { avoid: destItem.avoidA })];
           let pick = 0;
           if (!isReroute && destItem.altB) {
             try {
               const B = destItem.altB;
               const dB = await fetchRoute(false, B, 'motorway');
               const lnB = hwLine(destItem.hwLeg.hw, B.k1, B.mid).concat(hwLine(destItem.hwLeg.hw, B.mid, destItem.hwLeg.k2));
-              opts.push(mkOpt(dB, dB.path, lnB, B.x, B.y, B.name, B.name));
+              opts.push(Object.assign(mkOpt(dB, dB.path, lnB, B.x, B.y, B.name, B.name), { avoid: 'motorway' }));
               destItem.dbgAB = ' / A ' + Math.round(opts[0].data.duration / 60) + '분 B ' + Math.round(opts[1].data.duration / 60) + '분';
               if (opts[1].data.duration < opts[0].data.duration) pick = 1;
             } catch (e) { destItem.dbgAB = ' / B 실패'; }
@@ -3586,7 +3593,7 @@
           if (isReroute && destItem.opts && destItem.opts[destItem.optIdx]) {
             // 재탐색: 고른 쪽의 고속도로 선은 그대로 두고 카카오 구간만 새로 반영
             const old = destItem.opts[destItem.optIdx];
-            const o2 = mkOpt(data, kakaoPath, old.ln, destItem.x, destItem.y, old.name, old.note);
+            const o2 = Object.assign(mkOpt(data, kakaoPath, old.ln, destItem.x, destItem.y, old.name, old.note), { avoid: old.avoid });
             const arr = destItem.opts.slice();
             arr[destItem.optIdx] = o2;
             destItem.opts = arr;
