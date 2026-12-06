@@ -166,10 +166,16 @@
       color: #fff;
       font-size: 14px;
       flex-shrink: 0;
+      border-bottom: 2px solid #475569;
     }
     #windy .top span { flex: 1; font-weight: 700; }
     #windy select, #windy button { font-size: 15px; padding: 8px 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; }
     #windy iframe { flex: 1; border: 0; width: 100%; }
+    #windWx { flex-shrink: 0; padding: 10px 12px 12px; background: #0f172a; }
+    #windWx div { padding: 7px 10px; border-radius: 8px; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.6; }
+    #windWx div + div { margin-top: 10px; }
+    #windWx .wxNow { background: #166534; }
+    #windWx .wxFc { background: #1e3a8a; }
     .turn-marker {
       display: flex; flex-direction: column; align-items: center;
       transform-origin: 50% 50%; pointer-events: auto; cursor: pointer;
@@ -607,6 +613,7 @@
       </select>
       <button id="windClose" type="button" aria-label="기상 창 닫기">닫기</button>
     </div>
+    <div id="windWx"><div class="wxNow">기상청 실황 불러오는 중</div></div>
     <iframe id="windFrame" title="Windy 기상 지도"></iframe>
   </div>
 
@@ -4461,6 +4468,29 @@
       if (lastPos) { lat = lastPos[0]; lng = lastPos[1]; }
       else if (map) { const c = map.getCenter(); lat = c.getLat(); lng = c.getLng(); }
       document.getElementById('windFrame').src = windyUrl(lat, lng, document.getElementById('windOv').value);
+      loadWindWx(lat, lng);
+    }
+    async function loadWindWx(lat, lng) {
+      const el = document.getElementById('windWx');
+      const put = (a, b) => {
+        el.textContent = '';
+        const n = document.createElement('div'); n.className = 'wxNow'; n.textContent = a; el.appendChild(n);
+        if (b) { const f = document.createElement('div'); f.className = 'wxFc'; f.textContent = b; el.appendChild(f); }
+      };
+      put('기상청 실황 불러오는 중');
+      try {
+        const r = await fetch(ROUTE_API_BASE.replace(/\/route$/, '/weather') + '?lat=' + lat.toFixed(4) + '&lng=' + lng.toFixed(4));
+        const d = await r.json();
+        if (!d.ok) throw new Error('x');
+        const dirs = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
+        const dn = (v) => dirs[Math.round(Number(v) / 45) % 8];
+        const rn = (pty, rain) => (Number(pty) > 0 || (rain && rain !== '강수없음' && rain !== '0')) ? '강수 ' + rain : '강수 없음';
+        const now = '🌡 실황: 풍속 ' + d.wind + 'm/s ' + dn(d.dir) + ' / ' + d.temp + '° / ' + rn(d.pty, d.rain) + ' / 습도 ' + d.hum + '%';
+        const fc = (d.fc && d.fc.length) ? '🕒 예보: ' + d.fc.map((f) => f.t.slice(0, 2) + '시 ' + f.wind + 'm/s ' + dn(f.dir) + ' ' + f.temp + '° ' + rn(f.pty, f.rain)).join(' / ') : '';
+        put(now, fc);
+      } catch (e) {
+        put('기상청 실황을 불러오지 못했습니다');
+      }
     }
     document.getElementById('windBtn').onclick = () => {
       loadWindy();
