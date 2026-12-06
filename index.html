@@ -1862,7 +1862,8 @@
         box.appendChild(d);
         if (bold) box.appendChild(document.createElement('br'));
       };
-      addLine(props.name || label, true);
+      if (props.id) { addLine(String(props.id), true); addLine(props.name || label); }
+      else addLine(props.name || label, true);
       addLine(label + (props.facility_type ? ' / ' + props.facility_type : '') + (props.taken_over === false ? ' / 미인수' : ''));
       const addr = props.address_road || props.address_jibun;
       if (addr) addLine(addr);
@@ -1877,7 +1878,7 @@
       if (lat !== undefined && lng !== undefined) {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.textContent = '🧭 출동경로';
+        btn.textContent = '🧭 찾아가기';
         btn.style.cssText = 'margin:8px 0 0 44px;width:calc(100% - 44px);padding:7px 10px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-weight:700;font-size:12px;cursor:pointer;';
         btn.addEventListener('click', ev => {
           ev.stopPropagation();
