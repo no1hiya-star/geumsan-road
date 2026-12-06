@@ -28,6 +28,8 @@
       font: 700 18px/1.3 sans-serif; text-align: center; color: #fff;
       background: #475569; transition: background .2s;
     }
+    #banner { word-break: keep-all; }
+    .hwWarn { display: block; margin-top: 5px; background: #fef08a; color: #713f12; border-radius: 8px; padding: 4px 6px; font-weight: 700; font-size: 13px; }
     #banner small { display: block; font-weight: 400; font-size: 13px; opacity: .92; margin-top: 2px; }
     #banner.ok { background: #334155; }
     #banner.warn { background: #ca8a04; }
@@ -36,7 +38,7 @@
     #centerPopup {
       position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%);
       z-index: 1200; pointer-events: none; cursor: pointer;
-      max-width: 82vw; padding: 14px 20px; border-radius: 14px;
+      width: 80vw; max-width: 460px; box-sizing: border-box; padding: 14px 16px; border-radius: 14px;
       background: rgba(15, 23, 42, 0.92); color: #fff; text-align: center;
       font: 700 18px/1.35 sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.38);
       opacity: 0; transition: opacity .35s ease;
@@ -46,29 +48,69 @@
     #centerPopup.danger { background: rgba(220, 38, 38, 0.94); }
     #centerPopup.warn { background: rgba(202, 138, 4, 0.94); }
     #centerPopup.caution { background: rgba(22, 163, 74, 0.92); }
+    #sumPanel { position: fixed; left: 50%; top: 32vh; transform: translateX(-50%); z-index: 1200; width: 93vw; max-width: 520px; display: none; flex-direction: column; gap: 6px; }
+    #sumPanel.show { display: flex; }
+    #sumPanel .sbox { background: #0f172a; color: #fff; border-radius: 12px; box-shadow: 0 3px 12px rgba(0,0,0,.45); padding: 10px 12px; font: 700 17px/1.3 sans-serif; border-left: 6px solid #475569; border-right: 6px solid #475569; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; gap: 11px; word-break: keep-all; }
+    #sumPanel .sbox.stitle { display: block; text-align: center; font-size: 19px; padding: 9px 12px; border-left: 6px solid #fff; border-right: 6px solid #fff; background: #020617; color: #fff; }
+    #sumPanel .sbox.stitle small { color: #cbd5e1; }
+    #sumPanel .sbox.stitle { position: relative; }
+    #sumPanel .sbox.stitle .sx { position: absolute; top: 6px; right: 8px; padding: 3px 9px; border-radius: 8px; background: #334155; color: #fff; font: 600 13px/1.2 sans-serif; }
+    #sumPanel .sbox small { display: block; font: 400 13px/1.3 sans-serif; margin-top: 3px; color: #cbd5e1; }
+    #sumPanel .sbox b.n { flex: none; width: 28px; height: 28px; border-radius: 50%; text-align: center; line-height: 28px; font-size: 16px; background: #64748b; color: #fff; }
+    #sumPanel .sbox.danger { border-left-color: #dc2626; border-right-color: #dc2626; }
+    #sumPanel .sbox.warn { border-left-color: #eab308; border-right-color: #eab308; }
+    #sumPanel .sbox.caution { border-left-color: #16a34a; border-right-color: #16a34a; }
+    #sumPanel .sbox.danger b.n { background: #dc2626; }
+    #sumPanel .sbox.warn b.n { background: #eab308; color: #0f172a; }
+    #sumPanel .sbox.caution b.n { background: #16a34a; }
+    #sumCard { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 90px); z-index: 1250; display: none; max-width: 520px; margin: 0 auto; background: #0f172a; color: #fff; border-radius: 14px; padding: 13px 14px; box-shadow: 0 4px 18px rgba(0,0,0,.5); border-left: 8px solid #64748b; border-right: 8px solid #64748b; font: 700 18px/1.3 sans-serif; word-break: keep-all; }
+    #sumCard.show { display: block; }
+    #sumCard.danger { border-left-color: #dc2626; border-right-color: #dc2626; }
+    #sumCard.warn { border-left-color: #eab308; border-right-color: #eab308; }
+    #sumCard.caution { border-left-color: #16a34a; border-right-color: #16a34a; }
+    #sumCard .sc-nav button.rp { background: #1e293b; color: #fff; border-color: #94a3b8; }
+    #sumCard .sc-nav { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 10px; font: 700 14px/1 sans-serif; }
+    #sumCard .sc-nav button { min-height: 40px; padding: 0 12px; border: 1px solid #94a3b8; border-radius: 8px; background: #fff; color: #0f172a; font: 700 14px/1 sans-serif; cursor: pointer; }
+    #sumCard .sc-nav button:disabled { opacity: .35; }
+    #sumCard .sc-nav button.rv { background: #2563eb; color: #fff; border-color: #2563eb; }
+    #rpBox { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1600; width: 82vw; max-width: 380px; display: none; background: #fff; color: #0f172a; border-radius: 14px; padding: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.5); font: 700 16px/1.3 sans-serif; }
+    #rpBox.show { display: block; }
+    #rpBox small { display: block; font: 400 12px/1.3 sans-serif; color: #64748b; margin: 2px 0 10px; }
+    #rpBox button { display: block; width: 100%; min-height: 46px; margin-top: 8px; border: 1px solid #94a3b8; border-radius: 10px; background: #f8fafc; color: #0f172a; font: 700 15px/1 sans-serif; cursor: pointer; }
+    #rpBox button.cancel { background: #fff; color: #64748b; }
     #bar {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 1100;
-      display: flex; gap: 8px; padding: 8px 8px calc(env(safe-area-inset-bottom, 0px) + 8px);
+      display: flex; flex-direction: column; gap: 6px; padding: 6px 8px calc(env(safe-area-inset-bottom, 0px) + 8px);
       background: rgba(255,255,255,.95); box-shadow: 0 -1px 6px rgba(0,0,0,.25);
-      flex-wrap: wrap; align-items: center; font-size: 13px;
+      font-size: 13px;
     }
     #bar button, #bar select {
-      font-size: 15px; padding: 10px 12px; border: 1px solid #cbd5e1;
+      font-size: 13px; padding: 4px 2px; border: 1px solid #cbd5e1;
       border-radius: 8px; background: #fff; cursor: pointer;
+      min-height: 40px; box-sizing: border-box; white-space: nowrap;
+      display: flex; align-items: center; justify-content: center; gap: 3px;
     }
+    .brow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; }
+    #vehRow { display: flex; width: 100%; }
+    #bar.folded > :not(#rowMain):not(#results) { display: none !important; }
     #bar button.on { background: #2563eb; color: #fff; border-color: #2563eb; }
     #vehicleSelect { font-weight: 700; color: #0f172a; border-color: #94a3b8; }
-    #briefBtn { flex: 0 0 auto; white-space: nowrap; }
-    #vehBtn { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; font-weight: 700; color: #0f172a; border-color: #94a3b8; text-align: left; white-space: nowrap; overflow: hidden; }
-    #vehBtn img { height: 28px; width: auto; flex: 0 0 auto; }
+    #bar #vehBtn { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: flex-start; padding: 4px 12px; gap: 8px; font-size: 14px; font-weight: 700; color: #0f172a; border-color: #94a3b8; text-align: left; white-space: nowrap; overflow: hidden; }
+    #vehBtn img { width: 32px; height: auto; flex: 0 0 auto; }
     #vehBtn .vtxt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     #vehBtn .varrow { flex: 0 0 auto; color: #64748b; }
     #vehPanel { display: none; position: fixed; left: 8px; right: 8px; z-index: 1160; max-width: 420px; max-height: 70vh; overflow-y: auto; background: #fff; border: 1px solid #94a3b8; border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.35); padding: 6px; }
     #vehPanel.open { display: block; }
-    .veh-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 10px; border: 0; border-radius: 8px; background: #fff; text-align: left; cursor: pointer; font-size: 16px; font-weight: 700; color: #0f172a; }
+    .veh-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 4px 10px; border: 0; border-radius: 8px; background: #fff; text-align: left; cursor: pointer; font-size: 16px; font-weight: 700; color: #0f172a; }
     .veh-item:active, .veh-item.sel { background: #dbeafe; }
-    .veh-item img { width: 72px; height: 42px; flex: 0 0 auto; object-fit: contain; }
-    .veh-item .vnone { width: 72px; text-align: center; font-size: 26px; flex: 0 0 auto; }
+    .veh-item img { height: auto; flex: 0 0 auto; box-sizing: content-box; }
+    .veh-item img.v-carf { width: 32px; padding: 0 7px; }
+    .veh-item img.v-amb { width: 36px; padding: 0 5px; }
+    .veh-item img.v-small { width: 36px; padding: 0 5px; }
+    .veh-item img.v-mid { width: 38px; padding: 0 4px; }
+    .veh-item img.v-large { width: 40px; padding: 0 3px; }
+    .veh-item img.v-ladder { width: 42px; padding: 0 2px; }
+    .veh-item .vnone { width: 46px; text-align: center; font-size: 15px; flex: 0 0 auto; }
     .veh-item small { display: block; font-size: 12px; font-weight: 400; color: #64748b; margin-top: 2px; }
     #legend {
       position: fixed; right: 8px; bottom: 150px; z-index: 1050;
@@ -95,8 +137,8 @@
       font: 700 30px/1.1 sans-serif; font-variant-numeric: tabular-nums;
     }
     #speedBadge small { display: block; font-size: 12px; font-weight: 400; opacity: .85; margin-top: 1px; }
-    #searchRow { display: flex; gap: 6px; width: 100%; }
-    #q { flex: 1; min-width: 0; font-size: 16px; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; }
+    #searchRow #q { grid-column: span 3; min-width: 0; width: 100%; box-sizing: border-box; font-size: 16px; padding: 0 10px; height: 40px; border: 1px solid #cbd5e1; border-radius: 8px; }
+    #searchRow #searchBtn { font-size: 14px; }
     #results {
       position: absolute; left: 0; right: 0; bottom: 100%; max-height: 40vh; overflow: auto;
       background: #fff; box-shadow: 0 -2px 8px rgba(0,0,0,.25); display: none;
@@ -124,19 +166,27 @@
       color: #fff;
       font-size: 14px;
       flex-shrink: 0;
+      border-bottom: 2px solid #475569;
     }
     #windy .top span { flex: 1; font-weight: 700; }
     #windy select, #windy button { font-size: 15px; padding: 8px 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; }
     #windy iframe { flex: 1; border: 0; width: 100%; }
+    #windWx { flex-shrink: 0; padding: 10px 12px 12px; background: #0f172a; }
+    #windWx div { padding: 7px 10px; border-radius: 8px; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.6; }
+    #windWx div + div { margin-top: 10px; }
+    #windWx .wxNow { background: #166534; }
+    #windWx .wxFc { background: #1e3a8a; }
     .turn-marker {
       display: flex; flex-direction: column; align-items: center;
       transform-origin: 50% 50%; pointer-events: auto; cursor: pointer;
       filter: drop-shadow(0 2px 4px rgba(0,0,0,.45));
     }
+    .turn-marker { position: relative; }
     .turn-marker .badge {
+      position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
       margin-top: 2px; padding: 2px 6px; border-radius: 4px;
       background: rgba(15,23,42,.92); color: #fff; font: 700 11px/1.2 sans-serif;
-      white-space: nowrap;
+      white-space: nowrap; text-align: center;
     }
     /* ===== 말풍선 우측 X 닫기 버튼 2배 확대 ===== */
     #map img[src*="iw_close"] {
@@ -167,8 +217,8 @@
 
     /* ===== 지도가 돌아가도 똑바로 서 있는 정보창 ===== */
     .uw-frame {
-      position: relative; display: inline-block; min-width: 120px; max-width: min(320px, 82vw);
-      padding-right: 30px; background: #fff; border: 1px solid #94a3b8; border-radius: 8px;
+      position: relative; display: inline-block; min-width: 120px; max-width: min(420px, 92vw);
+      padding: 0 58px 0 14px; white-space: normal; word-break: keep-all; background: #fff; border: 1px solid #94a3b8; border-radius: 8px;
       box-shadow: 0 2px 8px rgba(0,0,0,.3); color: #0f172a;
     }
     .uw-arrow {
@@ -176,11 +226,12 @@
       background: #fff; border: solid #94a3b8; border-width: 0 1px 1px 0; transform: rotate(45deg);
     }
     .uw-x {
-      position: absolute; top: 3px; right: 3px; width: 28px; height: 28px; border: 0; border-radius: 6px;
-      background: #e2e8f0; color: #0f172a; font: 700 16px/1 sans-serif; cursor: pointer; padding: 0;
+      position: absolute; top: 3px; right: 3px; min-width: 28px; height: 28px; border: 0; border-radius: 6px;
+      background: #e2e8f0; color: #0f172a; font: 700 14px/1 sans-serif; cursor: pointer; padding: 0 8px;
       display: flex; align-items: center; justify-content: center;
     }
     .uw-x:active { background: #cbd5e1; }
+    /* 검색 장소 정보창이 떠 있는 동안은 확대/축소 버튼을 숨김 (닫기를 가려서) */
 
     /* ===== 건축물대장 바텀시트 ===== */
     .bldg-open-btn {
@@ -481,12 +532,15 @@
     <small>(출처) 공공데이터<br>위치정보는 기기에만 임시 저장됩니다<br>실제 도로 여건을 우선 확인하세요</small>
   </div>
   <div id="centerPopup" role="alert" aria-live="assertive"></div>
+  <div id="sumPanel"></div>
+  <div id="sumCard"></div>
+  <div id="rpBox"></div>
   <div id="mapWrap"><div id="map" aria-label="출동 지원 지도"></div></div>
   <div id="zoomCtl">
     <button id="zoomIn" type="button" aria-label="지도 확대">+</button>
     <button id="zoomOut" type="button" aria-label="지도 축소">−</button>
   </div>
-  <div id="briefPage" role="dialog" aria-label="출동 브리핑"><div id="briefHead"><span>📋 출동 브리핑</span><button id="briefClose" type="button" aria-label="닫기">✕ 닫기</button></div><div id="briefBody"></div></div>
+  <div id="briefPage" role="dialog" aria-label="출동 브리핑"><div id="briefHead"><span>📋 출동 브리핑</span><button id="briefClose" type="button" aria-label="닫기">닫기</button></div><div id="briefBody"></div></div>
 
   <div id="bldgSheet" role="dialog" aria-label="건축물대장 정보">
     <div id="bldgHandleArea">
@@ -495,19 +549,19 @@
         <button id="bldgTitleBtn" type="button" aria-label="건축물대장 창 크기 전환"></button>
         <div id="bldgHeaderActions">
           <button id="bldgExpandBtn" class="bldg-ctl-btn" type="button" aria-label="펼치기">▲</button>
-          <button id="bldgClose" class="bldg-ctl-btn" type="button" aria-label="닫기">✕</button>
+          <button id="bldgClose" class="bldg-ctl-btn" type="button" aria-label="닫기">닫기</button>
         </div>
       </div>
     </div>
     <div id="bldgTabs" role="tablist" aria-label="건축물대장 구분"></div>
     <div id="bldgBody"></div>
-    <div id="bldgFooter">건축물대장(건축HUB) 기준 · 참고용이며 현장 실황을 우선 확인하세요</div>
+    <div id="bldgFooter">건축물대장(건축HUB) 기준 / 참고용이며 현장 실황을 우선 확인하세요</div>
   </div>
 
   <div id="roadviewWrap" role="dialog" aria-label="로드뷰 화면">
     <div id="rvHeader">
       <div id="rvTitle">로드뷰</div>
-      <button id="rvClose" type="button" aria-label="로드뷰 닫기">✕</button>
+      <button id="rvClose" type="button" aria-label="로드뷰 닫기">닫기</button>
     </div>
     <div id="rvNotice" role="status" aria-live="polite"></div>
     <div id="rvContainer"></div>
@@ -524,22 +578,28 @@
   <div id="speedBadge" aria-label="현재 주행 속도"><span id="speedNum">--</span><small>km/h</small></div>
   <div id="bar" role="toolbar" aria-label="출동길라잡이 조작 메뉴">
     <div id="results" role="listbox" aria-label="검색 결과 목록"></div>
-    <div id="searchRow">
+    <div id="searchRow" class="brow">
       <input id="q" type="search" aria-label="주소 또는 장소 검색" placeholder="주소 또는 장소 검색 (예: 금산군청)" />
       <button id="searchBtn" type="button" aria-label="검색 실행">검색</button>
     </div>
-    <select id="vehicleSelect" aria-label="소방차 차종 선택">
-      <option value="">🚒 차종 미선택</option>
-    </select>
-    <button id="briefBtn" type="button" style="display:none">📋 브리핑</button>
-    <div id="routeBar" style="display:none;gap:8px;width:100%"><button id="goBtn" type="button" style="flex:1">▶ 바로안내</button><button id="simBtn" type="button" style="flex:1">🎬 모의주행</button><button id="cancelRouteBtn" type="button" style="flex:1">✕ 경로취소</button></div>
-    <button id="followBtn" type="button" aria-label="내 위치 따라가기 모드">🎯 내 위치 따라가기</button>
-    <button id="northBtn" type="button" aria-label="지도 북쪽 고정 모드">🧭 북쪽 고정</button>
-    <button id="satBtn" type="button" aria-label="위성지도 전환">🛰️ 위성지도</button>
-    <button id="facBtn" type="button" aria-label="소방용수시설 표시 전환">🧯 용수시설</button>
-    <button id="soundBtn" class="on" type="button" aria-label="위험 구간 경고음 켜기 또는 끄기">🔊 경고음</button>
-    <button id="rvModeBtn" type="button" aria-label="로드뷰 위치 선택 마커 표시">📷 로드뷰</button>
-    <button id="windBtn" type="button" aria-label="기상 정보 보기">🌬 기상</button>
+    <div id="vehRow">
+      <select id="vehicleSelect" aria-label="소방차 차종 선택">
+        <option value="">🚒 차종 미선택</option>
+      </select>
+    </div>
+    <div id="routeBar" class="brow" style="display:none"><button id="goBtn" type="button">▶ 바로안내</button><button id="simBtn" type="button">🎬 모의주행</button><button id="cancelRouteBtn" type="button">✕ 경로취소</button><button id="briefBtn" type="button">📋 브리핑</button></div>
+    <div id="rowInfo" class="brow">
+      <button id="facBtn" type="button" aria-label="소방용수시설 표시 전환">🧯 용수시설</button>
+      <button id="rvModeBtn" type="button" aria-label="로드뷰 위치 선택 마커 표시">📷 로드뷰</button>
+      <button id="windBtn" type="button" aria-label="기상 정보 보기">🌬 기상</button>
+      <button id="satBtn" type="button" aria-label="위성지도 전환">🛰️ 위성지도</button>
+    </div>
+    <div id="rowMain" class="brow">
+      <button id="followBtn" type="button" aria-label="내 위치 따라가기 모드">🎯 내 위치</button>
+      <button id="northBtn" type="button" aria-label="지도 북쪽 고정 모드">🧭 북쪽 고정</button>
+      <button id="soundBtn" class="on" type="button" aria-label="위험 구간 경고음 켜기 또는 끄기">🔊 경고음</button>
+      <button id="foldBtn" type="button" aria-label="아래 메뉴 접기 또는 펼치기">⌄ 접기</button>
+    </div>
   </div>
 
   <div id="windy" role="dialog" aria-label="Windy 기상 지도">
@@ -553,6 +613,7 @@
       </select>
       <button id="windClose" type="button" aria-label="기상 창 닫기">닫기</button>
     </div>
+    <div id="windWx"><div class="wxNow">기상청 실황 불러오는 중</div></div>
     <iframe id="windFrame" title="Windy 기상 지도"></iframe>
   </div>
 
@@ -625,6 +686,7 @@
 
       function mkImg(k) {
         const im = document.createElement('img');
+        im.className = 'v-' + k;
         im.src = VEH_DIR + VEH_ICON[k] + '.png'; im.alt = ''; im.draggable = false;
         return im;
       }
@@ -664,7 +726,7 @@
           const tx = document.createElement('span');
           tx.textContent = VEHICLES[k].name;
           const sm = document.createElement('small');
-          sm.textContent = '전폭 ' + fmtMm(VEHICLES[k].widthMm) + 'm · 축간거리 ' + fmtMm(VEHICLES[k].wheelbaseMm) + 'm';
+          sm.textContent = '전폭 ' + fmtMm(VEHICLES[k].widthMm) + 'm / 축간거리 ' + fmtMm(VEHICLES[k].wheelbaseMm) + 'm';
           tx.appendChild(sm);
           it.appendChild(tx);
           it.onclick = () => choose(k);
@@ -717,7 +779,7 @@
       if (typeof this.content === 'string') body.innerHTML = this.content;
       else if (this.content) body.appendChild(this.content);
       const x = document.createElement('button');
-      x.type = 'button'; x.className = 'uw-x'; x.setAttribute('aria-label', '닫기'); x.textContent = '✕';
+      x.type = 'button'; x.className = 'uw-x'; x.setAttribute('aria-label', '닫기'); x.textContent = '닫기';
       x.addEventListener('click', ev => { ev.stopPropagation(); self.close(); });
       const arrow = document.createElement('div');
       arrow.className = 'uw-arrow';
@@ -731,11 +793,17 @@
         this.overlay.setPosition(this.pos);
       }
       this.overlay.setMap(m);
+      uwZoomSync();
     };
     UprightInfo.prototype.close = function () {
       if (this.overlay) this.overlay.setMap(null);
       this.el = null;
+      uwZoomSync();
     };
+    function uwZoomSync() {
+      const z = document.getElementById('zoomCtl');
+      if (z) z.style.display = document.querySelector('.uw-frame .dest-box') ? 'none' : '';
+    }
     let stopAnchor = null;      // 멈춤 판정 기준점 {lat, lng, t}
     const trail = [];           // 최근 위치 (진행 방향 계산용)
     const facMarkers = [];
@@ -793,6 +861,16 @@
       centerPopup.className = cls ? `${cls} show` : 'show';
       centerPopup.innerHTML = title + (sub ? `<small>${sub}</small>` : '') + '<small style="font-size:11px;opacity:.7;margin-top:6px">터치하면 닫힘</small>';
       popupTimer = setTimeout(hideCenterPopup, POPUP_HOLD_MS);
+    }
+
+    // 출동경로 요약 팝업: 같은 목적지는 최대 2번까지만
+    let sumKey = '', sumCnt = 0;
+    function canShowSummary(d) {
+      const k = d ? (d.x + ',' + d.y) : '';
+      if (k !== sumKey) { sumKey = k; sumCnt = 0; }
+      if (sumCnt >= 2) return false;
+      sumCnt++;
+      return true;
     }
 
     function hideCenterPopup() {
@@ -933,7 +1011,7 @@
       } else {
         const v = VEHICLES[selectedVehicleKey];
         if (v) {
-          setBanner('ok', `${v.name} 선택됨 · 전폭 ${fmtMm(v.widthMm)}m`, `축간거리 ${fmtMm(v.wheelbaseMm)}m (급코너 통과 판정에 사용)`, true);
+          setBanner('ok', `${v.name} 선택됨 / 전폭 ${fmtMm(v.widthMm)}m`, `축간거리 ${fmtMm(v.wheelbaseMm)}m (급코너 통과 판정에 사용)`, true);
         } else {
           setBanner('', '차종 미선택 (도로 폭 기준 안내)', '차량을 선택하면 전폭 여유와 급코너 통과 여부를 함께 표시합니다', true);
         }
@@ -1108,7 +1186,7 @@
         tileState.set(key, 'fail');
         setTimeout(() => tileState.delete(key), 20000);
       }
-      if (!lastPos) setBanner('', '도로 데이터 불러옴', `주변 도로 ${seenIds.size.toLocaleString()}개 · 현장 실황 우선 확인`);
+      if (!lastPos) setBanner('', '도로 데이터 불러옴', `주변 도로 ${seenIds.size.toLocaleString()}개 / 현장 실황 우선 확인`);
       updateVisible();
       if (lastPos) checkAhead(lastPos[0], lastPos[1], lastFix.accuracy, lastFix.speed);
     }
@@ -1158,9 +1236,11 @@
               const vLine = v && !isNaN(it.bt)
                 ? `<br>여유 폭(${v.name}): <b style="white-space:nowrap">${(it.bt - v.width).toFixed(2)}m</b>`
                 : '';
-              infoWin.setContent(`<div style="padding:6px 8px;font-size:12px;">` +
-                `<b>${it.rn || '도로명 없음'}</b><br>도로폭: <b>${isNaN(it.bt) ? '정보 없음' : it.bt + 'm'}</b>${vLine}<br>${it.rbp || ''}` +
-                `<div style="margin-top:4px;color:#64748b;font-size:11px;">공공데이터 기준 참고</div></div>`);
+              infoWin.setContent(`<div style="padding:6px 8px;font-size:12px;white-space:nowrap;">` +
+                `<b style="font-size:14px;">${it.rn || '도로명 없음'}</b><br>도로폭: <b>${isNaN(it.bt) ? '정보 없음' : it.bt + 'm'}</b>${vLine}<br>${it.rbp ? it.rbp + ' <span style="color:#94a3b8;font-size:11px;">(도로기점주소)</span>' : ''}` +
+                `<div style="margin-top:4px;padding-right:74px;color:#64748b;font-size:11px;">※ 공공데이터 기준, 실제와 다를 수 있음</div>` +
+                `<button type="button" onclick="openReportHere()" style="position:absolute;right:3px;bottom:3px;min-width:28px;height:28px;padding:0 8px;border:0;border-radius:6px;background:#0f172a;color:#fff;font:700 14px/1 sans-serif;cursor:pointer;">🚨 제보</button></div>`);
+              window.__rpHere = { rn: it.rn || '이름 없음', lat: ev.latLng.getLat(), lng: ev.latLng.getLng() };
               infoWin.setPosition(ev.latLng);
               infoWin.open(map);
             });
@@ -1299,7 +1379,7 @@
       });
       if (!hazardOverlay) {
         hazardOverlay = new kakao.maps.CustomOverlay({
-          position: pos, xAnchor: 0.5, yAnchor: 0.85, zIndex: 15, content: el
+          position: pos, xAnchor: 0.5, yAnchor: 0.93, zIndex: 15, content: el
         });
         hazardOverlay.setMap(map);
       } else {
@@ -1514,9 +1594,9 @@
       const tooNarrow = a <= 0 || best.bOut - v.width <= 0;
       let cls, verdict;
       if (tooNarrow) { cls = 'danger'; verdict = '도로폭이 전폭보다 좁음'; }
-      else if (margin < 0) { cls = 'danger'; verdict = '협소 구간'; }
-      else if (margin < CORNER_TIGHT_M) { cls = 'warn'; verdict = '주의 구간'; }
-      else { cls = 'caution'; verdict = '여유 구간'; }
+      else if (margin < 0) { cls = 'danger'; verdict = '협소 회전 구간'; }
+      else if (margin < CORNER_TIGHT_M) { cls = 'warn'; verdict = '주의 회전 구간'; }
+      else { cls = 'caution'; verdict = '여유 회전 구간'; }
       return { cls, verdict, limit: best.limit, deg: best.deg };
     }
 
@@ -1526,7 +1606,7 @@
       const tk = tileKey(lng, lat);
       if (!tileIndex.tiles[tk]) {
         clearHazardMarker();
-        setBanner('', '등록된 협소 도로 데이터가 없는 구역입니다', '충남·충북 외 지역이거나 4m 이하 도로 데이터가 없습니다 · 현장 도로 여건을 직접 확인하세요');
+        setBanner('', '등록된 협소 도로 데이터가 없는 구역입니다', '충남·충북 외 지역이거나 4m 이하 도로 데이터가 없습니다 / 현장 도로 여건을 직접 확인하세요');
         return;
       }
       if (tileState.get(tk) === 'fail') {
@@ -1612,21 +1692,21 @@
       if (v && bestSpot) {
         const s = bestSpot;
         const typeTxt = s.dead ? '막다른 길 끝점' : `급코너 ${s.deg}°`;
-        const badge = `${fmtDist(s.dist)} · ${typeTxt}`;
+        const badge = `${fmtDist(s.dist)} / ${typeTxt}`;
         const btTxt = isNaN(s.bt) ? '정보 없음' : `${s.bt.toFixed(1)}m`;
         const infoHtml =
-          `<div style="padding:8px 10px;font-size:12px;line-height:1.5;">` +
-          `<b>${typeTxt}</b> (${s.rn})<br>` +
+          `<div style="padding:8px 10px;font-size:12px;line-height:1.5;white-space:nowrap;">` +
+          `<b style="font-size:14px;">${typeTxt}</b> (${s.rn})<br>` +
           `도로폭: <b>${btTxt}</b><br>` +
-          `${v.name} 전폭 <b>${fmtMm(v.widthMm)}m</b> · 축간거리 <b>${fmtMm(v.wheelbaseMm)}m</b><br>` +
-          `판정: <b>${s.verdict}</b>${s.limit > 0 ? ` · 통과 한계 축간거리 ${s.limit.toFixed(2)}m` : ''}` +
-          `<div style="margin-top:4px;color:#64748b;font-size:11px;">공공데이터 기준 참고</div></div>`;
+          `${v.name} 전폭 <b>${fmtMm(v.widthMm)}m</b> / 축간거리 <b>${fmtMm(v.wheelbaseMm)}m</b><br>` +
+          `판정: <b>${s.verdict}</b>${s.limit > 0 ? ` / 통과 한계 축간거리 ${s.limit.toFixed(2)}m` : ''}` +
+          `<div style="margin-top:4px;color:#64748b;font-size:11px;">※ 공공데이터 기준, 실제와 다를 수 있음</div></div>`;
         showHazardMarker(s.lat, s.lng, badge, infoHtml, s.cls);
       } else {
         clearHazardMarker();
       }
 
-      const accNote = accuracy > 30 ? ` · GPS 오차 ${Math.round(accuracy)}m` : '';
+      const accNote = accuracy > 30 ? ` / GPS 오차 ${Math.round(accuracy)}m` : '';
       const onRoad = !onWideMainRoad && nearest && nd <= ON_ROAD_DIST;
 
       if (v) {
@@ -1640,8 +1720,8 @@
           const limTxt = s.limit > 0 ? ` / 통과 한계 ${s.limit.toFixed(2)}m` : '';
           spotAlert = {
             cls: s.cls,
-            title: `전방 ${fmtDist(s.dist)} · ${typeTxt} · ${s.verdict}`,
-            sub: `${v.name} 전폭 ${wTxt}m · 축간거리 ${lTxt}m${limTxt} · ${btStr} · ${s.rn}${accNote}`,
+            title: `전방 ${fmtDist(s.dist)} / ${typeTxt} / ${s.verdict}`,
+            sub: `${v.name} 전폭 ${wTxt}m / 축간거리 ${lTxt}m${limTxt} / ${btStr} / ${s.rn}${accNote}`,
             key: 'spot_' + s.rn
           };
         }
@@ -1652,11 +1732,11 @@
           const margin = +(targetSeg.bt - v.width).toFixed(2);
           const marginTxt = margin >= 0 ? `여유 +${margin.toFixed(2)}m` : `차이 ${margin.toFixed(2)}m`;
           const prefix = (onRoad && !fast) ? '현재' : `전방 ${Math.round(ad)}m`;
-          const cls = margin < 0 ? 'danger' : (margin < 0.5 ? 'warn' : 'caution');
+          const cls = margin < 0 ? 'danger' : (margin <= 0.5 + 1e-6 ? 'warn' : 'caution');
           segAlert = {
             cls,
-            title: `${prefix} 도로폭 ${targetSeg.bt.toFixed(1)}m · ${marginTxt}`,
-            sub: `${v.name} 전폭 ${wTxt}m · ${targetSeg.rn}${accNote}`,
+            title: `${prefix} 도로폭 ${targetSeg.bt.toFixed(1)}m / ${marginTxt}`,
+            sub: `${v.name} 전폭 ${wTxt}m / ${targetSeg.rn}${accNote}`,
             key: 'seg_' + targetSeg.rn
           };
         }
@@ -1675,23 +1755,23 @@
         if (onWideMainRoad) {
           setBanner(
             'ok',
-            `${v.name} · 넓은 도로 주행 중 (도로폭 ${nearestWide.bt.toFixed(1)}m)`,
-            `${nearestWide.rn} · 전폭 ${wTxt}m${accNote}`
+            `${v.name} / 넓은 도로 주행 중 (도로폭 ${nearestWide.bt.toFixed(1)}m)`,
+            `${nearestWide.rn} / 전폭 ${wTxt}m${accNote}`
           );
           return;
         }
 
         setBanner(
           'ok',
-          `${v.name} · 전방 ${AHEAD_DIST}m 내 특이구간 없음`,
-          `전폭 ${wTxt}m · 축간거리 ${lTxt}m${accNote}`
+          `${v.name} / 전방 ${AHEAD_DIST}m 내 특이구간 없음`,
+          `전폭 ${wTxt}m / 축간거리 ${lTxt}m${accNote}`
         );
         return;
       }
 
       if (onRoad && !fast) {
         const k = tierOf(nearest.bt), t = TIERS[k];
-        const title = `${t.mark}${t.name} 구간 · 도로폭 ${isNaN(nearest.bt) ? t.range : nearest.bt.toFixed(1) + 'm'}`;
+        const title = `${t.mark}${t.name} 구간 / 도로폭 ${isNaN(nearest.bt) ? t.range : nearest.bt.toFixed(1) + 'm'}`;
         const sub = `${nearest.rn}${accNote}`;
         setBanner(k, title, sub);
         if (k === 'danger' || k === 'warn') {
@@ -1700,7 +1780,7 @@
         }
       } else if (ahead) {
         const k = tierOf(ahead.bt), t = TIERS[k];
-        const title = `전방 ${fmtDist(ad)} · ${t.name} 구간 (${isNaN(ahead.bt) ? t.range : ahead.bt.toFixed(1) + 'm'})`;
+        const title = `전방 ${fmtDist(ad)} / ${t.name} 구간 (${isNaN(ahead.bt) ? t.range : ahead.bt.toFixed(1) + 'm'})`;
         const sub = `${ahead.rn}${accNote}`;
         setBanner(k, title, sub);
         if (k === 'danger' || k === 'warn') {
@@ -1710,7 +1790,7 @@
       } else if (onWideMainRoad) {
         setBanner('ok', `넓은 도로 주행 중 (도로폭 ${nearestWide.bt.toFixed(1)}m)`, `${nearestWide.rn}${accNote}`);
       } else {
-        setBanner('ok', `전방 ${AHEAD_DIST}m 내 4m 이하 좁은 도로 없음`, accNote.replace(' · ', ''));
+        setBanner('ok', `전방 ${AHEAD_DIST}m 내 4m 이하 좁은 도로 없음`, accNote.replace(' / ', ''));
       }
     }
 
@@ -1718,31 +1798,32 @@
     const FAC_MAX_LEVEL = 5;
     function infoBox(props, label, lat, lng) {
       const box = document.createElement('div');
-      box.style.cssText = 'padding:10px 12px;font-size:13px;line-height:1.55;min-width:220px;max-width:290px;box-sizing:border-box;word-break:break-word;';
+      box.style.cssText = 'padding:10px 12px;font-size:13px;line-height:1.55;min-width:220px;max-width:340px;box-sizing:border-box;word-break:keep-all;overflow-wrap:anywhere;';
       const addLine = (text, bold, muted) => {
         const d = document.createElement(bold ? 'b' : 'div');
         d.textContent = text;
-        if (muted) d.style.cssText = 'margin-top:4px;color:#64748b;font-size:11px;';
+        if (bold) d.style.cssText = 'font-size:14px;white-space:nowrap;';
+        if (muted) d.style.cssText = 'margin-top:4px;color:#64748b;font-size:11px;white-space:nowrap;';
         box.appendChild(d);
         if (bold) box.appendChild(document.createElement('br'));
       };
       addLine(props.name || label, true);
-      addLine(label + (props.facility_type ? ' · ' + props.facility_type : '') + (props.taken_over === false ? ' · 미인수' : ''));
+      addLine(label + (props.facility_type ? ' / ' + props.facility_type : '') + (props.taken_over === false ? ' / 미인수' : ''));
       const addr = props.address_road || props.address_jibun;
       if (addr) addLine(addr);
       if (props.station) addLine('관할: ' + props.station);
       const spec = [];
       if (props.pressure_kgcm2 !== null && props.pressure_kgcm2 !== undefined) spec.push('수압 ' + props.pressure_kgcm2 + 'kg/cm²');
       if (props.pipe_diameter_mm !== null && props.pipe_diameter_mm !== undefined) spec.push('관경 ' + props.pipe_diameter_mm + 'mm');
-      if (spec.length) addLine(spec.join(' · '));
+      if (spec.length) addLine(spec.join(' / '));
       if (props.remark) addLine('비고: ' + props.remark);
-      addLine('공공데이터 기준 참고', false, true);
+      addLine('※ 공공데이터 기준, 실제와 다를 수 있음', false, true);
 
       if (lat !== undefined && lng !== undefined) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.textContent = '🧭 출동경로';
-        btn.style.cssText = 'margin-top:8px;width:100%;padding:7px 10px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-weight:700;font-size:12px;cursor:pointer;';
+        btn.style.cssText = 'margin:8px 0 0 44px;width:calc(100% - 44px);padding:7px 10px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-weight:700;font-size:12px;cursor:pointer;';
         btn.addEventListener('click', ev => {
           ev.stopPropagation();
           runRouteGuidance({ name: props.name || label, x: lng, y: lat });
@@ -1864,7 +1945,7 @@
           startWatch(false);
           return;
         }
-        setBanner('danger', '현재 위치를 수신하지 못했습니다', (err.code === 2 ? '기기 위치 신호 없음' : '위치 수신 시간 초과') + ' · 지도 검색·대장 조회는 계속 이용 가능', true);
+        setBanner('danger', '현재 위치를 수신하지 못했습니다', (err.code === 2 ? '기기 위치 신호 없음' : '위치 수신 시간 초과') + ' / 지도 검색·대장 조회는 계속 이용 가능', true);
       }, { enableHighAccuracy: high, maximumAge: 1000, timeout: high ? 10000 : 20000 });
     }
 
@@ -1924,6 +2005,360 @@
     }
 
     let destItem = null;
+    let destHw = null;   // 고속도로 근처 검색 시 고른 방향 { rn, lane }
+    // 고속도로별 진입 IC와 구간별 출동대 (통영대전 먼저 적용, km는 출동대 자료 기준)
+    const HW_DATA = {
+      '통영대전고속도로': {
+        inc: true,
+        ics: [{"n": "남대전IC", "km": 204.5, "x": 127.474086, "y": 36.265539}, {"n": "추부IC", "km": 196.1, "x": 127.483998, "y": 36.193676}, {"n": "금산IC", "km": 184.7, "x": 127.52323, "y": 36.104877}, {"n": "무주IC", "km": 165.6, "x": 127.645608, "y": 35.977492}, {"n": "판암IC", "km": 211.7, "x": 127.467975, "y": 36.318246}],
+        segs: [{"l": "상", "lo": 204.6, "hi": 208, "t": ["대전소방본부"]}, {"l": "상", "lo": 200, "hi": 204.6, "t": ["추부", "제원", "금산"]}, {"l": "상", "lo": 196, "hi": 200, "t": ["추부", "제원", "금산"]}, {"l": "상", "lo": 189, "hi": 196, "t": ["제원", "금산", "추부"]}, {"l": "상", "lo": 184.7, "hi": 189, "t": ["제원", "금산", "추부"]}, {"l": "상", "lo": 179, "hi": 184.7, "t": ["전북소방본부"]}, {"l": "상", "lo": 167.5, "hi": 179, "t": ["전북소방본부"]}, {"l": "하", "lo": 204.6, "hi": 208, "t": ["대전소방본부"]}, {"l": "하", "lo": 200, "hi": 204.6, "t": ["대전소방본부"]}, {"l": "하", "lo": 196, "hi": 200, "t": ["대전소방본부"]}, {"l": "하", "lo": 189, "hi": 196, "t": ["추부", "금산", "제원"]}, {"l": "하", "lo": 184.7, "hi": 189, "t": ["추부", "금산", "제원"]}, {"l": "하", "lo": 179, "hi": 184.7, "t": ["제원", "금산", "추부"]}, {"l": "하", "lo": 167.5, "hi": 179, "t": ["제원", "금산", "추부"]}]
+      },
+      '경부고속도로': {
+        inc: true,
+        ics: [{"n": "청주IC", "km": 305.1, "x": 127.381149, "y": 36.625222}, {"n": "옥산IC", "km": 308.7, "x": 127.37148, "y": 36.65718}, {"n": "목천IC", "km": 329.9, "x": 127.228806, "y": 36.765348}, {"n": "천안IC", "km": 340.1, "x": 127.169628, "y": 36.825941}, {"n": "북천안IC", "km": 348.6, "x": 127.181623, "y": 36.899822}, {"n": "안성IC", "km": 359.8, "x": 127.155463, "y": 36.992526}],
+        segs: [{"l": "상", "lo": 354, "hi": 360.1, "t": ["직산", "입장", "성거"]}, {"l": "상", "lo": 348.2, "hi": 354, "t": ["직산", "입장", "성거"]}, {"l": "상", "lo": 340.14, "hi": 348.2, "t": ["구성", "두정", "서부"]}, {"l": "상", "lo": 335.6, "hi": 340.14, "t": ["독립", "청당", "성남"]}, {"l": "상", "lo": 333.4, "hi": 335.6, "t": ["독립", "청당", "성남"]}, {"l": "상", "lo": 329.9, "hi": 333.4, "t": ["독립", "성남", "구성"]}, {"l": "상", "lo": 316, "hi": 321, "t": ["충북소방본부"]}, {"l": "상", "lo": 305.1, "hi": 316, "t": ["충북소방본부"]}, {"l": "하", "lo": 350.4, "hi": 360.1, "t": ["경기소방본부"]}, {"l": "하", "lo": 348.2, "hi": 350.4, "t": ["경기소방본부"]}, {"l": "하", "lo": 343.6, "hi": 348.2, "t": ["직산", "입장", "성거"]}, {"l": "하", "lo": 340.14, "hi": 343.6, "t": ["직산", "입장", "성거"]}, {"l": "하", "lo": 333.4, "hi": 340.14, "t": ["구성", "두정", "서부"]}, {"l": "하", "lo": 329.9, "hi": 333.4, "t": ["구성", "두정", "서부"]}, {"l": "하", "lo": 324.4, "hi": 329.9, "t": ["독립", "성남", "구성", "병천"]}, {"l": "하", "lo": 308.7, "hi": 324.4, "t": ["독립", "성남", "구성", "병천"]}, {"l": "하", "lo": 305.1, "hi": 308.7, "t": ["충북", "독립"]}, {"l": "상", "lo": 321.0, "hi": 329.9, "t": ["충북소방본부"]}]
+      },
+      '당진영덕고속도로': {
+        inc: true,
+        ics: [{"n": "면천IC", "km": 4.0, "x": 126.647797, "y": 36.824095}, {"n": "고덕IC", "km": 12.7, "x": 126.705417, "y": 36.761649}, {"n": "예산수덕사IC", "km": 24.8, "x": 126.780167, "y": 36.675584}, {"n": "신양IC", "km": 36.9, "x": 126.865077, "y": 36.592244}, {"n": "유구IC", "km": 46.9, "x": 126.96927, "y": 36.565608}, {"n": "마곡사IC", "km": 56.5, "x": 127.025285, "y": 36.496442, "no": "하"}, {"n": "공주IC", "km": 65.9, "x": 127.12082, "y": 36.492171}, {"n": "서세종IC", "km": 72.8, "x": 127.189224, "y": 36.491678}, {"n": "남세종IC", "km": 85.7, "x": 127.294529, "y": 36.423097}],
+        segs: [{"l": "상", "lo": 90.08, "hi": 91.86, "t": ["대전소방본부"]}, {"l": "상", "lo": 85.45, "hi": 90.08, "t": ["대전소방본부"]}, {"l": "상", "lo": 72.89, "hi": 85.45, "t": ["세종소방본부"]}, {"l": "상", "lo": 69.99, "hi": 72.89, "t": ["신관", "웅진", "우성"]}, {"l": "상", "lo": 65.89, "hi": 69.99, "t": ["신관", "웅진", "우성"]}, {"l": "상", "lo": 63.02, "hi": 65.89, "t": ["유구", "우성", "신관"]}, {"l": "상", "lo": 60.35, "hi": 63.02, "t": ["유구", "우성", "신관"]}, {"l": "상", "lo": 56.56, "hi": 60.35, "t": ["유구", "우성", "신관"]}, {"l": "상", "lo": 56.48, "hi": 56.56, "t": ["유구", "신양", "운곡"]}, {"l": "상", "lo": 55.67, "hi": 56.48, "t": ["유구", "신양", "운곡"]}, {"l": "상", "lo": 53, "hi": 55.67, "t": ["유구", "신양", "운곡"]}, {"l": "상", "lo": 49.21, "hi": 53, "t": ["유구", "신양", "운곡"]}, {"l": "상", "lo": 47.42, "hi": 49.21, "t": ["유구", "신양", "운곡"]}, {"l": "상", "lo": 44.2, "hi": 47.42, "t": ["신양", "운곡", "유구", "오가"]}, {"l": "상", "lo": 42.1, "hi": 44.2, "t": ["신양", "운곡", "유구", "오가"]}, {"l": "상", "lo": 36.89, "hi": 42.1, "t": ["신양", "운곡", "유구", "오가"]}, {"l": "상", "lo": 33.9, "hi": 36.89, "t": ["오가", "금오", "삽교"]}, {"l": "상", "lo": 30.33, "hi": 33.9, "t": ["오가", "금오", "삽교"]}, {"l": "상", "lo": 24.38, "hi": 30.33, "t": ["오가", "금오", "삽교"]}, {"l": "상", "lo": 12.7, "hi": 24.38, "t": ["덕산", "면천", "합덕"]}, {"l": "상", "lo": 8.68, "hi": 12.7, "t": ["면천", "순성", "합덕"]}, {"l": "상", "lo": 4.04, "hi": 8.68, "t": ["면천", "순성", "합덕"]}, {"l": "상", "lo": 0, "hi": 4.04, "t": ["운산", "기지시", "송산"]}, {"l": "하", "lo": 90.08, "hi": 91.86, "t": ["대전소방본부"]}, {"l": "하", "lo": 85.45, "hi": 90.08, "t": ["대전소방본부"]}, {"l": "하", "lo": 72.89, "hi": 85.45, "t": ["세종", "대전"]}, {"l": "하", "lo": 69.99, "hi": 72.89, "t": ["신관", "세종", "세종"]}, {"l": "하", "lo": 65.89, "hi": 69.99, "t": ["신관", "세종", "세종"]}, {"l": "하", "lo": 63.02, "hi": 65.89, "t": ["신관", "웅진", "우성"]}, {"l": "하", "lo": 60.35, "hi": 63.02, "t": ["신관", "웅진", "우성"]}, {"l": "하", "lo": 55.67, "hi": 56.48, "t": ["우성", "신관", "웅진"]}, {"l": "하", "lo": 53, "hi": 55.67, "t": ["우성", "신관", "웅진"]}, {"l": "하", "lo": 49.21, "hi": 53, "t": ["우성", "신관", "웅진"]}, {"l": "하", "lo": 47.42, "hi": 49.21, "t": ["우성", "신관", "웅진"]}, {"l": "하", "lo": 44.2, "hi": 47.42, "t": ["유구", "신양", "우성"]}, {"l": "하", "lo": 42.1, "hi": 44.2, "t": ["유구", "신양", "우성"]}, {"l": "하", "lo": 36.89, "hi": 42.1, "t": ["유구", "신양", "우성"]}, {"l": "하", "lo": 33.9, "hi": 36.89, "t": ["신양", "유구", "운곡", "오가"]}, {"l": "하", "lo": 30.33, "hi": 33.9, "t": ["신양", "유구", "운곡", "오가"]}, {"l": "하", "lo": 24.38, "hi": 30.33, "t": ["신양", "유구", "운곡", "오가"]}, {"l": "하", "lo": 12.7, "hi": 24.38, "t": ["오가", "금오", "삽교"]}, {"l": "하", "lo": 8.68, "hi": 12.7, "t": ["덕산", "면천", "합덕"]}, {"l": "하", "lo": 4.04, "hi": 8.68, "t": ["덕산", "면천", "합덕"]}, {"l": "하", "lo": 0, "hi": 4.04, "t": ["면천", "순성", "합덕"]}, {"l": "하", "lo": 56.48, "hi": 60.35, "t": ["우성", "신관", "웅진"]}]
+      },
+      '논산천안고속도로': {
+        inc: true,
+        ics: [{"n": "연무IC", "km": 203.6, "x": 127.057635, "y": 36.144064}, {"n": "서논산IC", "km": 212.3, "x": 127.058105, "y": 36.220983}, {"n": "탄천IC", "km": 221.4, "x": 127.070231, "y": 36.301348}, {"n": "남공주IC", "km": 235.1, "x": 127.086528, "y": 36.423234}, {"n": "정안IC", "km": 258.3, "x": 127.122346, "y": 36.621468}, {"n": "남풍세IC", "km": 270.7, "x": 127.140671, "y": 36.71948}, {"n": "남천안IC", "km": 275.0, "x": 127.1665, "y": 36.7528}],
+        segs: [{"l": "상", "lo": 273, "hi": 276.1, "t": ["청당", "구성", "독립"]}, {"l": "상", "lo": 269, "hi": 273, "t": ["풍세", "독립", "청당"]}, {"l": "상", "lo": 263.18, "hi": 269, "t": ["정안", "신관", "풍세"]}, {"l": "상", "lo": 258.38, "hi": 263.18, "t": ["정안", "신관", "풍세"]}, {"l": "상", "lo": 252.26, "hi": 258.38, "t": ["신관", "웅진", "우성"]}, {"l": "상", "lo": 247.39, "hi": 252.26, "t": ["신관", "웅진", "우성"]}, {"l": "상", "lo": 243.44, "hi": 247.39, "t": ["신관", "웅진", "우성"]}, {"l": "상", "lo": 241.16, "hi": 243.44, "t": ["우성", "웅진", "신관"]}, {"l": "상", "lo": 235.14, "hi": 241.16, "t": ["웅진", "신관", "우성"]}, {"l": "상", "lo": 226.83, "hi": 235.14, "t": ["탄천", "이인", "반월"]}, {"l": "상", "lo": 220.67, "hi": 226.83, "t": ["탄천", "이인", "반월"]}, {"l": "상", "lo": 212.27, "hi": 220.67, "t": ["반월", "내동", "강경"]}, {"l": "상", "lo": 203.57, "hi": 212.27, "t": ["강경", "연무", "내동"]}, {"l": "상", "lo": 198, "hi": 203.57, "t": ["연무", "강경", "내동"]}, {"l": "상", "lo": 195.16, "hi": 198, "t": ["연무", "강경", "내동"]}, {"l": "하", "lo": 273, "hi": 276.1, "t": ["독립", "구성", "두정"]}, {"l": "하", "lo": 269, "hi": 273, "t": ["독립", "청당", "구성"]}, {"l": "하", "lo": 263.18, "hi": 269, "t": ["풍세", "독립", "청당"]}, {"l": "하", "lo": 258.38, "hi": 263.18, "t": ["풍세", "독립", "청당"]}, {"l": "하", "lo": 252.26, "hi": 258.38, "t": ["정안", "신관", "풍세"]}, {"l": "하", "lo": 247.39, "hi": 252.26, "t": ["정안", "신관", "풍세"]}, {"l": "하", "lo": 243.44, "hi": 247.39, "t": ["정안", "신관", "풍세"]}, {"l": "하", "lo": 241.16, "hi": 243.44, "t": ["정안", "신관"]}, {"l": "하", "lo": 235.14, "hi": 241.16, "t": ["신관", "우성", "정안"]}, {"l": "하", "lo": 226.83, "hi": 235.14, "t": ["탄천", "이인", "계룡"]}, {"l": "하", "lo": 220.67, "hi": 226.83, "t": ["탄천", "이인", "계룡"]}, {"l": "하", "lo": 212.27, "hi": 220.67, "t": ["탄천", "이인", "반월"]}, {"l": "하", "lo": 203.57, "hi": 212.27, "t": ["반월", "내동", "강경"]}, {"l": "하", "lo": 198, "hi": 203.57, "t": ["강경", "연무", "내동"]}, {"l": "하", "lo": 195.16, "hi": 198, "t": ["강경", "연무", "내동"]}]
+      },
+      '서천공주고속도로': {
+        inc: true,
+        ics: [{"n": "동서천IC", "km": 1.5, "x": 126.774899, "y": 36.052447}, {"n": "서부여IC", "km": 22.9, "x": 126.790051, "y": 36.239917}, {"n": "부여IC", "km": 31.7, "x": 126.852165, "y": 36.29819}, {"n": "청양IC", "km": 43.9, "x": 126.94612, "y": 36.376452}, {"n": "서공주IC", "km": 57.8, "x": 127.054846, "y": 36.457543}],
+        segs: [{"l": "상", "lo": 57.8, "hi": 61.4, "t": ["우성", "신관", "웅진"]}, {"l": "상", "lo": 48.3, "hi": 57.8, "t": ["정산", "장평", "백제"]}, {"l": "상", "lo": 46.6, "hi": 48.3, "t": ["정산", "장평", "백제"]}, {"l": "상", "lo": 44.13, "hi": 46.6, "t": ["정산", "장평", "백제"]}, {"l": "상", "lo": 34.9, "hi": 44.13, "t": ["백제", "사비", "홍산"]}, {"l": "상", "lo": 33.8, "hi": 34.9, "t": ["백제", "사비", "홍산"]}, {"l": "상", "lo": 31.72, "hi": 33.8, "t": ["백제", "사비", "홍산"]}, {"l": "상", "lo": 25.07, "hi": 31.72, "t": ["홍산", "백제", "임천"]}, {"l": "상", "lo": 22.86, "hi": 25.07, "t": ["홍산", "백제", "임천"]}, {"l": "상", "lo": 16.95, "hi": 22.86, "t": ["한산", "서천", "군산-장항"]}, {"l": "상", "lo": 16, "hi": 16.95, "t": ["한산", "서천", "군산-장항"]}, {"l": "상", "lo": 10.1, "hi": 16, "t": ["한산", "서천", "군산-장항"]}, {"l": "상", "lo": 4.72, "hi": 10.1, "t": ["한산", "서천", "군산-장항"]}, {"l": "상", "lo": 1.57, "hi": 4.72, "t": ["한산", "서천", "군산-장항"]}, {"l": "상", "lo": 1.52, "hi": 1.57, "t": ["한산", "서천", "군산-장항"]}, {"l": "하", "lo": 57.8, "hi": 61.4, "t": ["신관", "웅진", "우성"]}, {"l": "하", "lo": 48.3, "hi": 57.8, "t": ["우성", "신관", "웅진"]}, {"l": "하", "lo": 46.6, "hi": 48.3, "t": ["우성", "신관", "웅진"]}, {"l": "하", "lo": 44.13, "hi": 46.6, "t": ["우성", "신관", "웅진"]}, {"l": "하", "lo": 33.8, "hi": 44.13, "t": ["정산", "장평", "백제"]}, {"l": "하", "lo": 31.72, "hi": 33.8, "t": ["정산", "장평", "백제"]}, {"l": "하", "lo": 25.07, "hi": 31.72, "t": ["백제", "사비", "홍산"]}, {"l": "하", "lo": 22.86, "hi": 25.07, "t": ["백제", "사비", "홍산"]}, {"l": "하", "lo": 16.95, "hi": 22.86, "t": ["홍산", "백제", "사비"]}, {"l": "하", "lo": 16, "hi": 16.95, "t": ["홍산", "백제", "사비"]}, {"l": "하", "lo": 4.72, "hi": 16, "t": ["홍산", "백제", "사비"]}, {"l": "하", "lo": 1.57, "hi": 4.72, "t": ["홍산", "백제", "사비"]}, {"l": "하", "lo": 1.52, "hi": 1.57, "t": ["홍산", "백제", "사비"]}]
+      },
+      '서해안고속도로': {
+        inc: true,
+        ics: [{"n": "군산IC", "km": 145.7, "x": 126.795854, "y": 36.007256}, {"n": "서천IC", "km": 161.0, "x": 126.688894, "y": 36.097015}, {"n": "춘장대IC", "km": 172.8, "x": 126.603718, "y": 36.168139}, {"n": "무창포IC", "km": 181.7, "x": 126.564116, "y": 36.24055}, {"n": "대천IC", "km": 193.5, "x": 126.575118, "y": 36.333093}, {"n": "광천IC", "km": 213.3, "x": 126.58597, "y": 36.498469}, {"n": "홍성IC", "km": 224.1, "x": 126.560061, "y": 36.592}, {"n": "해미IC", "km": 237.5, "x": 126.558131, "y": 36.710074}, {"n": "서산IC", "km": 248.6, "x": 126.56897, "y": 36.808721}, {"n": "당진IC", "km": 264.3, "x": 126.702757, "y": 36.894839}, {"n": "송악IC", "km": 273.2, "x": 126.788329, "y": 36.936333}, {"n": "서평택IC", "km": 285.2, "x": 126.86942, "y": 36.998219}],
+        segs: [{"l": "상", "lo": 275.4, "hi": 284.18, "t": ["송악", "기지시", "송간"]}, {"l": "상", "lo": 272.64, "hi": 275.4, "t": ["송악", "기지시", "송간"]}, {"l": "상", "lo": 265.9, "hi": 272.64, "t": ["기지시", "송산", "신평"]}, {"l": "상", "lo": 264.57, "hi": 265.9, "t": ["기지시", "송산", "신평"]}, {"l": "상", "lo": 255.2, "hi": 264.57, "t": ["면천", "운산", "음암"]}, {"l": "상", "lo": 248.62, "hi": 255.2, "t": ["운산", "음암", "해미"]}, {"l": "상", "lo": 243.77, "hi": 248.62, "t": ["해미", "갈산", "운산"]}, {"l": "상", "lo": 241.2, "hi": 243.77, "t": ["해미", "갈산", "운산"]}, {"l": "상", "lo": 237.9, "hi": 241.2, "t": ["해미", "갈산", "운산"]}, {"l": "상", "lo": 229, "hi": 237.9, "t": ["갈산", "옥암", "광천"]}, {"l": "상", "lo": 224.22, "hi": 229, "t": ["갈산", "옥암", "광천"]}, {"l": "상", "lo": 219.38, "hi": 224.22, "t": ["광천", "갈산", "주포"]}, {"l": "상", "lo": 213.42, "hi": 219.38, "t": ["광천", "갈산", "주포"]}, {"l": "상", "lo": 212, "hi": 213.42, "t": ["신흑", "명천", "웅천"]}, {"l": "상", "lo": 198.59, "hi": 212, "t": ["신흑", "명천", "웅천"]}, {"l": "상", "lo": 193.68, "hi": 198.59, "t": ["신흑", "명천", "웅천"]}, {"l": "상", "lo": 186, "hi": 193.68, "t": ["웅천", "비인", "서천"]}, {"l": "상", "lo": 181.56, "hi": 186, "t": ["웅천", "비인", "서천"]}, {"l": "상", "lo": 177, "hi": 181.56, "t": ["비인", "서천", "서면"]}, {"l": "상", "lo": 176, "hi": 177, "t": ["비인", "서천", "서면"]}, {"l": "상", "lo": 172.99, "hi": 176, "t": ["비인", "서천", "서면"]}, {"l": "상", "lo": 169.9, "hi": 172.99, "t": ["서천", "판교", "한산"]}, {"l": "상", "lo": 168, "hi": 169.9, "t": ["서천", "판교", "한산"]}, {"l": "상", "lo": 162.9, "hi": 168, "t": ["서천", "판교", "한산"]}, {"l": "상", "lo": 160.99, "hi": 162.9, "t": ["서천", "판교", "한산"]}, {"l": "상", "lo": 154, "hi": 160.99, "t": ["한산", "서천", "장항"]}, {"l": "상", "lo": 152, "hi": 154, "t": ["한산", "서천", "장항"]}, {"l": "상", "lo": 148, "hi": 152, "t": ["전북소방본부"]}, {"l": "상", "lo": 147, "hi": 148, "t": ["전북소방본부"]}, {"l": "상", "lo": 145.76, "hi": 147, "t": ["전북소방본부"]}, {"l": "하", "lo": 275.4, "hi": 284.18, "t": ["경기소방본부", "송악(행담도휴게소~송악IC일 경우)"]}, {"l": "하", "lo": 272.64, "hi": 275.4, "t": ["경기소방본부", "송악(행담도휴게소~송악IC일 경우)"]}, {"l": "하", "lo": 265.6, "hi": 272.64, "t": ["송악", "신평", "기지시"]}, {"l": "하", "lo": 264.57, "hi": 265.6, "t": ["송악", "신평", "기지시"]}, {"l": "하", "lo": 255.2, "hi": 264.57, "t": ["기지시", "송산", "신평"]}, {"l": "하", "lo": 251.6, "hi": 255.2, "t": ["면천", "기지시", "송산"]}, {"l": "하", "lo": 248.62, "hi": 251.6, "t": ["면천", "기지시", "송산"]}, {"l": "하", "lo": 243.77, "hi": 248.62, "t": ["운산", "음암", "동부"]}, {"l": "하", "lo": 241.2, "hi": 243.77, "t": ["운산", "음암", "동부"]}, {"l": "하", "lo": 237.9, "hi": 241.2, "t": ["운산", "음암", "동부"]}, {"l": "하", "lo": 229, "hi": 237.9, "t": ["해미", "운산", "갈산"]}, {"l": "하", "lo": 224.22, "hi": 229, "t": ["해미", "운산", "갈산"]}, {"l": "하", "lo": 219.38, "hi": 224.22, "t": ["갈산", "옥암", "해미"]}, {"l": "하", "lo": 213.42, "hi": 219.38, "t": ["갈산", "옥암", "해미"]}, {"l": "하", "lo": 198.59, "hi": 213.42, "t": ["광천", "갈산", "주포"]}, {"l": "하", "lo": 193.68, "hi": 198.59, "t": ["광천", "갈산", "주포"]}, {"l": "하", "lo": 186, "hi": 193.68, "t": ["신흑", "명천", "청라"]}, {"l": "하", "lo": 181.56, "hi": 186, "t": ["신흑", "명천", "청라"]}, {"l": "하", "lo": 177, "hi": 181.56, "t": ["웅천", "신흑", "명천"]}, {"l": "하", "lo": 176, "hi": 177, "t": ["웅천", "신흑", "명천"]}, {"l": "하", "lo": 172.99, "hi": 176, "t": ["웅천", "신흑", "명천"]}, {"l": "하", "lo": 169.9, "hi": 172.99, "t": ["비인", "서면", "웅천"]}, {"l": "하", "lo": 168, "hi": 169.9, "t": ["비인", "서면", "웅천"]}, {"l": "하", "lo": 162.9, "hi": 168, "t": ["비인", "서면", "웅천"]}, {"l": "하", "lo": 160.99, "hi": 162.9, "t": ["비인", "서면", "웅천"]}, {"l": "하", "lo": 154, "hi": 160.99, "t": ["서천", "판교", "장항"]}, {"l": "하", "lo": 152, "hi": 154, "t": ["서천", "판교", "장항"]}, {"l": "하", "lo": 148, "hi": 152, "t": ["한산", "서천"]}, {"l": "하", "lo": 145.76, "hi": 148, "t": ["한산", "서천"]}]
+      },
+      '아산청주고속도로': {
+        inc: false,
+        ics: [{"n": "아산IC", "km": 23.7, "x": 126.9758, "y": 36.821652}, {"n": "현충사IC", "km": 31.4, "x": 127.049751, "y": 36.787673}, {"n": "서천안IC", "km": 39.9, "x": 127.137789, "y": 36.762104}],
+        segs: [{"l": "상", "lo": 23.5, "hi": 27.2, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "상", "lo": 27.2, "hi": 30.9, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "상", "lo": 30.9, "hi": 32.66, "t": ["청당", "풍세", "구성(구조구급)"]}, {"l": "상", "lo": 32.66, "hi": 34.42, "t": ["청당", "풍세", "구성(구조구급)"]}, {"l": "상", "lo": 34.42, "hi": 36.18, "t": ["청당", "풍세", "구성(구조구급)"]}, {"l": "상", "lo": 36.18, "hi": 37.94, "t": ["청당", "풍세", "구성(구조구급)"]}, {"l": "상", "lo": 37.94, "hi": 39.7, "t": ["청당", "풍세", "구성(구조구급)"]}, {"l": "상", "lo": 39.7, "hi": 41.75, "t": ["독립", "성남", "구성(구조구급)"]}, {"l": "상", "lo": 41.75, "hi": 43.8, "t": ["독립", "성남", "구성(구조구급)"]}, {"l": "하", "lo": 23.5, "hi": 27.2, "t": ["신창", "모종(구조구급)", "배방"]}, {"l": "하", "lo": 27.2, "hi": 30.9, "t": ["신창", "모종(구조구급)", "배방"]}, {"l": "하", "lo": 30.9, "hi": 32.66, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "하", "lo": 32.66, "hi": 34.42, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "하", "lo": 34.42, "hi": 36.18, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "하", "lo": 36.18, "hi": 37.94, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "하", "lo": 37.94, "hi": 39.7, "t": ["모종(구조구급)", "배방", "탕정"]}, {"l": "하", "lo": 39.7, "hi": 41.75, "t": ["청당", "풍세", "구성(구조구급)"]}, {"l": "하", "lo": 41.75, "hi": 43.8, "t": ["청당", "풍세", "구성(구조구급)"]}]
+      }
+    };
+    // 다른 노선의 IC로 진입해서 이어 오는 경우: 이 노선 이 방향에 진입 IC가 없으면 아래 IC(다른 노선)로 진입하고,
+    // pre 구간(다른 노선 선)을 지나 jct(이 노선 시작 km)부터 이어 간다
+    // 특정 km 구간은 이 IC로 진입 (IC가 있어도 이 규칙이 우선)
+    const HW_RANGE = {
+      '서천공주고속도로': [{ l: '하', lo: 57.9, hi: 62, ic: { n: '공주IC', km: 65.9, x: 127.12082, y: 36.492171, link: { jct: 61.1, pre: { hw: '당진영덕고속도로', k1: 65.9, k2: 60.4 } } } }],
+      '당진영덕고속도로': [
+        { l: '하', lo: 56.5, hi: 60.4, ic: { n: '서공주IC', km: 57.8, x: 127.054846, y: 36.457543, link: { jct: 60.4, pre: { hw: '서천공주고속도로', k1: 57.8, k2: 61.1 } } } },
+        { l: '하', lo: 85.8, hi: 92, ic: { n: '남세종IC', km: 85.7, x: 127.294529, y: 36.423097 } }
+      ],
+      '논산천안고속도로': [{ l: '하', lo: 235.14, hi: 242.5, ic: { n: '서공주IC', km: 57.8, x: 127.054846, y: 36.457543, link: { jct: 242.5, pre: [{ hw: '서천공주고속도로', k1: 57.8, k2: 61.1 }, { hw: '당진영덕고속도로', k1: 60.4, k2: 63.0 }] } } }],
+      '아산청주고속도로': [{ l: '상', lo: 40, hi: 44.5, ic: { n: '남천안IC', km: 275.0, x: 127.1665, y: 36.7528, link: { jct: 44.1, pre: { hw: '논산천안고속도로', k1: 275.0, k2: 277.5 } } } }]
+    };
+    const HW_LINK = {
+      '당진영덕고속도로': { '상': { n: '당진IC', km: 264.3, x: 126.702757, y: 36.894839, link: { jct: 0, pre: { hw: '서해안고속도로', k1: 264.3, k2: 255.0 } } } },
+      '논산천안고속도로': { '상': { n: '논산IC', km: 195.5, x: 127.132461, y: 36.124035, link: { jct: 195.5, pre: { hw: '호남고속도로(지선)', k1: 5.5, k2: 0 } } } }
+    };
+    // 고속도로 위 좌표의 대략적 km (진입 IC 사이를 좌표 비율로 계산)
+    // 고속도로 이정(km) 좌표 파일: 처음 필요할 때 한 번만 불러옴 (좌표 -> km 변환)
+    const HW_KM_NAME = {
+      '호남고속도로(지선)': { n: '호남선의 지선', off: 0 },
+      '통영대전고속도로': { n: '통영대전선', off: 0 }, '경부고속도로': { n: '경부선', off: 0 },
+      '당진영덕고속도로': { n: '서산영덕선(당진대전선)', off: 0 }, '논산천안고속도로': { n: '논산천안선', off: 195.5 },
+      '서천공주고속도로': { n: '서천공주선', off: 0 }, '서해안고속도로': { n: '서해안선', off: 0 },
+      '아산청주고속도로': { n: '당진청주선', off: 0 }
+    };
+    let hwKmData = null, hwKmPromise = null;
+    function loadHwKm() {
+      if (!hwKmPromise) hwKmPromise = fetch('./highway_km.json').then(r => r.ok ? r.json() : null).then(d => { hwKmData = d; return d; }).catch(() => null);
+      return hwKmPromise;
+    }
+    // 좌표에 가장 가까운 이정 선분을 찾아 km와 진행(km 증가) 방향을 돌려줌
+    function hwKmAt(hw, lat, lng) {
+      const cfg = HW_KM_NAME[hw];
+      const f = hwKmData && cfg && hwKmData.r[cfg.n];
+      if (!f) return null;
+      const ky = 110540, kx = 111320 * Math.cos(toRad(lat));
+      let best = null;
+      for (let i = 0; i + 5 < f.length; i += 3) {
+        const k1 = f[i], k2 = f[i + 3];
+        if (Math.abs(k2 - k1) > 0.5) continue;
+        const ax = (f[i + 2] - lng) * kx, ay = (f[i + 1] - lat) * ky;
+        const bx = (f[i + 5] - lng) * kx, by = (f[i + 4] - lat) * ky;
+        const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+        const t = l2 > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+        const dd = Math.hypot(ax + t * dx, ay + t * dy);
+        if (!best || dd < best.dist) best = { dist: dd, km: k1 + t * (k2 - k1) + cfg.off, tx: dx, ty: dy };
+      }
+      return (best && best.dist < 400) ? best : null;
+    }
+    function hwBest(d, lat, lng) {
+      const ky = 110540, kx = 111320 * Math.cos(toRad(lat));
+      const a = d.ics.slice().sort((p, q) => p.km - q.km);
+      let best = null;
+      for (let i = 0; i < a.length - 1; i++) {
+        const p = a[i], q = a[i + 1];
+        const ax = (p.x - lng) * kx, ay = (p.y - lat) * ky, bx = (q.x - lng) * kx, by = (q.y - lat) * ky;
+        const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+        const t = l2 > 0 ? -(ax * dx + ay * dy) / l2 : 0;
+        const tc = Math.max(0, Math.min(1, t));
+        const dd = Math.hypot(ax + tc * dx, ay + tc * dy);
+        if (!best || dd < best.dd) best = { dd, t, km: p.km + tc * (q.km - p.km), dx, dy };
+      }
+      return (best && best.t > -0.15 && best.t < 1.15) ? best : null;
+    }
+    function hwEstKm(d, lat, lng) {
+      const b = hwBest(d, lat, lng);
+      return b ? b.km : null;
+    }
+    // 고르는 방향의 차로 쪽으로 목적지를 살짝 옮김 (우측통행: 상행은 km 증가 방향의 오른쪽 차로)
+    function hwLanePoint(d, hw, lane, lat, lng, off0) {
+      const b = hwBest(d, lat, lng);
+      if (!b) return { x: lng, y: lat };
+      const ky = 110540, kx = 111320 * Math.cos(toRad(lat));
+      let vx = b.dx, vy = b.dy;
+      const kk = hwKmAt(hw, lat, lng);
+      if (kk) { vx = kk.tx; vy = kk.ty; }
+      let best = null;
+      if (!kk)
+      nearbyWideSegs(lat, lng, 60).forEach(sg => {
+        if (sg.rn !== hw) return;
+        const dd = segDist(sg, lat, lng, kx, ky);
+        if (!best || dd < best.dd) best = { dd, sg };
+      });
+      if (best) {
+        const sx = (best.sg.x2 - best.sg.x1) * kx, sy = (best.sg.y2 - best.sg.y1) * ky;
+        vx = (sx * b.dx + sy * b.dy) >= 0 ? sx : -sx;
+        vy = (sx * b.dx + sy * b.dy) >= 0 ? sy : -sy;
+      }
+      const len = Math.hypot(vx, vy);
+      if (!len) return { x: lng, y: lat };
+      const side = ((lane === '상') === d.inc) ? 1 : -1, off = off0 || 9;
+      const ox = side * (vy / len) * off, oy = side * (-vx / len) * off;
+      return { x: lng + ox / kx, y: lat + oy / ky };
+    }
+    // 톨게이트(영업소) 좌표: 한국도로공사 영업소 위치정보 기준. 여기 없는 IC는 IC 좌표가 이미 톨게이트 입구 좌표
+    const HW_TG = {"통영대전고속도로":{"판암IC":[127.467975,36.318246],"남대전IC":[127.476199,36.268537],"추부IC":[127.480964,36.19674],"금산IC":[127.525487,36.105032],"무주IC":[127.652212,35.976051]},"경부고속도로":{"청주IC":[127.37979,36.625153],"천안IC":[127.166314,36.826143],"북천안IC":[127.183964,36.898911],"안성IC":[127.15041,36.995586]},"당진영덕고속도로":{"면천IC":[126.651897,36.82312],"고덕IC":[126.702002,36.757723],"예산수덕사IC":[126.779615,36.675416],"신양IC":[126.862915,36.590209],"유구IC":[126.970844,36.565458],"마곡사IC":[127.026066,36.496789],"공주IC":[127.127873,36.485286],"서세종IC":[127.190551,36.492847],"남세종IC":[127.29561,36.422759]},"논산천안고속도로":{"서공주IC":[127.054294,36.458471]},"서천공주고속도로":{"동서천IC":[126.774899,36.052447],"서부여IC":[126.795567,36.237728],"부여IC":[126.854106,36.294428],"서공주IC":[127.054294,36.458471]},"서해안고속도로":{"군산IC":[126.790774,36.002506],"서천IC":[126.689046,36.095569],"춘장대IC":[126.605476,36.168064],"무창포IC":[126.56535,36.241003],"대천IC":[126.570493,36.332006],"광천IC":[126.593303,36.498494],"홍성IC":[126.562018,36.595656],"해미IC":[126.55674,36.7086],"서산IC":[126.569653,36.809913],"당진IC":[126.702448,36.895637],"송악IC":[126.785895,36.934057],"서평택IC":[126.863858,36.99411]},"아산청주고속도로":{"아산IC":[126.972734,36.821694],"현충사IC":[127.041541,36.786703],"서천안IC":[127.137303,36.761278]}};
+    function hwGate(hw, ic) { const g = HW_TG[hw] && HW_TG[hw][ic.n]; return g ? { x: g[0], y: g[1] } : { x: ic.x, y: ic.y }; }
+    // 진입 IC를 막 지난 본선 위 지점 (진행 방향으로 IC에서 300m 앞, 고른 방향 차로 쪽 9m)
+    // IC 좌표 자체를 경유로 쓰면 반대 차로로 잡힐 수 있어서 이 점을 경유로 사용
+    function hwViaPoint(d, hw, lane, ic, destKm, st) {
+      const fallback = { x: ic.x, y: ic.y };
+      const cfg = HW_KM_NAME[hw];
+      const f = hwKmData && cfg && hwKmData.r[cfg.n];
+      if (!f) return fallback;
+      const fwd = (lane === '상') === d.inc;
+      const dist = Math.abs(destKm - ic.km);
+      const step = st || Math.max(0.1, Math.min(0.3, dist / 2));
+      const target = ic.km + (fwd ? step : -step) - cfg.off;
+      for (let i = 0; i + 5 < f.length; i += 3) {
+        const k1 = f[i], k2 = f[i + 3];
+        if (Math.abs(k2 - k1) > 0.5 || target < Math.min(k1, k2) || target > Math.max(k1, k2)) continue;
+        const t = k2 !== k1 ? (target - k1) / (k2 - k1) : 0;
+        const lat = f[i + 1] + t * (f[i + 4] - f[i + 1]), lng = f[i + 2] + t * (f[i + 5] - f[i + 2]);
+        const ky = 110540, kx = 111320 * Math.cos(toRad(lat));
+        const vx = (f[i + 5] - f[i + 2]) * kx, vy = (f[i + 4] - f[i + 1]) * ky, len = Math.hypot(vx, vy);
+        if (!len) return { x: lng, y: lat };
+        const side = fwd ? 1 : -1, off = 9;
+        const sx = vx * (k2 >= k1 ? 1 : -1), sy = vy * (k2 >= k1 ? 1 : -1);
+        return { x: lng + side * (sy / len) * off / kx, y: lat + side * (-sx / len) * off / ky };
+      }
+      return fallback;
+    }
+    // 이정선을 따라 k1에서 k2까지 이어지는 좌표 목록 (km 파일 기준)
+    function hwLine(hw, k1, k2) {
+      const cfg = HW_KM_NAME[hw];
+      const f = hwKmData && cfg && hwKmData.r[cfg.n];
+      if (!f) return [];
+      const a = k1 - cfg.off, b = k2 - cfg.off, lo = Math.min(a, b), hi = Math.max(a, b);
+      const pts = [];
+      for (let i = 0; i + 2 < f.length; i += 3) if (f[i] >= lo && f[i] <= hi) pts.push({ k: f[i], lat: f[i + 1], lng: f[i + 2] });
+      pts.sort((p, q) => a <= b ? p.k - q.k : q.k - p.k);
+      return pts.map(p => ({ lat: p.lat, lng: p.lng }));
+    }
+    // 카카오 장소검색으로 "{IC이름}TG"(없으면 "{IC이름}톨게이트") 좌표를 찾음 (영업소 좌표에서 3km 이내만 인정). 없으면 g 그대로
+    function hwTgFind(ic, g) {
+      const base = String(ic.n).replace(/IC$/, '');
+      const find = q => new Promise(res => {
+        try {
+          new kakao.maps.services.Places().keywordSearch(q, (r, st) => {
+            if (st !== kakao.maps.services.Status.OK) return res(null);
+            const kx = 111320 * Math.cos(g.y * Math.PI / 180);
+            const hit = r.find(p => /TG|톨게이트/i.test(p.place_name) && Math.hypot((Number(p.x) - g.x) * kx, (Number(p.y) - g.y) * 110540) < 3000);
+            res(hit ? { x: Number(hit.x), y: Number(hit.y), nm: hit.place_name } : null);
+          }, { location: new kakao.maps.LatLng(g.y, g.x), radius: 5000, size: 10 });
+        } catch (e) { res(null); }
+      });
+      return find(base + 'TG').then(r => r || find(base + ' 톨게이트')).then(r => r || g);
+    }
+    // 본선 위 점으로 간 경로가 실제 본선으로 들어왔는지: 끝 방향이 맞고, 끝에서 거꾸로 200m 이상이 차로 40m 안이어야 통과 (통과면 빈 글자, 아니면 이유)
+    function hwLaneOk(path, hw, eh) {
+      if (eh === null || eh === undefined) return '방향없음';
+      const h = pathEndHeading(path);
+      if (h === null) return '끝방향없음';
+      const ad = Math.round(angDiff(h, eh));
+      if (ad >= 60) return '방향' + ad;
+      let acc = 0;
+      for (let i = path.length - 1; i > 0; i--) {
+        const k = hwKmAt(hw, path[i].lat, path[i].lng);
+        if (!k || k.dist >= 40) return '이탈' + Math.round(acc) + 'm/' + (k ? Math.round(k.dist) : '-');
+        const kx = 111320 * Math.cos(path[i].lat * Math.PI / 180);
+        acc += Math.hypot((path[i].lng - path[i - 1].lng) * kx, (path[i].lat - path[i - 1].lat) * 110540);
+        if (acc >= 200) return '';
+      }
+      return '짧음' + Math.round(acc);
+    }
+    // 상행(km 증가 방향)은 사고 지점보다 앞(낮은 km) IC, 하행은 뒤(높은 km) IC로 진입
+    // 졸음쉼터 / 휴게소 (rest_areas.json): 진입 IC와 다음 IC 사이의 같은 방향 시설을 길찾기 도착점으로 쓰면
+    // 카카오가 그 방향으로 IC를 타고 올라가는 경로를 만든다
+    let restData = null, restPromise = null;
+    function loadRest() {
+      if (!restPromise) restPromise = fetch('./rest_areas.json').then(r => r.ok ? r.json() : []).catch(() => []).then(a => (restData = a));
+      return restPromise;
+    }
+    const HW_REST = {
+      '경부고속도로': { rn: ['경부선'], zero: '부산' },
+      '통영대전고속도로': { rn: ['대전통영선', '통영대전선'], zero: '통영' },
+      '당진영덕고속도로': { rn: ['당진영덕선', '당진대전선'], zero: '당진' },
+      '서천공주고속도로': { rn: ['서천공주선'], zero: '서천' },
+      '서해안고속도로': { rn: ['서해안선'], zero: '목포' }
+    };
+    function hwRestFind(hw, d, lane, ic, addrKm) {
+      const cf = HW_REST[hw];
+      if (!cf || !restData || !restData.length) return null;
+      const fwd = (lane === '상') === d.inc;
+      const ks = d.ics.map(i => i.km);
+      let lo, hi;
+      if (fwd) { lo = ic.km; hi = Math.min(...ks.filter(k => k > ic.km + 0.01).concat([ic.km + 30])); }
+      else { hi = ic.km; lo = Math.max(...ks.filter(k => k < ic.km - 0.01).concat([ic.km - 30])); }
+      let best = null;
+      for (const r of restData) {
+        if (!cf.rn.includes(r.r)) continue;
+        let rl = null;
+        if (r.t === '휴게소') { if (r.d === '상행') rl = '상'; else if (r.d === '하행') rl = '하'; }
+        else if (r.a) rl = ((r.a === cf.zero) === d.inc) ? '상' : '하';
+        if (rl !== lane) continue;
+        const kk = hwKmAt(hw, r.y, r.x);
+        if (!kk || kk.km <= lo + 0.05 || kk.km >= hi - 0.05) continue;
+        const gap = Math.abs(kk.km - addrKm);
+        if (!best || gap < best.gap) best = { x: r.x, y: r.y, km: kk.km, name: r.n, gap };
+      }
+      return best;
+    }
+    // 경로 끝에서 250~650m 앞 구간이 전부 그 고속도로 본선 선 위(60m 안)인지: 국도로 와서 쉼터 근처만 스친 경로를 걸러냄
+    function hwTailOnLine(path, hw) {
+      let acc = 0, n = 0;
+      for (let i = path.length - 1; i > 0; i--) {
+        const kx = 111320 * Math.cos(path[i].lat * Math.PI / 180);
+        acc += Math.hypot((path[i].lng - path[i - 1].lng) * kx, (path[i].lat - path[i - 1].lat) * 110540);
+        if (acc < 250) continue;
+        const kk = hwKmAt(hw, path[i].lat, path[i].lng);
+        if (!kk || kk.dist > 60) return false;
+        n++;
+        if (acc > 650) break;
+      }
+      return n >= 3;
+    }
+    function hwEntry(d, lane, km) {
+      const fwd = (lane === '상') === d.inc;   // 진행 방향으로 km가 늘어나는지
+      const c = d.ics.filter(i => (fwd ? i.km <= km : i.km >= km) && !(i.no && i.no === lane));
+      if (!c.length) return null;
+      return c.reduce((m, i) => (fwd ? i.km > m.km : i.km < m.km) ? i : m);
+    }
+    function hwTeams(d, lane, km) {
+      const sg = d.segs.find(s => s.l === lane && km >= s.lo && km <= s.hi);
+      return sg ? sg.t : null;
+    }
+
+    // 고속도로별 상행 / 하행 방향 이름 (충남 고속도로 출동대 자료 기준)
+    const HW_DIRS = {
+      '경부고속도로': ['서울', '부산'], '통영대전고속도로': ['대전', '통영'], '당진영덕고속도로': ['대전', '당진'],
+      '논산천안고속도로': ['천안', '논산'], '서천공주고속도로': ['공주', '서천'], '서해안고속도로': ['서울', '목포'],
+      '아산청주고속도로': ['당진', '청주']
+    };
+
+    // 상행 / 하행을 누르면 진입 IC와 출동대를 보여 줌
+    async function showHwResult(hw, lane, it, el) {
+      el.innerHTML = '';
+      const add = (txt, css) => { const d = document.createElement('div'); d.textContent = txt; if (css) d.style.cssText = css; el.appendChild(d); return d; };
+      const data = HW_DATA[hw];
+      if (!data) { add('이 노선은 준비 중입니다', 'color:#64748b;'); return; }
+      await loadHwKm();
+      const kk = hwKmAt(hw, Number(it.y), Number(it.x));
+      const km = kk ? kk.km : hwEstKm(data, Number(it.y), Number(it.x));
+      if (km === null) { add('위치를 찾지 못했습니다', 'color:#64748b;'); return; }
+      let ic = hwEntry(data, lane, km);
+      const rg = (HW_RANGE[hw] || []).find(r => r.l === lane && km >= r.lo && km <= r.hi);
+      if (rg) ic = rg.ic;
+      if (!ic && HW_LINK[hw] && HW_LINK[hw][lane]) ic = HW_LINK[hw][lane];
+      const tm = hwTeams(data, lane, km);
+      if (ic) add('진입 ' + ic.n, 'font-weight:700;');
+      else add('이 방향 진입 IC가 없습니다', 'color:#64748b;');
+      if (tm) {
+        const NUM = ['①', '②', '③', '④', '⑤'];
+        add('🚒 출동대 ' + tm.map((t, i) => (NUM[i] || (i + 1) + '.') + t).join(' '));
+      }
+      if (ic) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = '🧭 ' + ic.n + ' 거쳐 출동경로';
+        b.style.cssText = 'margin-top:6px;width:100%;padding:9px 0;border:0;border-radius:8px;background:#2563eb;color:#fff;font:700 14px sans-serif;cursor:pointer;';
+        b.onclick = async ev => {
+          ev.stopPropagation();
+          // 출동대 -> 진입 IC 톨게이트까지만 카카오로 탐색하고, IC -> 주소는 이정선을 따라 직접 이어 붙임
+          const g0 = hwGate(hw, ic);
+          const g = await hwTgFind(ic, g0);
+          const kk0 = hwKmAt(hw, Number(it.y), Number(it.x));
+          // IC 뒤 본선 위(고른 방향 차로) 점들: 카카오가 IC 램프를 직접 타고 오르게 하는 1순위 도착점 (가까운 순서로 시도)
+          const pts = [];
+          if (false) {   // 통일 규칙: 본선점 시도 안 함 (항상 진입 IC 톨게이트까지만 카카오 경로)
+            const fwd1 = (lane === '상') === data.inc;
+            const span = Math.abs(kk0.km - ic.km);
+            [0.3, 0.8, 1.5, 3].forEach(st => {
+              if (st > span - 0.2) return;
+              const P = hwViaPoint(data, hw, lane, ic, kk0.km, st);
+              const kp = hwKmAt(hw, P.y, P.x);
+              if (kp && kp.dist < 30) pts.push({ x: P.x, y: P.y, km: kp.km, eh: (Math.atan2(kp.tx, kp.ty) * 180 / Math.PI + 360 + (fwd1 ? 0 : 180)) % 360 });
+            });
+          }
+          let shelter = null;
+          if (false && kk0 && !ic.link && !rg) {   // 쉼터 방식은 사용 안 함 (진입 IC 톨게이트까지 국도로만 탐색)
+            await loadRest();
+            shelter = hwRestFind(hw, data, lane, ic, kk0.km);
+            if (shelter) shelter.chk = [g0, g];
+          }
+          // 회차 후보: 진행 방향으로 주소 다음에 오는 IC로 반대 방향 진입 -> 앞 IC에서 회차 -> 주소
+          let altB = null;
+          if (kk0 && !ic.link && !rg) {
+            const fwd2 = (lane === '상') === data.inc;
+            const L2 = lane === '상' ? '하' : '상';
+            const cand = data.ics.filter(i => (fwd2 ? i.km > kk0.km : i.km < kk0.km) && i.no !== L2);
+            if (cand.length) {
+              const ia = cand.reduce((m, i) => (fwd2 ? i.km < m.km : i.km > m.km) ? i : m);
+              const gB = await hwTgFind(ia, hwGate(hw, ia));
+              altB = { x: gB.x, y: gB.y, k1: ia.km, mid: ic.km, nameA: ic.n + ' 진입', name: ia.n + ' 진입 / ' + ic.n + ' 회차' };
+            }
+          }
+          if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, altB, hwLeg: { hw, shelter, k1: ic.link ? ic.link.jct : ic.km, k2: kk0.km, pts, pre: ic.link ? ic.link.pre : null }, alts: g.nm ? [g0] : [], dbgTg: (g.nm || '영업소좌표') + ' ' + g.x.toFixed(5) + ',' + g.y.toFixed(5) });
+          else runRouteGuidance({ name: it.name, x: Number(it.x), y: Number(it.y) });
+        };
+        el.appendChild(b);
+      }
+    }
+
+    // 검색한 위치가 고속도로 위인지 판별 (4m 초과 도로 데이터의 고속도로 선에서 45m 이내)
+    function highwayAt(lat, lng) {
+      if (isNaN(lat) || isNaN(lng)) return null;
+      const ky = 110540, kx = 111320 * Math.cos(toRad(lat));
+      let best = null, bd = 80;
+      nearbyWideSegs(lat, lng, 100).forEach(sg => {
+        if (!HW_DIRS[sg.rn]) return;
+        const d = segDist(sg, lat, lng, kx, ky);
+        if (d <= bd) { bd = d; best = sg.rn; }
+      });
+      return best;
+    }
 
     // 검색 마커의 정보창(대장·로드뷰·출동경로)을 열기 - 마커를 다시 눌러도 이 함수로 열림
     function openDestInfo() {
@@ -1932,10 +2367,17 @@
       const ll = destMarker.getPosition();
 
       const box = document.createElement('div');
-      box.style.cssText = 'position:relative;text-align:center;padding:8px 10px;font-size:12px;line-height:1.4;width:230px;box-sizing:border-box;word-break:keep-all;';
+      box.className = 'dest-box';
+      box.style.cssText = 'position:relative;text-align:center;padding:8px 10px;font-size:12px;line-height:1.4;width:min(260px, calc(92vw - 116px));margin-left:44px;box-sizing:border-box;word-break:keep-all;';
 
       const b = document.createElement('b');
-      b.textContent = it.name;
+      b.style.fontSize = '14px';
+      const nm = /^(.*?)(\s*)([0-9]+(?:-[0-9]+)?)$/.exec(it.name || '');
+      if (nm && nm[1]) {
+        b.appendChild(document.createTextNode(nm[1] + nm[2]));
+        const nn = document.createElement('span'); nn.style.whiteSpace = 'nowrap'; nn.textContent = nm[3];
+        b.appendChild(nn);
+      } else b.textContent = it.name;
       box.appendChild(b);
 
       box.appendChild(document.createElement('br'));
@@ -1951,16 +2393,76 @@
       };
       box.appendChild(ob);
 
-      const rb = document.createElement('button');
-      rb.className = 'bldg-open-btn';
-      rb.type = 'button';
-      rb.style.background = '#2563eb';
-      rb.textContent = '🧭 출동경로';
-      rb.onclick = ev => {
-        ev.stopPropagation();
-        runRouteGuidance(it);
-      };
-      box.appendChild(rb);
+      // 고속도로로 판별되면 위쪽 출동경로 버튼은 빼고, 상행 / 하행 선택 아래에 "주소로 출동경로"를 둠
+      const hw = highwayAt(Number(it.y), Number(it.x));
+      // 4m 초과 도로 데이터가 아직 안 올라온 상태면 다 올라온 뒤 정보창을 다시 열어 상행/하행을 판별
+      if (!hw && !wideLoaded && !it._wRetry) {
+        it._wRetry = true;
+        const tmr = setInterval(() => { if (wideLoaded) { clearInterval(tmr); if (destItem === it) openDestInfo(); } }, 500);
+        setTimeout(() => clearInterval(tmr), 30000);
+      }
+      if (!hw) {
+        const rb = document.createElement('button');
+        rb.className = 'bldg-open-btn';
+        rb.type = 'button';
+        rb.style.background = '#2563eb';
+        rb.textContent = '🧭 출동경로';
+        rb.onclick = ev => {
+          ev.stopPropagation();
+          runRouteGuidance(it);
+        };
+        box.appendChild(rb);
+      }
+      if (hw) {
+        const hd = document.createElement('div');
+        hd.textContent = '🛣 ' + hw;
+        hd.style.cssText = 'margin-top:8px;font-size:13px;font-weight:700;color:#b45309;';
+        box.appendChild(hd);
+        const dirs = HW_DIRS[hw] || ['', ''];
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;gap:6px;margin-top:6px;';
+        const btns = []; let curLane = null;
+        ['상행', '하행'].forEach((lane, i) => {
+          const bt = document.createElement('button');
+          bt.type = 'button';
+          bt.style.cssText = 'flex:1;padding:8px 0;border:2px solid #2563eb;border-radius:8px;background:#fff;color:#2563eb;font:700 15px/1.25 sans-serif;cursor:pointer;';
+          bt.innerHTML = lane + (dirs[i] ? '<br><span style="font-size:11px;font-weight:600;">' + dirs[i] + ' 방향</span>' : '');
+          bt.onclick = ev => {
+            ev.stopPropagation();
+            if (curLane === lane) {   // 선택한 버튼을 다시 누르면 해제
+              curLane = null; destHw = null;
+              btns.forEach(x => { x.style.background = '#fff'; x.style.color = '#2563eb'; });
+              resBox.innerHTML = '';
+              refEl.style.display = 'none';
+              ab.style.display = 'block';
+              return;
+            }
+            curLane = lane; destHw = { rn: hw, lane: lane.charAt(0) };
+            btns.forEach((x, j) => {
+              const on = j === i;
+              x.style.background = on ? '#2563eb' : '#fff'; x.style.color = on ? '#fff' : '#2563eb';
+            });
+            showHwResult(hw, lane.charAt(0), it, resBox);
+            refEl.style.display = 'block';
+            ab.style.display = 'none';
+          };
+          btns.push(bt); row.appendChild(bt);
+        });
+        box.appendChild(row);
+        var resBox = document.createElement('div');
+        resBox.style.cssText = 'margin-top:8px;font-size:13px;line-height:1.5;text-align:center;';
+        box.appendChild(resBox);
+        const ab = document.createElement('button');
+        ab.type = 'button';
+        ab.textContent = '🧭 주소로 출동경로';
+        ab.style.cssText = 'display:block;width:100%;margin-top:8px;padding:8px 0;border:1px solid #94a3b8;border-radius:8px;background:#f1f5f9;color:#334155;font:600 13px sans-serif;cursor:pointer;';
+        ab.onclick = ev => { ev.stopPropagation(); runRouteGuidance(it); };
+        box.appendChild(ab);
+        var refEl = document.createElement('div');
+        refEl.textContent = '참고용 / 출동경로 한번 더 확인';
+        refEl.style.cssText = 'display:none;margin-top:6px;font-size:11px;color:#64748b;';
+        box.appendChild(refEl);
+      }
 
       infoWin.setContent(box);
       infoWin.open(map, destMarker);
@@ -2021,11 +2523,61 @@
 
     let routePolyline = null;
     let routeMarkers = [];
+    const HW_WARN = '고속도로 구간은 정확한 길안내가 어렵습니다\n진입 IC만 참고하시고 AVL 단말기를 반드시 확인하세요';
     let activeRouteDest = null;
     let activeRouteData = null;
     let activeRouteHazards = [];
 
+    // ===== 경로 위 진행 방향 화살표 (카카오내비처럼) =====
+    const ARROW_PX = 10;          // 화살표 크기(px)
+    const ARROW_PER_SCREEN = 9;   // 화면 대각선에 놓일 화살표 수 (많을수록 촘촘)
+    let routeArrows = [], arrowTimer = null, arrowLastAt = 0;
+    function clearRouteArrows() {
+      clearTimeout(arrowTimer);
+      routeArrows.forEach(o => o.setMap(null));
+      routeArrows = [];
+    }
+    function drawRouteArrows(path) {
+      routeArrows.forEach(o => o.setMap(null));
+      routeArrows = [];
+      if (!map || !Array.isArray(path) || path.length < 2) return;
+      const bd = map.getBounds(), sw = bd.getSouthWest(), ne = bd.getNorthEast();
+      const dLat = (ne.getLat() - sw.getLat()) * 0.3, dLng = (ne.getLng() - sw.getLng()) * 0.3;
+      const minLat = sw.getLat() - dLat, maxLat = ne.getLat() + dLat;
+      const minLng = sw.getLng() - dLng, maxLng = ne.getLng() + dLng;
+      const gap = Math.max(30, dist(sw.getLat(), sw.getLng(), ne.getLat(), ne.getLng()) / ARROW_PER_SCREEN);
+      const hz = (activeRouteHazards || []).slice(0, 6);
+      let next = gap / 2, cum = 0;
+      for (let i = 0; i < path.length - 1 && routeArrows.length < 120; i++) {
+        const a = path[i], b = path[i + 1];
+        const len = dist(a.lat, a.lng, b.lat, b.lng);
+        if (len <= 0.1) continue;
+        while (next <= cum + len && routeArrows.length < 120) {
+          const t = (next - cum) / len;
+          const lat = a.lat + (b.lat - a.lat) * t, lng = a.lng + (b.lng - a.lng) * t;
+          next += gap;
+          if (lat < minLat || lat > maxLat || lng < minLng || lng > maxLng) continue;
+          if (hz.some(h => dist(lat, lng, h.lat, h.lng) < 25)) continue;   // 위험 마커 근처는 비움
+          const el = document.createElement('div');
+          el.style.cssText = 'width:' + ARROW_PX + 'px;height:' + ARROW_PX + 'px;pointer-events:none;transform:rotate(' + Math.round(bearing(a.lat, a.lng, b.lat, b.lng)) + 'deg);';
+          el.innerHTML = '<svg viewBox="0 0 10 10" width="' + ARROW_PX + '" height="' + ARROW_PX + '"><path d="M2 7 L5 2.5 L8 7" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+          const ov = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(lat, lng), xAnchor: 0.5, yAnchor: 0.5, zIndex: 9, content: el });
+          ov.setMap(map);
+          routeArrows.push(ov);
+        }
+        cum += len;
+      }
+    }
+    function scheduleRouteArrows() {
+      if (!activeRouteData) return;
+      clearTimeout(arrowTimer);
+      const wait = simActive ? Math.max(300, 1500 - (Date.now() - arrowLastAt)) : 300;   // 모의주행 중에는 천천히 갱신
+      arrowTimer = setTimeout(() => { arrowLastAt = Date.now(); if (activeRouteData) drawRouteArrows(activeRouteData.path); }, wait);
+    }
+
     function clearRouteOverlay() {
+      clearRouteArrows();
+      try { closeSummaryList(); if (sumCard) sumCard.classList.remove('show'); sumHold = false; sumIdx = -1; } catch (e) {}
       if (routePolyline) {
         routePolyline.setMap(null);
         routePolyline = null;
@@ -2036,6 +2588,7 @@
       routeMarkers = [];
       activeRouteDest = null;
       activeRouteData = null;
+      try { ['routeOptBar', 'routeChoiceBar', 'routeWarnBar'].forEach(id => { const ob = document.getElementById(id); if (ob) ob.remove(); }); (window._rcPolys || []).forEach(p => p.setMap(null)); window._rcPolys = []; } catch (e) {}
       activeRouteHazards = [];
     }
 
@@ -2100,7 +2653,12 @@
     }
 
     function analyzeRouteBottlenecks(path) {
-      const v = VEHICLES[selectedVehicleKey] || null;
+      // 차종 미선택이면 가장 큰 차(고가·굴절) 기준으로 판정
+      const vAssumed = !VEHICLES[selectedVehicleKey];
+      const v = VEHICLES[selectedVehicleKey] || VEHICLES.ladder;
+      const vKey = vAssumed ? 'ladder' : selectedVehicleKey;
+      const vName = vAssumed ? '최대 차량' : v.name;
+      const ASSUMED_WIDE_M = 6;   // 4m 이하 도로 데이터에 없는 길(4m 초과)의 가정 폭
       const points = interpolateRoutePoints(path, ROUTE_STEP_M);
       const seenSeg = new Set();
       const seenSpot = new Set();
@@ -2113,6 +2671,7 @@
 
         for (const sg of segs) {
           if (isNaN(sg.bt) || sg.bt > 4) continue;
+          if (/자전거|산책/.test(sg.rn || '')) continue;   // 자전거길·산책로는 차량 경로 경고에서 제외
 
           // 1) 실제 최적경로 선 위(4.5m 이내)인지 확인
           const d = segDist(sg, pt.lat, pt.lng, kx, ky);
@@ -2132,10 +2691,10 @@
 
             if (v) {
               const margin = +(sg.bt - v.width).toFixed(2);
-              cls = margin < 0 ? 'danger' : (margin < 0.5 ? 'warn' : 'caution');
+              cls = margin < 0 ? 'danger' : (margin <= 0.5 + 1e-6 ? 'warn' : 'caution');
               detail = margin < 0
-                ? `도로폭 ${sg.bt.toFixed(1)}m · ${v.name} 전폭(${fmtMm(v.widthMm)}m)보다 ${Math.abs(margin).toFixed(2)}m 좁음`
-                : `도로폭 ${sg.bt.toFixed(1)}m · ${v.name} 여유 +${margin.toFixed(2)}m`;
+                ? `도로폭 ${sg.bt.toFixed(1)}m / ${vName} 전폭(${fmtMm(v.widthMm)}m)보다 ${Math.abs(margin).toFixed(2)}m 좁음`
+                : `도로폭 ${sg.bt.toFixed(1)}m / ${vName} 여유 +${margin.toFixed(2)}m`;
             }
 
             // 마커는 옆 도로 중심이 아니라 실제 최적경로 선 위(pt.lat, pt.lng)에 정확히 표시
@@ -2147,8 +2706,8 @@
               distFromStart: Math.round(pt.cumDist),
               rn: sg.rn || '도로명 없음',
               bt: sg.bt,
-              title: `${sg.rn || '협소 도로'} · ${detail}`,
-              badge: `${fmtDist(pt.cumDist)} · ${sg.bt.toFixed(1)}m`
+              title: `${sg.rn || '협소 도로'} / ${detail}`,
+              badge: `${fmtDist(pt.cumDist)} / ${sg.bt.toFixed(1)}m`
             });
           }
 
@@ -2177,9 +2736,9 @@
                       distFromStart: Math.round(pt.cumDist),
                       rn: sg.rn || '도로명 없음',
                       bt: sg.bt,
-                      title: `${typeTxt} · ${ev.verdict}`,
-                      sub: `${sg.rn || '도로명 없음'} · ${v.name} 축간거리 ${fmtMm(v.wheelbaseMm)}m${ev.limit > 0 ? ` / 한계 ${ev.limit.toFixed(2)}m` : ''}`,
-                      badge: `${fmtDist(pt.cumDist)} · ${typeTxt}`
+                      title: `${typeTxt} / ${ev.verdict}`,
+                      sub: `${sg.rn || '도로명 없음'} / ${vName} 축간거리 ${fmtMm(v.wheelbaseMm)}m${ev.limit > 0 ? ` / 한계 ${ev.limit.toFixed(2)}m` : ''}`,
+                      badge: `${fmtDist(pt.cumDist)} / ${typeTxt}<br>${ev.verdict}`
                     });
                   }
                 }
@@ -2187,6 +2746,90 @@
             }
           }
         }
+      }
+
+      // 4) 차종 선택 시: 경로선 자체가 꺾이는 곳(55° 이상)을 찾아 들어오는 길·나가는 길 폭으로 급코너 판정
+      //    (교차로에 직진 길이 있어도, 도로선이 끊기지 않아도 경로가 실제로 꺾이면 판정)
+      if (v) {
+        try {
+          const fine = interpolateRoutePoints(path, 3);
+          const K = 4;   // 3m 간격 점 4개 = 12m. 코너 12~24m 앞의 진행 방향과 12~24m 뒤의 진행 방향을 비교
+          const findSeg = (pt, dir) => {
+            const ky = 110540, kx = 111320 * Math.cos(toRad(pt.lat));
+            let best = null, bestD = 1e9;
+            // 4m 이하 도로선 + 4m 초과 넓은 도로선(별도 격자)을 함께 찾음
+            const cands = nearbySegs(pt.lat, pt.lng, ROUTE_ON_PATH_M + 4).concat(nearbyWideSegs(pt.lat, pt.lng, ROUTE_ON_PATH_M + 4));
+            for (const sg of cands) {
+              if (isNaN(sg.bt)) continue;
+              if (/자전거|산책/.test(sg.rn || '')) continue;
+              const d = segDist(sg, pt.lat, pt.lng, kx, ky);
+              if (d > ROUTE_ON_PATH_M) continue;
+              const sd12 = sg.dir12 !== undefined ? sg.dir12 : bearing(sg.y1, sg.x1, sg.y2, sg.x2);
+              const sd21 = sg.dir21 !== undefined ? sg.dir21 : (sd12 + 180) % 360;
+              if (Math.min(angDiff(dir, sd12), angDiff(dir, sd21)) > ROUTE_ALIGN_DEG) continue;
+              if (d < bestD) { bestD = d; best = sg; }
+            }
+            return best;
+          };
+          const at = x => fine[Math.max(0, Math.min(fine.length - 1, x))];   // 경로 시작·끝 근처는 가장 가까운 점으로 대신함
+          let i = K + 1;
+          while (i < fine.length - 1 - K) {
+            const turnAt = j => angDiff(
+              bearing(at(j - 2 * K).lat, at(j - 2 * K).lng, at(j - K).lat, at(j - K).lng),
+              bearing(at(j + K).lat, at(j + K).lng, at(j + 2 * K).lat, at(j + 2 * K).lng));
+            if (turnAt(i) < CORNER_MIN_DEG) { i++; continue; }
+            // 꺾임이 이어지는 구간의 가운데 지점 하나만 사용하고, 그 구간의 가장 큰 꺾임 각도를 씀
+            let peakTurn = turnAt(i), j = i + 1;
+            const tv = [turnAt(i)];
+            while (j < fine.length - 1 - K && turnAt(j) >= CORNER_MIN_DEG) {
+              const tj = turnAt(j);
+              tv.push(tj);
+              if (tj > peakTurn) peakTurn = tj;
+              j++;
+            }
+            // 가장 심하게 꺾이는 값(±3°) 구간의 가운데에 마커를 찍음 (같은 값이 이어져도 맨 앞 점이 아니라 굽이 한가운데)
+            let fi = -1, la = -1;
+            for (let t = 0; t < tv.length; t++) { if (tv[t] >= peakTurn - 3) { if (fi < 0) fi = t; la = t; } }
+            const peak = i + Math.round((fi + la) / 2);
+            i = j + 1;
+
+            const a = fine[peak - K], b = fine[peak], c = fine[peak + K];
+            const dirIn = bearing(at(peak - 2 * K).lat, at(peak - 2 * K).lng, a.lat, a.lng);
+            const dirOut = bearing(c.lat, c.lng, at(peak + 2 * K).lat, at(peak + 2 * K).lng);
+            const sgIn = findSeg(a, dirIn), sgOut = findSeg(c, dirOut);
+            if (!sgIn && !sgOut) continue;
+            const inB = sgIn ? sgIn.bt : ASSUMED_WIDE_M, outB = sgOut ? sgOut.bt : ASSUMED_WIDE_M;
+            const dAt = Math.round(b.cumDist);
+            if (hazards.some(h => h.kind === 'spot' && Math.abs(h.distFromStart - dAt) <= 30)) continue;
+
+            const turn = Math.round(peakTurn);
+            const ev = evalCorner(v, { kind: 'corner', turnDeg: turn, exits: [{ turn, bt: outB }] }, inB);
+            // 150° 이상 되돌아 꺾이는 급커브: 계산식이 "여유"로 잘못 보므로 별도 기준
+            //  (두 길 중 하나가 4m 이하) 중형·대형·고가는 위험, 그 외 차종은 경계
+            const hairpin = turn >= 150 && Math.min(inB, outB) <= 4;
+            if (hairpin) {
+              ev.cls = ['mid', 'large', 'ladder'].includes(vKey) ? 'danger' : 'warn';
+              ev.verdict = ev.cls === 'danger' ? '협소 회전 구간' : '주의 회전 구간';
+              ev.limit = null;
+            }
+            if (ev.cls === 'danger' || ev.cls === 'warn') {
+              const typeTxt = `급코너 ${turn}°`;
+              const rnName = (sgOut && sgOut.rn) || (sgIn && sgIn.rn) || '도로명 없음';
+              hazards.push({
+                kind: 'spot',
+                cls: ev.cls,
+                lat: b.lat,
+                lng: b.lng,
+                distFromStart: dAt,
+                rn: rnName,
+                bt: Math.min(inB, outB),
+                title: `${typeTxt} / ${ev.verdict}`,
+                sub: `${rnName}`,
+                badge: `${fmtDist(b.cumDist)} / ${typeTxt}<br>${ev.verdict}`
+              });
+            }
+          }
+        } catch (e) { console.warn('경로 꺾임 판정 오류', e); }
       }
 
       // 같은 도로의 연속된 조각은 대표 1개로 통합 (더 위험한 쪽 내용으로 표시)
@@ -2201,12 +2844,48 @@
           if (RANK[h.cls] < RANK[prev.cls] || (RANK[h.cls] === RANK[prev.cls] && h.bt < prev.bt)) {
             prev.cls = h.cls; prev.bt = h.bt; prev.title = h.title;
           }
-          prev.badge = `${fmtDist(prev.distFromStart)} · ${prev.bt.toFixed(1)}m`;
+          prev.badge = `${fmtDist(prev.distFromStart)} / ${prev.bt.toFixed(1)}m`;
         } else {
           h.lastDist = h.distFromStart;
           merged.push(h);
         }
       }
+      // 큰 길 위를 달리는데 좁은 길과 겹친 구간이 30m 미만이면 (옆길 합류 등) 경고에서 제외
+      for (let i = merged.length - 1; i >= 0; i--) {
+        const h = merged[i];
+        if ((h.lastDist - h.distFromStart) >= 30) continue;
+        const ky2 = 110540, kx2 = 111320 * Math.cos(toRad(h.lat));
+        const onWide = nearbyWideSegs(h.lat, h.lng, ROUTE_ON_PATH_M + 4).some(w => segDist(w, h.lat, h.lng, kx2, ky2) <= ROUTE_ON_PATH_M);
+        if (onWide) merged.splice(i, 1);
+      }
+      // 도로폭 마커는 좁은 구간 시작 50m 전 경로 위에 표시 (회전 마커는 정확한 위치 그대로)
+      const ROAD_LEAD_M = 50;
+      for (const h of merged) {
+        const target = Math.max(0, h.distFromStart - ROAD_LEAD_M);
+        let best = points[0];
+        for (const p of points) { if (p.cumDist <= target) best = p; else break; }
+        if (best) { h.lat = best.lat; h.lng = best.lng; }
+      }
+      // 급코너 마커는 경로선이 실제로 가장 꺾이는 곳(앞뒤 30m 안)에 맞춤: 6m 구간의 방향 변화가 가장 큰 점, 같은 값이 이어지면 가운데
+      try {
+        const fp = interpolateRoutePoints(path, 3), W = 2;
+        const brg = (a, b) => bearing(a.lat, a.lng, b.lat, b.lng);
+        const tAt = i => (i - W < 0 || i + W >= fp.length) ? 0 : angDiff(brg(fp[i - W], fp[i]), brg(fp[i], fp[i + W]));
+        for (const h of spots) {
+          if (!/급코너/.test(h.title || '')) continue;
+          let lo = -1, hi = -1;
+          for (let i = 0; i < fp.length; i++) if (Math.abs(fp[i].cumDist - h.distFromStart) <= 30) { if (lo < 0) lo = i; hi = i; }
+          if (lo < 0) continue;
+          let best = 0;
+          for (let i = lo; i <= hi; i++) best = Math.max(best, tAt(i));
+          if (best < 20) continue;
+          let f = -1, l = -1;
+          for (let i = lo; i <= hi; i++) if (tAt(i) >= best - 3) { if (f < 0) f = i; l = i; }
+          const m = Math.round((f + l) / 2);
+          h.lat = fp[m].lat; h.lng = fp[m].lng; h.distFromStart = Math.round(fp[m].cumDist);
+          h.badge = `${fmtDist(fp[m].cumDist)} / ${(h.title || '').split(' / ')[0]}<br>${(h.title || '').split(' / ')[1] || ''}`;
+        }
+      } catch (e) { console.warn('회전 마커 위치 보정 오류', e); }
       const out = merged.concat(spots);
       out.sort((a, b) => (RANK[a.cls] - RANK[b.cls]) || (a.distFromStart - b.distFromStart));
       return out;
@@ -2233,6 +2912,7 @@
         zIndex: 8
       });
       routePolyline.setMap(map);
+      drawRouteArrows(path);
 
       if (fitBounds && kakao.maps.LatLngBounds) {
         const bounds = new kakao.maps.LatLngBounds();
@@ -2251,10 +2931,10 @@
             return;
           }
           const html =
-            `<div style="padding:8px 10px;font-size:12px;line-height:1.5;">` +
-            `<b>${hz.title}</b><br>` +
-            (hz.sub ? `${hz.sub}<br>` : `출발 기준 약 ${(hz.distFromStart / 1000).toFixed(1)}km · ${hz.rn}<br>`) +
-            `<div style="margin-top:4px;color:#64748b;font-size:11px;">공공데이터 및 출동경로 기준 참고</div></div>`;
+            `<div style="padding:8px 10px;font-size:12px;line-height:1.5;white-space:nowrap;">` +
+            `<b style="font-size:14px;">${hz.title}</b><br>` +
+            (hz.sub ? `${hz.sub}<br>` : `출발 기준 약 ${(hz.distFromStart / 1000).toFixed(1)}km / ${hz.rn}<br>`) +
+            `<div style="margin-top:4px;color:#64748b;font-size:11px;">※ 공공데이터 기준, 실제와 다를 수 있음</div></div>`;
           infoWin.setContent(html);
           infoWin.setPosition(new kakao.maps.LatLng(hz.lat, hz.lng));
           infoWin.open(map);
@@ -2263,12 +2943,12 @@
         const ov = new kakao.maps.CustomOverlay({
           position: new kakao.maps.LatLng(hz.lat, hz.lng),
           xAnchor: 0.5,
-          yAnchor: 0.85,
+          yAnchor: 0.93,
           zIndex: 14,
           content: el
         });
         ov.setMap(map);
-        routeMarkers.push({ ov, el });
+        routeMarkers.push({ ov, el, hz });
       });
     }
 
@@ -2279,19 +2959,153 @@
 
       const top = hazards[0];
       if (top && (top.cls === 'danger' || top.cls === 'warn')) {
-        const sub = `${activeRouteDest.name} · 출동경로 내 주의 구간 ${hazards.length}곳`;
-        setBanner(top.cls, `출동경로 · ${top.title}`, sub, true);
-        showCenterPopup(top.cls, `출동경로 · ${top.title}`, sub, true);
+        const sub = `${activeRouteDest.name} / 출동경로 내 주의 구간 ${hazards.length}곳${selectedVehicleKey ? '' : ' / 최대 차량 기준'}`;
+        setBanner(top.cls, top.title, sub, true);
+        if (canShowSummary(activeRouteDest)) showSummaryList(hazards);
         onAlertTrigger(top.cls, top.title, `route_${top.rn}_${top.distFromStart}`);
       } else {
         setBanner(
           'caution',
-          `출동경로 · ${activeRouteDest.name}`,
+          `출동경로 / ${activeRouteDest.name}`,
           `경로 위 4m 이하 협소·급코너 구간 ${hazards.length}곳 확인됨`,
           true
         );
       }
     }
+
+    // ===== 신고 (도로 이름 / 종류 / 대략 위치만 전송) =====
+    const REPORT_URL = ROUTE_API_BASE.replace(/\/route$/, '/report');
+    const RP_KINDS = [['narrow', '실제로 더 좁음'], ['wide', '실제로 더 넓음'], ['dead', '막다른 길/통행 불가'], ['nowarn', '경고가 안 뜸']];
+    let rpTarget = null;
+    function openReport(rn, lat, lng) {
+      const box = document.getElementById('rpBox'); if (!box) return;
+      rpTarget = { rn: rn || '이름 없음', lat, lng };
+      box.innerHTML = '';
+      const t = document.createElement('div'); t.textContent = '제보 / ' + rpTarget.rn; box.appendChild(t);
+      const sm = document.createElement('small'); sm.innerHTML = '전송 내용 / 도로 이름 / 종류 / 대략 위치<br>이름 / 전화번호 / 시간 / 기기 정보는 수집하지 않습니다'; box.appendChild(sm);
+      RP_KINDS.forEach(([k, label]) => {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+        b.onclick = () => sendReport(k); box.appendChild(b);
+      });
+      const c = document.createElement('button'); c.type = 'button'; c.className = 'cancel'; c.textContent = '취소';
+      c.onclick = () => box.classList.remove('show'); box.appendChild(c);
+      box.classList.add('show');
+    }
+    async function sendReport(kind) {
+      const box = document.getElementById('rpBox'); box.classList.remove('show');
+      if (!rpTarget) return;
+      try {
+        const r = await fetch(REPORT_URL, { method: 'POST', body: JSON.stringify({ kind, rn: rpTarget.rn, lat: rpTarget.lat, lng: rpTarget.lng }) });
+        if (r.status === 429) { showCenterPopup('warn', '제보가 너무 많습니다', '잠시 후 다시 시도해 주세요', true); return; }
+        if (!r.ok) throw new Error('http ' + r.status);
+        showCenterPopup('caution', '제보했습니다', '', true);
+      } catch (e) { showCenterPopup('warn', '제보를 보내지 못했습니다', '', true); }
+    }
+    window.openReport = openReport;
+    window.openReportHere = function () { if (window.__rpHere) openReport(window.__rpHere.rn, window.__rpHere.lat, window.__rpHere.lng); };
+
+    // ===== 출동경로 주의사항 목록 / 번호 마커 / 확대 카드 =====
+    let satOn = false;
+    let sumHold = false, sumList = [], sumIdx = -1, sumTimer = null, sumPrevSat = false;
+    const sumPanel = document.getElementById('sumPanel');
+    const sumCard = document.getElementById('sumCard');
+    function pickNumbered(hazards) {
+      return (hazards || []).slice(0, 6).slice().sort((a, b) => a.distFromStart - b.distFromStart).slice(0, 4);
+    }
+    function sumName(h) {
+      const n = h.rn || '';
+      return (!n || n === '도로명 없음') ? '이름 없는 길' : n;
+    }
+    function sumKind(h) {
+      if (h.kind === 'road') return h.cls === 'danger' || h.cls === 'warn' ? '협소 도로' : '주의 도로';
+      return (h.title || '').split(' / ')[1] || '회전 구간';
+    }
+    function setMarkerNums(on) {
+      routeMarkers.forEach(item => {
+        const t = item.el && item.el.querySelector('text');
+        if (!t || !item.hz) return;
+        const i = on ? sumList.indexOf(item.hz) : -1;
+        t.textContent = i >= 0 ? String(i + 1) : '!';
+      });
+    }
+    function showSummaryList(hazards) {
+      if (!sumPanel || !hazards || !hazards.length) return;
+      sumList = pickNumbered(hazards);
+      clearTimeout(sumTimer);
+      const first = sumName(sumList[0]);
+      let html = `<div class="sbox stitle" data-close="1"><span class="sx">닫기</span>출동경로 주의사항<small>${first}${hazards.length > 1 ? ' 외 ' + (hazards.length - 1) + '곳' : ''}</small></div>`;
+      if (activeRouteDest && activeRouteDest.hwLeg) html += '<div class="hwWarn" style="margin:4px 0">' + HW_WARN.replace('\n', '<br>') + '</div>';
+      sumList.forEach((h, i) => { html += `<div class="sbox ${h.cls}" data-i="${i}"><b class="n">${i + 1}</b>${sumName(h)} / ${sumKind(h)}</div>`; });
+      sumPanel.innerHTML = html;
+      sumPanel.classList.add('show');
+      setMarkerNums(true);
+      sumTimer = setTimeout(closeSummaryList, POPUP_HOLD_MS);
+    }
+    function closeSummaryList() {
+      clearTimeout(sumTimer);
+      if (sumPanel) sumPanel.classList.remove('show');
+      if (!sumCard || !sumCard.classList.contains('show')) setMarkerNums(false);
+    }
+    function sumBearing(h) {
+      const p = activeRouteData && activeRouteData.path;
+      if (!p || p.length < 2) return null;
+      let bi = 0, bd = 1e12;
+      for (let i = 0; i < p.length; i++) { const d = dist(h.lat, h.lng, p[i].lat, p[i].lng); if (d < bd) { bd = d; bi = i; } }
+      let j = bi; while (j < p.length - 1 && dist(p[bi].lat, p[bi].lng, p[j].lat, p[j].lng) < 30) j++;
+      if (j === bi) { bi = Math.max(0, bi - 1); j = Math.min(p.length - 1, bi + 1); }
+      const a = p[bi], b = p[j];
+      const y = Math.sin((b.lng - a.lng) * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180);
+      const x = Math.cos(a.lat * Math.PI / 180) * Math.sin(b.lat * Math.PI / 180) - Math.sin(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.cos((b.lng - a.lng) * Math.PI / 180);
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    }
+    function showSumCard(i) {
+      if (!map || i < 0 || i >= sumList.length) return;
+      const h = sumList[i];
+      if (sumIdx < 0) sumPrevSat = satOn;
+      sumIdx = i; sumHold = true;
+      clearTimeout(sumTimer); clearTimeout(routeFollowTimer);
+      if (sumPanel) sumPanel.classList.remove('show');
+      if (typeof setTrackMode === 'function') setTrackMode('none');
+      const goBtn = document.getElementById('goBtn'); if (goBtn) goBtn.classList.remove('on');
+      if (infoWin) infoWin.close();
+      if (!satOn) setSat(true);
+      const pos = new kakao.maps.LatLng(h.lat, h.lng);
+      map.setLevel(h.kind === 'road' ? 3 : 2);
+      map.setCenter(pos);
+      try { map.panBy(0, Math.round(window.innerHeight * 0.15)); } catch (e) {}
+      sumCard.className = h.cls + ' show';
+      sumCard.innerHTML = `<div>${i + 1}번 ${sumName(h)}<br><span style="font-weight:400;font-size:14px">${sumKind(h)}</span></div>` +
+        `<div class="sc-nav"><button data-a="prev"${i === 0 ? ' disabled' : ''}>◀ 이전</button><button class="rv" data-a="rv">로드뷰</button><button data-a="next"${i === sumList.length - 1 ? ' disabled' : ''}>다음 ▶</button><button class="rp" data-a="rp">🚨 제보</button><button data-a="x">닫기</button></div>`;
+      setMarkerNums(true);
+    }
+    function closeSumCard() {
+      sumCard.classList.remove('show');
+      sumHold = false; sumIdx = -1;
+      setMarkerNums(false);
+      if (!sumPrevSat) setSat(false);
+      if (activeRouteData && Array.isArray(activeRouteData.path) && activeRouteData.path.length) {
+        const b = new kakao.maps.LatLngBounds();
+        activeRouteData.path.forEach(p => b.extend(new kakao.maps.LatLng(p.lat, p.lng)));
+        map.setBounds(b);
+      }
+    }
+    if (sumPanel) sumPanel.addEventListener('click', ev => {
+      const t = ev.target.closest('.sbox'); if (!t) return;
+      if (t.dataset.close) { closeSummaryList(); return; }
+      showSumCard(Number(t.dataset.i));
+    });
+    if (sumCard) sumCard.addEventListener('click', ev => {
+      const b = ev.target.closest('button'); if (!b) return;
+      const a = b.dataset.a;
+      if (a === 'prev') showSumCard(sumIdx - 1);
+      else if (a === 'next') showSumCard(sumIdx + 1);
+      else if (a === 'x') closeSumCard();
+      else if (a === 'rp') { const h = sumList[sumIdx]; if (h) openReport(sumName(h), h.lat, h.lng); }
+      else if (a === 'rv' && typeof window.openRoadviewAt === 'function') {
+        const h = sumList[sumIdx]; if (!h) return;
+        window.openRoadviewAt(new kakao.maps.LatLng(h.lat, h.lng), sumBearing(h));
+      }
+    });
 
     // ===== 경로 안내 제어: 줌아웃 후 내 위치 전환 / 경로취소 / 이탈 재탐색 / 도착 종료 / 접근 경고 =====
     const routeBarEl = document.getElementById('routeBar');
@@ -2309,12 +3123,12 @@
     function scheduleRouteFollow() {
       clearTimeout(routeFollowTimer);
       routeFollowTimer = setTimeout(() => {
-        if (!activeRouteData) return;
+        if (!activeRouteData || sumHold) return;
         if (!routeUserTouched || (lastFix && lastFix.speed >= MOVING_MS)) routeFollowNow();
       }, 5000);
     }
     function routeStartUi() {
-      routeBarEl.style.display = 'flex';
+      routeBarEl.style.display = 'grid';
       document.getElementById('briefBtn').style.display = '';
       document.getElementById('goBtn').classList.remove('on');
       routeUserTouched = false; routeUiAt = Date.now(); routeWarned = new Set(); offSince = 0;
@@ -2333,9 +3147,9 @@
     document.getElementById('goBtn').addEventListener('click', routeFollowNow);
 
     // ===== 모의주행: 출동경로를 따라 가짜 GPS를 흘려보내 경고가 뜨는 모습을 시연 =====
-    const SIM_KMH = { narrow: 20, mid: 30, wide: 50, unknown: 40 }; // 4m 이하 / 4~6m / 6m 초과 / 도로 정보 없음
+    const SIM_KMH = { narrow: 25, mid: 40, wide: 65, unknown: 30 }; // 4m 이하 / 4~6m / 6m 초과 / 도로 정보 없음
     const SIM_MID_MAX_BT = 6;     // 이 폭(m) 이하의 4m 초과 도로는 mid 속도
-    let SIM_MOVE_X = 1.5;       // 화면에서 차가 움직이는 빠르기 배율 (표시 속도·경고 기준 속도는 그대로)
+    let SIM_MOVE_X = 3;       // 화면에서 차가 움직이는 빠르기 배율 (표시 속도·경고 기준 속도는 그대로)
     const SIM_LOOK_M = 90;        // 앞쪽 이 거리 안에서 가장 느린 구간에 맞춰 미리 감속
     const SIM_ACCEL = 2, SIM_DECEL = 3;  // 가속·감속 (m/s²)
     const SIM_PRE_ROLL_M = 0;   // 경로에 위험·경계 구간이 있으면 그 첫 구간 500m 전부터 시작 (0이면 처음부터)
@@ -2359,9 +3173,9 @@
     }, { passive: true }));
     const simXBtn = document.createElement('div');
     simXBtn.style.cssText = 'display:none;position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--banner-height, 70px) + 46px);z-index:1150;padding:5px 12px;border-radius:999px;background:#4c1d95;color:#fff;font:700 13px/1.3 sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer;';
-    const SIM_X_STEPS = [1.5, 3, 4.5];
+    const SIM_X_STEPS = [3, 6, 10];
     let simXi = 0;
-    function simXText() { simXBtn.textContent = '⏩ 배속 x' + Math.round(SIM_X_STEPS[simXi] / 1.5); }
+    function simXText() { simXBtn.textContent = '⏩ 배속 x' + (simXi + 1); }
     simXBtn.addEventListener('click', () => {
       simXi = (simXi + 1) % SIM_X_STEPS.length;
       SIM_MOVE_X = SIM_X_STEPS[simXi];
@@ -2371,7 +3185,7 @@
     document.body.appendChild(simXBtn);
 
     function simBadgeText() {
-      simBadge.textContent = simPaused ? '⏸ 일시정지 · 터치하면 계속' : '🎬 모의주행 중 · 실제 위치 아님 · 터치하면 정지';
+      simBadge.textContent = simPaused ? '⏸ 일시정지 / 터치하면 계속' : '🎬 모의주행 중 / 실제 위치 아님 / 터치하면 정지';
     }
 
     // 도로폭에 따른 모의 속도 (km/h)
@@ -2516,9 +3330,19 @@
       ['dragstart', 'zoom_start'].forEach(ev => kakao.maps.event.addListener(map, ev, () => {
         if (activeRouteData && Date.now() - routeUiAt > 800) { routeUserTouched = true; clearTimeout(routeFollowTimer); }
       }));
-      kakao.maps.event.addListener(map, 'idle', () => { if (activeRouteData && routeUserTouched) scheduleRouteFollow(); });
+      kakao.maps.event.addListener(map, 'idle', () => { if (activeRouteData && routeUserTouched) scheduleRouteFollow(); scheduleRouteArrows(); });
     }
 
+    // 경로 끝에서 약 60m 앞 지점에서 끝점으로 향하는 방향(도)
+    function pathEndHeading(path) {
+      const n = path.length; if (n < 2) return null;
+      const e = path[n - 1], ky = 110540, kx = 111320 * Math.cos(e.lat * Math.PI / 180);
+      for (let i = n - 2; i >= 0; i--) {
+        const dx = (e.lng - path[i].lng) * kx, dy = (e.lat - path[i].lat) * ky;
+        if (Math.hypot(dx, dy) >= 60) return (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
+      }
+      return null;
+    }
     function distToPath(lat, lng, path) {
       const ky = 110540, kx = 111320 * Math.cos(lat * Math.PI / 180);
       let best = 1e9, bh = null;
@@ -2533,22 +3357,38 @@
       return { d: best, h: bh };
     }
 
+    // 목적지 근처를 먼저 스친 경우(블록을 도는 우회로 등)에는 도착으로 보지 않고, 경로 끝이 가까울 때만 도착 처리
+    function routeNearEnd(lat, lng) {
+      const p = activeRouteData && activeRouteData.path;
+      if (!Array.isArray(p) || p.length < 2) return true;
+      let bd = Infinity;
+      for (let i = 0; i < p.length; i++) bd = Math.min(bd, dist(lat, lng, p[i].lat, p[i].lng));
+      let bi = 0;   // 가장 가까운 지점들 중 경로 뒤쪽(나중에 지나는) 지점 기준
+      for (let i = 0; i < p.length; i++) if (dist(lat, lng, p[i].lat, p[i].lng) <= bd + 10) bi = i;
+      let rem = 0;
+      for (let i = bi; i < p.length - 1; i++) rem += dist(p[i].lat, p[i].lng, p[i + 1].lat, p[i + 1].lng);
+      const e = p[p.length - 1];
+      return rem <= 80 + dist(e.lat, e.lng, activeRouteDest.y, activeRouteDest.x);
+    }
+
     function routeTick(lat, lng, spd) {
       if (!activeRouteDest || !activeRouteData || !map) return;
       const now = Date.now();
-      if (dist(lat, lng, activeRouteDest.y, activeRouteDest.x) <= 30) {
+      if (dist(lat, lng, activeRouteDest.y, activeRouteDest.x) <= 30 && routeNearEnd(lat, lng)) {
         const nm = activeRouteDest.name || '목적지';
         cancelRoute();
-        setBanner('ok', '목적지에 도착했습니다', nm + ' · 경로 안내를 종료합니다', true);
+        setBanner('ok', '목적지에 도착했습니다', nm + ' / 경로 안내를 종료합니다', true);
         showCenterPopup('caution', '목적지 도착', nm, true);
         return;
       }
+      // 경고 거리: 기본 150m, 빠를수록 늘려서 약 10초 전에 알림 (최대 350m)
+      const warnD = Math.max(150, Math.min(350, (isFinite(spd) ? spd : 0) * 10));
       for (const hz of activeRouteHazards) {
         if (hz.cls !== 'danger' && hz.cls !== 'warn') continue;
-        const key = hz.rn + '_' + hz.distFromStart;
+        const key = hz.kind + '_' + hz.rn + '_' + hz.distFromStart;
         if (routeWarned.has(key)) continue;
         const d = dist(lat, lng, hz.lat, hz.lng);
-        if (d <= 150) {
+        if (d <= warnD) {
           routeWarned.add(key);
           showCenterPopup(hz.cls, '전방 ' + fmtDist(Math.round(d / 10) * 10) + ' ' + hz.title, '출동경로 위 주의 구간', true);
           onAlertTrigger(hz.cls, hz.title, 'near_' + key);
@@ -2564,11 +3404,63 @@
       }
     }
 
+    // 시험용 임시 출발지: 지도를 길게 누르면 지정, 내 위치 버튼을 누르면 해제
+    let testOrigin = null, testOriginOv = null;
+    function clearTestOrigin() {
+      testOrigin = null;
+      if (testOriginOv) { testOriginOv.setMap(null); testOriginOv = null; }
+    }
+    function setTestOrigin(lat, lng) {
+      clearTestOrigin();
+      testOrigin = { lat, lng };
+      const d = document.createElement('div');
+      d.textContent = '📍 임시 출발';
+      d.style.cssText = 'padding:3px 8px;border-radius:8px;background:#7c3aed;color:#fff;font:700 12px sans-serif;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.4);cursor:pointer;';
+      d.addEventListener('click', ev => { ev.stopPropagation(); if (confirm('임시 출발지를 해제할까요?')) clearTestOrigin(); });
+      testOriginOv = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(lat, lng), content: d, yAnchor: 1.2, zIndex: 9, clickable: true });
+      testOriginOv.setMap(map);
+    }
+    (function () {
+      const el = document.getElementById('map');
+      let tm = null, sx = 0, sy = 0;
+      const stop = () => { if (tm) { clearTimeout(tm); tm = null; } };
+      el.addEventListener('touchstart', e => {
+        stop();
+        if (e.touches.length !== 1) return;
+        sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+        tm = setTimeout(() => {
+          tm = null;
+          try {
+            const r = el.getBoundingClientRect();
+            const ll = map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(sx - r.left, sy - r.top));
+            if (confirm('여기를 임시 출발지로 지정할까요?')) setTestOrigin(ll.getLat(), ll.getLng());
+          } catch (err) { console.warn('임시 출발지 지정 실패', err); }
+        }, 700);
+      }, { passive: true });
+      el.addEventListener('touchmove', e => {
+        if (tm && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 10) stop();
+      }, { passive: true });
+      ['touchend', 'touchcancel'].forEach(ev => el.addEventListener(ev, stop, { passive: true }));
+      // 컴퓨터: 지도에서 마우스 오른쪽 클릭으로 임시 출발지 지정
+      el.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        try {
+          const r = el.getBoundingClientRect();
+          const ll = map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(e.clientX - r.left, e.clientY - r.top));
+          if (confirm('여기를 임시 출발지로 지정할까요?')) setTestOrigin(ll.getLat(), ll.getLng());
+        } catch (err) { console.warn('임시 출발지 지정 실패', err); }
+      });
+    })();
+
     async function runRouteGuidance(destItem, isReroute) {
       if (!destItem || !isFinite(destItem.x) || !isFinite(destItem.y)) return;
+      if (isReroute && destItem.optIdx === -1) return;
 
       let originLat, originLng;
-      if (lastPos) {
+      if (testOrigin) {
+        originLat = testOrigin.lat;
+        originLng = testOrigin.lng;
+      } else if (lastPos) {
         [originLat, originLng] = lastPos;
       } else {
         const saved = loadSavedPos();
@@ -2596,37 +3488,225 @@
           destination: `${destItem.x},${destItem.y}`,
           priority: 'TIME'
         });
-        const res = await fetch(`${ROUTE_API_BASE}?${params.toString()}`);
-        const data = await res.json();
-        if (!res.ok || !data || data.ok === false || !Array.isArray(data.path) || data.path.length === 0) {
-          throw new Error(data?.message || data?.error || '경로 응답 없음');
-        }
-
-        await ensureTilesForPath(data.path);
-        activeRouteDest = destItem;
-        activeRouteData = data;
-
-        const hazards = analyzeRouteBottlenecks(data.path);
-        renderRouteOnMap(data.path, hazards, !isReroute);
-        if (!isReroute) routeStartUi();
-
-        const distKm = (Number(data.distance || 0) / 1000).toFixed(1);
-        const mins = Math.max(1, Math.round(Number(data.duration || 0) / 60));
-        const top = hazards[0];
-
-        if (top && (top.cls === 'danger' || top.cls === 'warn')) {
-          const sub = `${destItem.name} · ${distKm}km · 약 ${mins}분 (주의 구간 ${hazards.length}곳)`;
-          setBanner(top.cls, `출동경로 · ${top.title}`, sub, true);
-          showCenterPopup(top.cls, `출동경로 · ${top.title}`, sub, true);
-          onAlertTrigger(top.cls, top.title, `route_${top.rn}_${top.distFromStart}`);
+        // 고속도로 진입 IC 경유 (재탐색 때는 이미 지났을 수 있어 경유지를 빼고 탐색)
+        // 먼저 경유 없이 탐색해서 진입할 IC 톨게이트 150m 안을 지나면 그대로 쓰고, 아니면 경유를 넣어 다시 탐색
+        const hasVia = !isReroute && Array.isArray(destItem.via) && destItem.via.length;
+        const fetchRoute = async (useVia, dst, avoid) => {
+          const p = new URLSearchParams(params);
+          if (dst) p.set('destination', `${dst.x},${dst.y}`);
+          if (!avoid && isReroute && destItem.opts && destItem.opts[destItem.optIdx]) avoid = destItem.opts[destItem.optIdx].avoid;
+          if (avoid) p.set('avoid', avoid);
+          if (useVia) p.set('waypoints', destItem.via.map(v => `${v.x},${v.y}`).join('|'));
+          const res = await fetch(`${ROUTE_API_BASE}?${p.toString()}`);
+          const d = await res.json();
+          if (!res.ok || !d || d.ok === false || !Array.isArray(d.path) || d.path.length === 0) {
+            throw new Error(d?.message || d?.error || '경로 응답 없음');
+          }
+          return d;
+        };
+        let data;
+        if (!isReroute && Array.isArray(destItem.cands) && destItem.cands.length && destItem.okFn) {
+          // 고속도로 상행/하행: 도착점을 옮겨 가며 경로 끝이 맞는 차로로 들어오는 첫 경로를 사용
+          for (let i = 0; i < destItem.cands.length; i++) {
+            const c = destItem.cands[i];
+            const d = await fetchRoute(false, c);
+            if (i === 0) { data = d; destItem.x = c.x; destItem.y = c.y; }
+            if (destItem.okFn(d.path)) { data = d; destItem.x = c.x; destItem.y = c.y; break; }
+          }
+        } else if (hasVia && destItem.gate) {
+          data = await fetchRoute(false);
+          if (distToPath(destItem.gate.y, destItem.gate.x, data.path).d > 150) data = await fetchRoute(true);
         } else {
-          setBanner(
-            'caution',
-            `출동경로 · ${distKm}km · 약 ${mins}분`,
-            `${destItem.name} · 경로 위 주의 구간 ${hazards.length}곳 표시됨`,
-            true
-          );
+          let ptDone = false;
+          // 진입 IC와 다음 IC 사이 같은 방향 졸음쉼터 / 휴게소로 먼저 탐색 (경로가 IC 톨게이트를 지나야 인정, 아니면 톨게이트 방식으로)
+          if (!isReroute && destItem.hwLeg && destItem.hwLeg.shelter) {
+            const S = destItem.hwLeg.shelter;
+            try {
+              const d0 = await fetchRoute(false, S);
+              const near = distToPath(S.y, S.x, d0.path).d <= 250;
+              const gateD = Math.round(Math.min(...(S.chk || []).map(c => distToPath(c.y, c.x, d0.path).d)));
+              const gate = gateD <= 350;
+              const onHw = hwTailOnLine(d0.path, destItem.hwLeg.hw);
+              if (near && gate && onHw) {
+                data = d0; destItem.x = S.x; destItem.y = S.y; destItem.hwLeg.k1 = S.km; destItem.alts = [];
+                destItem.dbgTg = '쉼터 ' + S.name; ptDone = true;
+              } else destItem.dbgTg = '쉼터실패 ' + S.name + (near ? '' : ' 도착') + (gate ? '' : ' IC ' + gateD + 'm') + (onHw ? '' : ' 본선') + ' / ' + (destItem.dbgTg || '');
+            } catch (e) { destItem.dbgTg = '쉼터오류 / ' + (destItem.dbgTg || ''); }
+          }
+          if (!ptDone && !isReroute && destItem.hwLeg && Array.isArray(destItem.hwLeg.pts) && destItem.hwLeg.pts.length) {
+            const why = [];
+            for (const P of destItem.hwLeg.pts) {
+              try {
+                const d1 = await fetchRoute(false, P);
+                const w = hwLaneOk(d1.path, destItem.hwLeg.hw, P.eh);
+                if (w === '') {
+                  data = d1; destItem.x = P.x; destItem.y = P.y; destItem.hwLeg.k1 = P.km; destItem.alts = [];
+                  destItem.dbgTg = '본선점'; ptDone = true; break;
+                }
+                why.push(w);
+              } catch (e) { why.push('오류'); }
+            }
+            if (!ptDone) destItem.dbgTg = '본선점실패 ' + why.join(',') + ' / ' + (destItem.dbgTg || '');
+          }
+          if (!ptDone) {
+            if (destItem.hwLeg) {
+              // 진입 IC 톨게이트까지 고속도로를 타지 않고 국도로만 탐색 (안 되면 옵션 없이)
+              try { data = await fetchRoute(!!hasVia, null, 'motorway'); destItem.avoidA = 'motorway'; }
+              catch (e) { destItem.avoidA = undefined; data = await fetchRoute(!!hasVia); }
+            } else data = await fetchRoute(!!hasVia);
+          }
+          // 톨게이트 후보가 둘이면(카카오 TG 점 / 영업소 좌표) 더 짧은 경로를 사용
+          if (!isReroute && destItem.hwLeg && Array.isArray(destItem.alts)) {
+            for (const a of destItem.alts) {
+              try {
+                const d2 = await fetchRoute(false, a, destItem.avoidA);
+                if (Number(d2.distance) < Number(data.distance)) { data = d2; destItem.x = a.x; destItem.y = a.y; destItem.dbgTg = (destItem.dbgTg || '') + ' / 영업소좌표'; }
+              } catch (e) { /* 후보 실패는 무시 */ }
+            }
+          }
         }
+
+        let kakaoPath = data.path;
+        if (destItem.hwLeg) {
+          // 고속도로 선은 톨게이트에서 가장 가까운 본선 지점(진행 방향으로 주소보다 앞)에서 시작
+          let kS = destItem.hwLeg.k1;
+          const kt = hwKmAt(destItem.hwLeg.hw, Number(destItem.y), Number(destItem.x));
+          if (!destItem.hwLeg.pre && kt && (destItem.hwLeg.k2 > destItem.hwLeg.k1 ? kt.km < destItem.hwLeg.k2 : kt.km > destItem.hwLeg.k2)) kS = kt.km;
+          const pre = [].concat(destItem.hwLeg.pre || []).reduce((acc, p) => acc.concat(hwLine(p.hw, p.k1, p.k2)), []);
+          let ln = pre.concat(hwLine(destItem.hwLeg.hw, kS, destItem.hwLeg.k2));
+          const lenOf = l => {
+            let s = 0;
+            for (let i = 1; i < l.length; i++) {
+              const kx = 111320 * Math.cos(l[i].lat * Math.PI / 180);
+              s += Math.hypot((l[i].lng - l[i - 1].lng) * kx, (l[i].lat - l[i - 1].lat) * 110540);
+            }
+            return s;
+          };
+          // 주소 바로 뒤 IC로 진입해서 앞 IC에서 회차하는 경로(B)도 만들어 둘 다 선택 가능하게 함 (처음에는 더 빠른 쪽)
+          const mkOpt = (d, kp, l, x, y, name, note) => {
+            const len = l.length > 1 ? lenOf(l) : 0;
+            return { kp, x, y, name, note, ln: l, data: l.length > 1 ? Object.assign({}, d, { path: kp.concat(l), distance: Number(d.distance || 0) + len, duration: Number(d.duration || 0) + len / 80000 * 3600 }) : d };
+          };
+          destItem.hwNote = '';
+          destItem.dbgAB = '';
+          const opts = [Object.assign(mkOpt(data, kakaoPath, ln, destItem.x, destItem.y, destItem.altB ? destItem.altB.nameA : '', ''), { avoid: destItem.avoidA })];
+          let pick = 0;
+          if (!isReroute && destItem.altB) {
+            try {
+              const B = destItem.altB;
+              const dB = await fetchRoute(false, B, 'motorway');
+              const lnB = hwLine(destItem.hwLeg.hw, B.k1, B.mid).concat(hwLine(destItem.hwLeg.hw, B.mid, destItem.hwLeg.k2));
+              opts.push(Object.assign(mkOpt(dB, dB.path, lnB, B.x, B.y, B.name, B.name), { avoid: 'motorway' }));
+              destItem.dbgAB = ' / A ' + Math.round(opts[0].data.duration / 60) + '분 B ' + Math.round(opts[1].data.duration / 60) + '분';
+              if (opts[1].data.duration > opts[0].data.duration * 2) opts.pop();   // B가 A보다 2배 이상 걸리면 B는 보여 주지 않음
+              else if (opts[1].data.duration < opts[0].data.duration) pick = 1;
+            } catch (e) { destItem.dbgAB = ' / B 실패'; }
+          }
+          if (isReroute && destItem.opts && destItem.opts[destItem.optIdx]) {
+            // 재탐색: 고른 쪽의 고속도로 선은 그대로 두고 카카오 구간만 새로 반영
+            const old = destItem.opts[destItem.optIdx];
+            const o2 = Object.assign(mkOpt(data, kakaoPath, old.ln, destItem.x, destItem.y, old.name, old.note), { avoid: old.avoid });
+            const arr = destItem.opts.slice();
+            arr[destItem.optIdx] = o2;
+            destItem.opts = arr;
+            data = o2.data; kakaoPath = o2.kp; destItem.hwNote = old.note;
+          } else {
+            destItem.opts = opts;
+            destItem.optIdx = opts.length > 1 ? -1 : 0;   // 경로가 둘이면 사용자가 고를 때까지 선택 안 함
+            data = opts[0].data; kakaoPath = opts[0].kp; destItem.x = opts[0].x; destItem.y = opts[0].y; destItem.hwNote = opts[0].note;
+          }
+        }
+        const present = async (first) => {
+          await ensureTilesForPath(kakaoPath);
+          activeRouteDest = destItem;
+          activeRouteData = data;
+
+          const hazards = analyzeRouteBottlenecks(kakaoPath);
+          renderRouteOnMap(data.path, hazards, !isReroute);
+          if (first && !isReroute) routeStartUi();
+
+          const dbgTxt = destItem.hwLeg ? ' / 고속도로' + (destItem.hwNote ? ' / ' + destItem.hwNote : '') + (destItem.dbgAB || '') + ' / ' + (destItem.dbgTg || '') + '<span class="hwWarn">' + HW_WARN.replace('\n', '<br>') + '</span>' : '';
+          const distKm = (Number(data.distance || 0) / 1000).toFixed(1);
+          const mins = Math.max(1, Math.round(Number(data.duration || 0) / 60));
+          const top = hazards[0];
+
+          if (top && (top.cls === 'danger' || top.cls === 'warn')) {
+            const sub = `${destItem.name} / ${distKm}km / 약 ${mins}분 / 주의 구간 ${hazards.length}곳${selectedVehicleKey ? '' : ' / 최대 차량 기준'}${dbgTxt}`;
+            setBanner(top.cls, top.title, sub, true);
+            if (!isReroute && canShowSummary(destItem)) showSummaryList(hazards);
+            onAlertTrigger(top.cls, top.title, `route_${top.rn}_${top.distFromStart}`);
+          } else {
+            setBanner(
+              'caution',
+              `출동경로 / ${distKm}km / 약 ${mins}분`,
+              `${destItem.name} / 경로 위 주의 구간 ${hazards.length}곳 표시됨${dbgTxt}`,
+              true
+            );
+          }
+        };
+        const clearChoice = () => {
+          (window._rcPolys || []).forEach(p => p.setMap(null));
+          window._rcPolys = [];
+          ['routeChoiceBar', 'routeWarnBar'].forEach(id => { const cb = document.getElementById(id); if (cb) cb.remove(); });
+        };
+        const btnCss = (c, fill) => 'min-width:0;border-radius:12px;padding:7px 8px;font:13px/1.3 sans-serif;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid ' + c + ';background:' + (fill ? c : '#fff') + ';color:' + (fill ? '#fff' : '#0f172a');
+        const optLabel = o => '<b>' + o.name + '</b><br>' + Math.max(1, Math.round(o.data.duration / 60)) + '분 / ' + (o.data.distance / 1000).toFixed(1) + 'km';
+        const drawOptBar = () => {
+          const old = document.getElementById('routeOptBar');
+          if (old) old.remove();
+          if (!destItem.opts || destItem.opts.length < 2 || destItem.optIdx < 0) return;
+          const j = 1 - destItem.optIdx;
+          const b = document.createElement('button');
+          b.id = 'routeOptBar';
+          b.style.cssText = 'position:fixed;left:8px;max-width:62%;top:calc(env(safe-area-inset-top,0px) + 158px);z-index:1050;' + btnCss('#1d4ed8', false);
+          b.innerHTML = optLabel(destItem.opts[j]);
+          b.onclick = async () => {
+            const o2 = destItem.opts[j];
+            data = o2.data; kakaoPath = o2.kp; destItem.x = o2.x; destItem.y = o2.y; destItem.hwNote = o2.note; destItem.optIdx = j;
+            await present(false);
+            drawOptBar();
+          };
+          document.body.appendChild(b);
+        };
+        const choose = async i => {
+          clearChoice();
+          const o = destItem.opts[i];
+          data = o.data; kakaoPath = o.kp; destItem.x = o.x; destItem.y = o.y; destItem.hwNote = o.note; destItem.optIdx = i;
+          await present(true);
+          drawOptBar();
+        };
+        const startChoice = () => {
+          clearRouteOverlay();
+          clearChoice();
+          activeRouteDest = destItem;
+          const cols = ['#1d4ed8', '#ea580c'];
+          const bounds = new kakao.maps.LatLngBounds();
+          window._rcPolys = destItem.opts.map((o, i) => {
+            const ll = o.data.path.map(p => new kakao.maps.LatLng(p.lat, p.lng));
+            ll.forEach(x => bounds.extend(x));
+            return new kakao.maps.Polyline({ map, path: ll, strokeWeight: 6, strokeColor: cols[i], strokeOpacity: 0.85 });
+          });
+          try { map.setBounds(bounds, 60, 60, 200, 60); } catch (e) {}
+          setBanner('caution', '경로를 선택하세요', `${destItem.name} / 두 경로 중 하나를 눌러 주세요`, true);
+          const bar = document.createElement('div');
+          bar.id = 'routeChoiceBar';
+          const warn = document.createElement('div');
+          warn.id = 'routeWarnBar';
+          warn.textContent = HW_WARN;
+          warn.style.cssText = 'position:fixed;left:8px;right:60px;top:calc(env(safe-area-inset-top,0px) + 158px);z-index:1050;background:#fef08a;color:#713f12;border:2px solid #eab308;border-radius:10px;padding:5px 8px;font:700 13px/1.3 sans-serif;text-align:center;white-space:pre-line;box-shadow:0 2px 6px rgba(0,0,0,.3)';
+          document.body.appendChild(warn);
+          bar.style.cssText = 'position:fixed;left:8px;right:60px;top:calc(env(safe-area-inset-top,0px) + 222px);z-index:1050;display:flex;gap:6px';
+          destItem.opts.forEach((o, i) => {
+            const bt = document.createElement('button');
+            bt.style.cssText = 'flex:1;' + btnCss(cols[i], true);
+            bt.innerHTML = optLabel(o);
+            bt.onclick = () => choose(i);
+            bar.appendChild(bt);
+          });
+          document.body.appendChild(bar);
+        };
+        if (destItem.optIdx === -1 && !isReroute) startChoice();
+        else { await present(true); drawOptBar(); }
       } catch (err) {
         console.warn('출동경로 탐색 오류:', err);
         setBanner('warn', '출동경로를 불러오지 못했습니다', '기존 지도·도로폭·용수시설 안내는 계속 이용 가능합니다', true);
@@ -2668,11 +3748,11 @@
         const msg = d <= 50
           ? '📍 근접 로드뷰 (현장 실황 우선 확인)'
           : `⚠️ 약 ${d}m 이격 촬영 (참고용)`;
-        noticeEl.textContent = alley ? `${msg} · ⚠️ 골목 인접 · 실제 여건과 다를 수 있음` : msg;
+        noticeEl.textContent = alley ? `${msg} / ⚠️ 골목 인접 / 실제 여건과 다를 수 있음` : msg;
         noticeEl.className = (d > 50 || alley) ? 'warn' : '';
       }
 
-      function openRoadviewAt(ll) {
+      function openRoadviewAt(ll, pan) {
         if (infoWin) infoWin.close();
         hideCenterPopup();
 
@@ -2709,6 +3789,7 @@
 
           rv.relayout();
           rv.setPanoId(panoId, ll);
+          if (typeof pan === 'number') setTimeout(() => { try { rv.setViewpoint({ pan: pan, tilt: 0, zoom: 0 }); } catch (e) {} }, 250);
 
           setTimeout(() => {
             if (!rv || !wrap.classList.contains('open')) return;
@@ -2837,7 +3918,7 @@
         pos(b.hhldCnt) ? '세대 ' + pos(b.hhldCnt) : '',
         pos(b.fmlyCnt) ? '가구 ' + pos(b.fmlyCnt) : '',
         pos(b.hoCnt) ? '호 ' + pos(b.hoCnt) : ''
-      ], ' · ');
+      ], ' / ');
 
       function row(parent, k, v) {
         if (!v) return;
@@ -3359,6 +4440,11 @@
     window.addEventListener('resize', placeLegend);
     if (window.ResizeObserver) new ResizeObserver(placeLegend).observe(uiBar);
 
+    document.getElementById('foldBtn').onclick = e => {
+      const f = uiBar.classList.toggle('folded');
+      e.currentTarget.textContent = f ? '⌃ 펼치기' : '⌄ 접기';
+      if (map) setTimeout(() => map.relayout(), 50);
+    };
     document.getElementById('facBtn').onclick = e => {
       facOn = !facOn;
       e.target.classList.toggle('on', facOn);
@@ -3367,7 +4453,7 @@
     };
     document.getElementById('zoomIn').onclick = () => { if (map) map.setLevel(map.getLevel() - 1, { animate: true }); };
     document.getElementById('zoomOut').onclick = () => { if (map) map.setLevel(map.getLevel() + 1, { animate: true }); };
-    document.getElementById('followBtn').onclick = () => setTrackMode(trackMode === 'follow' ? 'none' : 'follow');
+    document.getElementById('followBtn').onclick = () => { if (testOrigin) clearTestOrigin(); setTrackMode(trackMode === 'follow' ? 'none' : 'follow'); };
     document.getElementById('northBtn').onclick = () => setTrackMode(trackMode === 'north' ? 'none' : 'north');
 
     // ===== Windy 기상 지도 =====
@@ -3382,6 +4468,29 @@
       if (lastPos) { lat = lastPos[0]; lng = lastPos[1]; }
       else if (map) { const c = map.getCenter(); lat = c.getLat(); lng = c.getLng(); }
       document.getElementById('windFrame').src = windyUrl(lat, lng, document.getElementById('windOv').value);
+      loadWindWx(lat, lng);
+    }
+    async function loadWindWx(lat, lng) {
+      const el = document.getElementById('windWx');
+      const put = (a, b) => {
+        el.textContent = '';
+        const n = document.createElement('div'); n.className = 'wxNow'; n.textContent = a; el.appendChild(n);
+        if (b) { const f = document.createElement('div'); f.className = 'wxFc'; f.textContent = b; el.appendChild(f); }
+      };
+      put('기상청 실황 불러오는 중');
+      try {
+        const r = await fetch(ROUTE_API_BASE.replace(/\/route$/, '/weather') + '?lat=' + lat.toFixed(4) + '&lng=' + lng.toFixed(4));
+        const d = await r.json();
+        if (!d.ok) throw new Error('x');
+        const dirs = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
+        const dn = (v) => dirs[Math.round(Number(v) / 45) % 8];
+        const rn = (pty, rain) => (Number(pty) > 0 || (rain && rain !== '강수없음' && rain !== '0')) ? '강수 ' + rain : '강수 없음';
+        const now = '🌡 실황: 풍속 ' + d.wind + 'm/s ' + dn(d.dir) + ' / ' + d.temp + '° / ' + rn(d.pty, d.rain) + ' / 습도 ' + d.hum + '%';
+        const fc = (d.fc && d.fc.length) ? '🕒 예보: ' + d.fc.map((f) => f.t.slice(0, 2) + '시 ' + f.wind + 'm/s ' + dn(f.dir) + ' ' + f.temp + '° ' + rn(f.pty, f.rain)).join(' / ') : '';
+        put(now, fc);
+      } catch (e) {
+        put('기상청 실황을 불러오지 못했습니다');
+      }
     }
     document.getElementById('windBtn').onclick = () => {
       loadWindy();
@@ -3393,14 +4502,15 @@
     };
     document.getElementById('windOv').onchange = loadWindy;
 
-    let satOn = false;
-    document.getElementById('satBtn').onclick = e => {
+    function setSat(on) {
       if (!map) return;
-      satOn = !satOn;
+      satOn = on;
       map.setMapTypeId(satOn ? kakao.maps.MapTypeId.HYBRID : kakao.maps.MapTypeId.ROADMAP);
-      e.target.classList.toggle('on', satOn);
-      e.target.textContent = satOn ? '🗺 일반 지도' : '🛰️ 위성지도';
-    };
+      const sb = document.getElementById('satBtn');
+      sb.classList.toggle('on', satOn);
+      sb.textContent = satOn ? '🗺 일반 지도' : '🛰️ 위성지도';
+    }
+    document.getElementById('satBtn').onclick = () => setSat(!satOn);
 
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
   </script>

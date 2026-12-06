@@ -1,6 +1,6 @@
 {
-  "name": "차량길잡이",
-  "short_name": "차량길잡이",
+  "name": "출동길라잡이",
+  "short_name": "출동길라잡이",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
