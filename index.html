@@ -175,7 +175,7 @@
     #windWx { flex-shrink: 0; padding: 10px 12px 14px; background: #0f172a; border-bottom: 2px solid #475569; }
     #windWx div { padding: 7px 10px; border-radius: 8px; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.6; display: flex; gap: 6px; }
     #windWx .wxL { flex-shrink: 0; white-space: nowrap; }
-    #windWx .wxT { flex: 1; min-width: 0; }
+    #windWx .wxT { flex: 1; min-width: 0; white-space: pre-line; }
     #windWx div + div { margin-top: 10px; }
     #windWx .wxNow { background: #166534; }
     #windWx .wxFc { background: #1e3a8a; }
@@ -4560,7 +4560,7 @@
         const nz = (v) => String(v).replace(/\./g, '\u200B.\u200B');   // 폰 브라우저가 1.8 같은 숫자를 날짜로 인식해 색이 바뀌는 것 방지
         const rn = (pty, rain) => (Number(pty) > 0 || (rain && rain !== '강수없음' && rain !== '0')) ? '강수 ' + rain : '강수 없음';
         const now = '풍속 ' + nz(d.wind) + 'm/s ' + dn(d.dir) + ' / ' + nz(d.temp) + '° / ' + rn(d.pty, d.rain) + ' / 습도 ' + d.hum + '%';
-        const fc = (d.fc && d.fc.length) ? d.fc.map((f) => f.t.slice(0, 2) + '시 ' + nz(f.wind) + 'm/s ' + dn(f.dir) + ' ' + nz(f.temp) + '° ' + rn(f.pty, f.rain)).join(' / ') : '';
+        const fc = (d.fc && d.fc.length) ? d.fc.map((f) => f.t.slice(0, 2) + '시 ' + nz(f.wind) + 'm/s ' + dn(f.dir) + ' ' + nz(f.temp) + '° ' + rn(f.pty, f.rain)).join('\n') : '';
         put('', now, fc);
       } catch (e) {
         put('기상청 실황을 불러오지 못했습니다');
