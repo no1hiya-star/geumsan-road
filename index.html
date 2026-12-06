@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <title>출동길라잡이</title>
+  <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#0f172a" />
@@ -171,8 +172,10 @@
     #windy .top span { flex: 1; font-weight: 700; }
     #windy select, #windy button { font-size: 15px; padding: 8px 12px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; }
     #windy iframe { flex: 1; border: 0; width: 100%; }
-    #windWx { flex-shrink: 0; padding: 10px 12px 12px; background: #0f172a; }
-    #windWx div { padding: 7px 10px; border-radius: 8px; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.6; }
+    #windWx { flex-shrink: 0; padding: 10px 12px 14px; background: #0f172a; border-bottom: 2px solid #475569; }
+    #windWx div { padding: 7px 10px; border-radius: 8px; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.6; display: flex; gap: 6px; }
+    #windWx .wxL { flex-shrink: 0; white-space: nowrap; }
+    #windWx .wxT { flex: 1; min-width: 0; }
     #windWx div + div { margin-top: 10px; }
     #windWx .wxNow { background: #166534; }
     #windWx .wxFc { background: #1e3a8a; }
@@ -916,7 +919,12 @@
     }
 
     function updateWindyPosition() {
-      const bannerHeight = banner.getBoundingClientRect().height;
+      // 윈디 창이 열려 있으면 평소 안내 배너는 숨김 (경고 / 위험이면 그대로 보임)
+      const wo = document.getElementById('windy');
+      const wOpen = !!wo && wo.style.display === 'flex';
+      const urgent = banner.classList.contains('warn') || banner.classList.contains('danger');
+      banner.style.display = (wOpen && !urgent) ? 'none' : '';
+      const bannerHeight = banner.style.display === 'none' ? 0 : banner.getBoundingClientRect().height;
       document.documentElement.style.setProperty('--banner-height', bannerHeight + 'px');
     }
     window.addEventListener('resize', updateWindyPosition);
@@ -4469,7 +4477,7 @@
       return 'https://embed.windy.com/embed2.html?lat=' + lat.toFixed(4) + '&lon=' + lng.toFixed(4) +
         '&zoom=10&level=surface&overlay=' + ov + '&menu=&message=&marker=true&calendar=now&pressure=&type=map' +
         '&location=coordinates&detail=&detailLat=' + lat.toFixed(4) + '&detailLon=' + lng.toFixed(4) +
-        '&metricWind=default&metricTemp=default&radarRange=-1';
+        '&metricWind=m%2Fs&metricTemp=default&radarRange=-1';
     }
     function loadWindy() {
       let lat = 36.107, lng = 127.488;
@@ -4480,10 +4488,17 @@
     }
     async function loadWindWx(lat, lng) {
       const el = document.getElementById('windWx');
-      const put = (a, b) => {
+      const row = (cls, label, text) => {
+        const d = document.createElement('div'); d.className = cls;
+        if (label) { const l = document.createElement('span'); l.className = 'wxL'; l.textContent = label; d.appendChild(l); }
+        const t = document.createElement('span'); t.className = 'wxT'; t.textContent = text; d.appendChild(t);
+        el.appendChild(d);
+      };
+      const put = (msg, now, fc) => {
         el.textContent = '';
-        const n = document.createElement('div'); n.className = 'wxNow'; n.textContent = a; el.appendChild(n);
-        if (b) { const f = document.createElement('div'); f.className = 'wxFc'; f.textContent = b; el.appendChild(f); }
+        if (msg) { row('wxNow', '', msg); return; }
+        row('wxNow', '🌡 실황:', now);
+        if (fc) row('wxFc', '🕒 예보:', fc);
       };
       put('기상청 실황 불러오는 중');
       try {
@@ -4492,10 +4507,11 @@
         if (!d.ok) throw new Error('x');
         const dirs = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
         const dn = (v) => dirs[Math.round(Number(v) / 45) % 8];
+        const nz = (v) => String(v).replace(/\./g, '\u200B.\u200B');   // 폰 브라우저가 1.8 같은 숫자를 날짜로 인식해 색이 바뀌는 것 방지
         const rn = (pty, rain) => (Number(pty) > 0 || (rain && rain !== '강수없음' && rain !== '0')) ? '강수 ' + rain : '강수 없음';
-        const now = '🌡 실황: 풍속 ' + d.wind + 'm/s ' + dn(d.dir) + ' / ' + d.temp + '° / ' + rn(d.pty, d.rain) + ' / 습도 ' + d.hum + '%';
-        const fc = (d.fc && d.fc.length) ? '🕒 예보: ' + d.fc.map((f) => f.t.slice(0, 2) + '시 ' + f.wind + 'm/s ' + dn(f.dir) + ' ' + f.temp + '° ' + rn(f.pty, f.rain)).join(' / ') : '';
-        put(now, fc);
+        const now = '풍속 ' + nz(d.wind) + 'm/s ' + dn(d.dir) + ' / ' + nz(d.temp) + '° / ' + rn(d.pty, d.rain) + ' / 습도 ' + d.hum + '%';
+        const fc = (d.fc && d.fc.length) ? d.fc.map((f) => f.t.slice(0, 2) + '시 ' + nz(f.wind) + 'm/s ' + dn(f.dir) + ' ' + nz(f.temp) + '° ' + rn(f.pty, f.rain)).join(' / ') : '';
+        put('', now, fc);
       } catch (e) {
         put('기상청 실황을 불러오지 못했습니다');
       }
@@ -4503,9 +4519,11 @@
     document.getElementById('windBtn').onclick = () => {
       loadWindy();
       document.getElementById('windy').style.display = 'flex';
+      updateWindyPosition();
     };
     document.getElementById('windClose').onclick = () => {
       document.getElementById('windy').style.display = 'none';
+      updateWindyPosition();
       document.getElementById('windFrame').src = 'about:blank';
     };
     document.getElementById('windOv').onchange = loadWindy;
