@@ -2433,7 +2433,18 @@
             const gB = await hwTgFind(ia, hwGate(hw, ia));
             altB = { x: gB.x, y: gB.y, link: ia.link, nameA: ic.n + ' 진입', name: ia.n + ' 진입' };
           }
-          if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, altB, hwLeg: { hw, shelter, k1: ic.link ? ic.link.jct : ic.km, k2: kk0.km, pts, pre: ic.link ? ic.link.pre : null }, alts: g.nm ? [g0] : [], dbgTg: (g.nm || '영업소좌표') + ' ' + g.x.toFixed(5) + ',' + g.y.toFixed(5) });
+          // TG 뒤 램프 구간: TG에서 진행 방향 본선(고른 차로) 위 점까지 카카오 경로를 받아 램프를 그대로 따라가게 함 (실패하면 직선 연결)
+          let ramp = null;
+          if (kk0 && !ic.link && !rg) {
+            const sp = Math.abs(kk0.km - ic.km) - 0.2;
+            if (sp >= 0.4) {
+              const st = Math.min(1.5, sp);
+              const P = hwViaPoint(data, hw, lane, ic, kk0.km, st);
+              const kp = hwKmAt(hw, P.y, P.x);
+              if (kp && kp.dist < 30) ramp = { x: P.x, y: P.y, km: kp.km, st };
+            }
+          }
+          if (kk0) runRouteGuidance({ name: it.name, x: g.x, y: g.y, altB, hwLeg: { hw, shelter, k1: ic.link ? ic.link.jct : ic.km, k2: kk0.km, pts, pre: ic.link ? ic.link.pre : null, ramp }, alts: g.nm ? [g0] : [], dbgTg: (g.nm || '영업소좌표') + ' ' + g.x.toFixed(5) + ',' + g.y.toFixed(5) });
           else runRouteGuidance({ name: it.name, x: Number(it.x), y: Number(it.y) });
         };
         el.appendChild(b);
@@ -3709,6 +3720,24 @@
           if (!destItem.hwLeg.pre && kt && (destItem.hwLeg.k2 > destItem.hwLeg.k1 ? kt.km < destItem.hwLeg.k2 : kt.km > destItem.hwLeg.k2)) kS = kt.km;
           const pre = [].concat(destItem.hwLeg.pre || []).reduce((acc, p) => acc.concat(hwLine(p.hw, p.k1, p.k2)), []);
           let ln = pre.concat(hwLine(destItem.hwLeg.hw, kS, destItem.hwLeg.k2));
+          // TG 뒤 램프: TG에서 본선 위 점까지 카카오 경로 (TG에서 시작 / 점에서 끝 / 길이가 맞을 때만, 아니면 직선 연결)
+          if (!isReroute && !destItem.hwLeg.pre && destItem.hwLeg.ramp) {
+            try {
+              const R = destItem.hwLeg.ramp;
+              const cs = Math.cos(Number(destItem.y) * Math.PI / 180);
+              const dd = (a, x, y) => Math.hypot((a.lng - x) * 111320 * cs, (a.lat - y) * 110540);
+              const rq = new URLSearchParams({ origin: `${destItem.x},${destItem.y}`, destination: `${R.x},${R.y}`, priority: 'TIME' });
+              const rr = await fetch(`${ROUTE_API_BASE}?${rq.toString()}`);
+              const d3 = await rr.json();
+              if (rr.ok && d3 && d3.ok !== false && Array.isArray(d3.path) && d3.path.length > 2) {
+                const e3 = d3.path[d3.path.length - 1];
+                if (dd(d3.path[0], destItem.x, destItem.y) <= 60 && dd(e3, R.x, R.y) <= 60 && Number(d3.distance) <= R.st * 1000 + 1000) {
+                  ln = d3.path.concat(hwLine(destItem.hwLeg.hw, R.km, destItem.hwLeg.k2));
+                  destItem.dbgTg = '램프출구 / ' + (destItem.dbgTg || '');
+                }
+              }
+            } catch (e) { /* 실패하면 직선 연결 */ }
+          }
           const lenOf = l => {
             let s = 0;
             for (let i = 1; i < l.length; i++) {
