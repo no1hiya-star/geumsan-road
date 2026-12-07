@@ -2435,7 +2435,7 @@
           }
           // TG 뒤 램프 구간: TG에서 진행 방향 본선(고른 차로) 위 점까지 카카오 경로를 받아 램프를 그대로 따라가게 함 (실패하면 직선 연결)
           let ramp = null;
-          if (kk0 && !ic.link && !rg) {
+          if (false && kk0 && !ic.link && !rg) {   // 카카오가 본선 점을 반대로 돌아 들어가서 사용 안 함
             const sp = Math.abs(kk0.km - ic.km) - 0.2;
             if (sp >= 0.4) {
               const st = Math.min(1.5, sp);
@@ -3764,7 +3764,7 @@
                 destItem.dbgTg = '램프출구 ' + tag + '/ ' + (destItem.dbgTg || '');
               } else destItem.dbgTg = '램프출구거절 ' + r.msg + ' / ' + (destItem.dbgTg || '');
             } catch (e) { destItem.dbgTg = '램프출구 오류 / ' + (destItem.dbgTg || ''); }
-          } else if (!isReroute && !destItem.hwLeg.pre) destItem.dbgTg = '램프점없음 / ' + (destItem.dbgTg || '');
+          }
           const lenOf = l => {
             let s = 0;
             for (let i = 1; i < l.length; i++) {
