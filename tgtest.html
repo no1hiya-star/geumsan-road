@@ -21,6 +21,7 @@ function plen(p){let s=0;for(let i=1;i<p.length;i++)s+=dist(p[i].lng,p[i].lat,p[
 function nearest(x,y){let b=null;for(const c of CENTERS){const d=dist(c.x,c.y,x,y);if(!b||d<b.d)b={c,d};}return b.c;}
 function segD(px,py,ax,ay,bx,by){const kx=111320*Math.cos(py*Math.PI/180),ky=110540;const X=(px-ax)*kx,Y=(py-ay)*ky,dx=(bx-ax)*kx,dy=(by-ay)*ky;const l=dx*dx+dy*dy;let t=l?(X*dx+Y*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(X-t*dx,Y-t*dy);}
 function onHw(path){
+<<<<<<< HEAD
  const R={near:0,hw:''};if(!KM){R.near=99999;return R;}
  let acc=0,last=0;const cnt={};
  for(let i=path.length-1;i>0;i--){acc+=dist(path[i].lng,path[i].lat,path[i-1].lng,path[i-1].lat);if(acc<1500){last=acc;continue;}if(i%3)continue;
@@ -31,6 +32,16 @@ function onHw(path){
   if(on){R.near+=step;cnt[on]=(cnt[on]||0)+step;}}
  let m=0;for(const k in cnt)if(cnt[k]>m){m=cnt[k];R.hw=k;}
  R.near=Math.round(R.near);return R;}
+=======
+ if(!KM)return true;let acc=0,last=0,near=0;
+ for(let i=path.length-1;i>0;i--){acc+=dist(path[i].lng,path[i].lat,path[i-1].lng,path[i-1].lat);if(acc<1500){last=acc;continue;}if(i%3)continue;
+  const step=acc-last;last=acc;let on=false;
+  for(const k in NAMES){const f=KM.r[NAMES[k]];if(!f)continue;
+   for(let j=0;j+5<f.length;j+=3){if(Math.abs(f[j+1]-path[i].lat)>0.002)continue;if(segD(path[i].lng,path[i].lat,f[j+2],f[j+1],f[j+5],f[j+4])<=35){on=true;break;}}
+   if(on)break;}
+  if(on){near+=step;if(near>=500)return true;}}
+ return false;}
+>>>>>>> 9e944fa74c6c8bcd526ea0737c83d01a18e83ef3
 async function route(o,d,avoid){try{const p=new URLSearchParams({origin:o.x+','+o.y,destination:d.x+','+d.y,priority:'TIME'});if(avoid)p.set('avoid',avoid);const r=await fetch(ROUTE+'?'+p);const j=await r.json();if(!j||!Array.isArray(j.path)||!j.path.length)return null;return {path:j.path,len:Number(j.distance)||plen(j.path)};}catch(e){return null;}}
 function gap(path,d){const q=path[path.length-1];return dist(q.lng,q.lat,d.x,d.y);}
 function tail(path){let acc=0,j=path.length-1;for(;j>0&&acc<1500;j--)acc+=dist(path[j].lng,path[j].lat,path[j-1].lng,path[j-1].lat);const st=dist(path[j].lng,path[j].lat,path[path.length-1].lng,path[path.length-1].lat);return acc/Math.max(st,50);}
