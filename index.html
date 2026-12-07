@@ -3670,7 +3670,9 @@
             for (const a of destItem.alts) {
               try {
                 const d2 = await fetchRoute(false, a, destItem.avoidA);
-                if (Number(d2.distance) < Number(data.distance)) { data = d2; destItem.x = a.x; destItem.y = a.y; destItem.dbgTg = (destItem.dbgTg || '') + ' / 영업소좌표'; }
+                const q0 = data.path[data.path.length - 1];
+                const gap0 = Math.hypot((q0.lng - destItem.x) * 111320 * Math.cos(destItem.y * Math.PI / 180), (q0.lat - destItem.y) * 110540);
+                if (gap0 > 700 && Number(d2.distance) < Number(data.distance)) { data = d2; destItem.x = a.x; destItem.y = a.y; destItem.dbgTg = (destItem.dbgTg || '') + ' / 영업소좌표'; }
               } catch (e) { /* 후보 실패는 무시 */ }
             }
           }
