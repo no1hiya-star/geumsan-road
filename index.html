@@ -2443,7 +2443,17 @@
             if (cand.length) {
               const ia = cand.reduce((m, i) => (fwd2 ? i.km < m.km : i.km > m.km) ? i : m);
               const gB = await hwTgFind(ia, hwGate(hw, ia));
-              altB = { x: gB.x, y: gB.y, k1: ia.km, mid: ic.km, nameA: ic.n + ' 진입', name: ia.n + ' 진입 / ' + ic.n + ' 회차' };
+              let osrB = null;
+              {
+                const L2b = lane === '상' ? '하' : '상';
+                const spB = Math.abs(ia.km - ic.km) - 0.2;
+                if (spB >= 0.4) {
+                  const PB = hwViaPoint(data, hw, L2b, ia, ic.km, Math.min(1.5, spB));
+                  const kpb = hwKmAt(hw, PB.y, PB.x);
+                  if (kpb && kpb.dist < 30) osrB = { x: PB.x, y: PB.y, km: kpb.km };
+                }
+              }
+              altB = { x: gB.x, y: gB.y, k1: ia.km, mid: ic.km, nameA: ic.n + ' 진입', name: ia.n + ' 진입 / ' + ic.n + ' 회차', osr: osrB };
             }
           }
           if (kk0 && rg && rg.alt) {   // 진입 IC가 둘인 구간: 두 IC를 두 후보로 (출발 위치에서 가까운 TG가 먼저)
@@ -3825,44 +3835,69 @@
               }
             } catch (e) { /* 실패하면 직선 연결 */ }
           }
-          // OSRM 램프: 접근 경로 끝 가까운 지점 -> 진입 TG -> 본선 점. 램프를 탔는지(U턴/우회 없음, TG 통과, 좌표 일치) 확인되면 그 선으로 교체, 아니면 기존 방식 (출발 지점과 경유 방식을 바꿔 최대 3번 시도)
+          // OSRM 램프: 접근 경로 끝 가까운 지점 -> TG -> 본선 점. 램프를 탔는지(U턴/우회 없음, TG 통과, 좌표 일치) 확인되면 그 선을 돌려줌 (출발 지점과 경유 방식을 바꿔 최대 3번 시도)
+          const osrmTry = async (p, tx, ty, O) => {
+            const cs = Math.cos(Number(ty) * Math.PI / 180);
+            const f6 = v => Number(v).toFixed(6);
+            const dTg = q => Math.hypot((q.lng - tx) * 111320 * cs, (q.lat - ty) * 110540);
+            const msgs = [];
+            for (const [back, useVia] of [[150, true], [150, false], [450, false]]) {
+              let acc = 0, i = p.length - 1;
+              for (; i > 0; i--) {
+                acc += Math.hypot((p[i].lng - p[i - 1].lng) * 111320 * cs, (p[i].lat - p[i - 1].lat) * 110540);
+                if (acc >= back) break;
+              }
+              const co = `${f6(p[i].lng)},${f6(p[i].lat)};` + (useVia ? `${f6(tx)},${f6(ty)};` : '') + `${f6(O.x)},${f6(O.y)}`;
+              const ctl = new AbortController();
+              const tm = setTimeout(() => ctl.abort(), 7000);
+              let j = null;
+              try { const rr = await fetch(`${OSRM_BASE}/route/v1/driving/${co}?overview=full&geometries=geojson&steps=false`, { signal: ctl.signal }); j = await rr.json(); } catch (e) { j = null; }
+              clearTimeout(tm);
+              const rt = j && j.code === 'Ok' && j.routes && j.routes[0];
+              if (!rt) { msgs.push('응답없음'); continue; }
+              const cc = rt.geometry.coordinates.map(q => ({ lat: q[1], lng: q[0] }));
+              const sn = Math.round(Math.max(...j.waypoints.map(w => w.distance)));
+              const tot = Math.round(rt.distance), gTg = Math.round(Math.min(...cc.map(dTg)));
+              msgs.push(back + (useVia ? '경유' : '직행') + ' ' + tot + '/' + sn + '/' + gTg);
+              if (tot <= acc + 4800 && sn <= 60 && gTg <= 60) {
+                // 카카오 선이 OSRM 선이 지나는 도로에 처음 닿는 지점(25m 이내, 최대 1.5km 앞)에서 카카오 선을 끊고, OSRM 선도 그 지점부터 쓰게 해서 두 선이 겹치지 않게 함
+                const kx = 111320 * cs, ky = 110540;
+                const dLine = (pt) => {
+                  let bd = 1e9, bm = 0;
+                  for (let m = 0; m + 1 < cc.length; m++) {
+                    const ax = (cc[m].lng - pt.lng) * kx, ay = (cc[m].lat - pt.lat) * ky, bx = (cc[m + 1].lng - pt.lng) * kx, by = (cc[m + 1].lat - pt.lat) * ky;
+                    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+                    const t = l2 > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+                    const d = Math.hypot(ax + t * dx, ay + t * dy);
+                    if (d < bd) { bd = d; bm = t > 0.5 ? m + 1 : m; }
+                  }
+                  return { d: bd, m: bm };
+                };
+                let kcut = i, mcut = 0, run = 0;
+                for (let k = i; k >= 0; k--) {
+                  if (k < i) run += Math.hypot((p[k + 1].lng - p[k].lng) * kx, (p[k + 1].lat - p[k].lat) * ky);
+                  if (run > 1500) break;
+                  const r2 = dLine(p[k]);
+                  if (r2.d <= 25) { kcut = k; mcut = r2.m; }
+                }
+                let rem = 0;
+                for (let k = kcut + 1; k < p.length; k++) rem += Math.hypot((p[k].lng - p[k - 1].lng) * kx, (p[k].lat - p[k - 1].lat) * ky);
+                const cc2 = cc.slice(Math.min(mcut, cc.length - 2));
+                return { cc: cc2, i: kcut + 1, acc: rem, tag: back + (useVia ? '경유' : '직행') };
+              }
+            }
+            return { msg: msgs.join(' ; ') };
+          };
           if (!isReroute && !destItem.hwLeg.pre && destItem.hwLeg.osr && kakaoPath.length > 2 && !String(destItem.dbgTg || '').startsWith('램프선')) {
             try {
-              const O = destItem.hwLeg.osr, hw4 = destItem.hwLeg.hw, k2o = destItem.hwLeg.k2, p = kakaoPath;
-              const cs = Math.cos(Number(destItem.y) * Math.PI / 180);
-              const f6 = v => Number(v).toFixed(6);
-              const dTg = q => Math.hypot((q.lng - destItem.x) * 111320 * cs, (q.lat - destItem.y) * 110540);
-              const tries = [[150, true], [150, false], [450, false]];
-              const msgs = [];
-              let done = false;
-              for (const [back, useVia] of tries) {
-                let acc = 0, i = p.length - 1;
-                for (; i > 0; i--) {
-                  acc += Math.hypot((p[i].lng - p[i - 1].lng) * 111320 * cs, (p[i].lat - p[i - 1].lat) * 110540);
-                  if (acc >= back) break;
-                }
-                const co = `${f6(p[i].lng)},${f6(p[i].lat)};` + (useVia ? `${f6(destItem.x)},${f6(destItem.y)};` : '') + `${f6(O.x)},${f6(O.y)}`;
-                const ctl = new AbortController();
-                const tm = setTimeout(() => ctl.abort(), 7000);
-                let j = null;
-                try { const rr = await fetch(`${OSRM_BASE}/route/v1/driving/${co}?overview=full&geometries=geojson&steps=false`, { signal: ctl.signal }); j = await rr.json(); } catch (e) { j = null; }
-                clearTimeout(tm);
-                const rt = j && j.code === 'Ok' && j.routes && j.routes[0];
-                if (!rt) { msgs.push('응답없음'); continue; }
-                const cc = rt.geometry.coordinates.map(q => ({ lat: q[1], lng: q[0] }));
-                const sn = Math.round(Math.max(...j.waypoints.map(w => w.distance)));
-                const tot = Math.round(rt.distance), gTg = Math.round(Math.min(...cc.map(dTg)));
-                const ok = tot <= acc + 4800 && sn <= 60 && gTg <= 60;
-                msgs.push(back + (useVia ? '경유' : '직행') + ' ' + tot + '/' + sn + '/' + gTg);
-                if (!ok) continue;
-                ln = cc.concat(hwLine(hw4, O.km, k2o));
-                kakaoPath = p.slice(0, i);
-                data = Object.assign({}, data, { distance: Number(data.distance || 0) - acc, duration: Number(data.duration || 0) - acc / 8.3 });
-                destItem.dbgTg = 'OSRM램프 ' + back + (useVia ? '경유' : '직행') + ' / ' + (destItem.dbgTg || '');
-                done = true;
-                break;
-              }
-              if (!done) destItem.dbgTg = 'OSRM거절 ' + msgs.join(' ; ') + ' / ' + (destItem.dbgTg || '');
+              const O = destItem.hwLeg.osr, p = kakaoPath;
+              const r = await osrmTry(p, destItem.x, destItem.y, O);
+              if (r.cc) {
+                ln = r.cc.concat(hwLine(destItem.hwLeg.hw, O.km, destItem.hwLeg.k2));
+                kakaoPath = p.slice(0, r.i);
+                data = Object.assign({}, data, { distance: Number(data.distance || 0) - r.acc, duration: Number(data.duration || 0) - r.acc / 8.3 });
+                destItem.dbgTg = 'OSRM램프 ' + r.tag + ' / ' + (destItem.dbgTg || '');
+              } else destItem.dbgTg = 'OSRM거절 ' + r.msg + ' / ' + (destItem.dbgTg || '');
             } catch (e) { destItem.dbgTg = 'OSRM실패 / ' + (destItem.dbgTg || ''); }
           }
           const lenOf = l => {
@@ -3885,12 +3920,24 @@
           if (!isReroute && destItem.altB) {
             try {
               const B = destItem.altB;
-              const dB = await rampFix(await fetchRoute(false, B, 'motorway'), B.x, B.y);
-              const lnB = B.link
+              let dB = await rampFix(await fetchRoute(false, B, 'motorway'), B.x, B.y);
+              let lnB = B.link
                 ? [].concat(B.link.pre || []).reduce((acc, p) => acc.concat(hwLine(p.hw, p.k1, p.k2)), []).concat(hwLine(destItem.hwLeg.hw, B.link.jct, destItem.hwLeg.k2))
                 : hwLine(destItem.hwLeg.hw, B.k1, B.mid).concat(hwLine(destItem.hwLeg.hw, B.mid, destItem.hwLeg.k2));
-              opts.push(Object.assign(mkOpt(dB, dB.path, lnB, B.x, B.y, B.name, B.name), { avoid: 'motorway' }));
-              destItem.dbgAB = ' / A ' + Math.round(opts[0].data.duration / 60) + '분 B ' + Math.round(opts[1].data.duration / 60) + '분';
+              let kpB = dB.path;
+              if (B.osr && dB.path.length > 2) {
+                try {
+                  const rB = await osrmTry(dB.path, B.x, B.y, B.osr);
+                  if (rB.cc) {
+                    lnB = rB.cc.concat(hwLine(destItem.hwLeg.hw, B.osr.km, B.mid)).concat(hwLine(destItem.hwLeg.hw, B.mid, destItem.hwLeg.k2));
+                    kpB = dB.path.slice(0, rB.i);
+                    dB = Object.assign({}, dB, { distance: Number(dB.distance || 0) - rB.acc, duration: Number(dB.duration || 0) - rB.acc / 8.3 });
+                    destItem.dbgAB += ' / B OSRM램프 ' + rB.tag;
+                  } else destItem.dbgAB += ' / B OSRM거절 ' + rB.msg;
+                } catch (e) { destItem.dbgAB += ' / B OSRM실패'; }
+              }
+              opts.push(Object.assign(mkOpt(dB, kpB, lnB, B.x, B.y, B.name, B.name), { avoid: 'motorway' }));
+              destItem.dbgAB += ' / A ' + Math.round(opts[0].data.duration / 60) + '분 B ' + Math.round(opts[1].data.duration / 60) + '분';
               if (opts[1].data.duration > opts[0].data.duration * 2) opts.pop();   // B가 A보다 2배 이상 걸리면 B는 보여 주지 않음
               else if (Number(dB.duration) < Number(data.duration)) pick = 1;   // 출발 위치에서 톨게이트까지 더 가까운 쪽을 자동 선택
             } catch (e) { destItem.dbgAB = ' / B 실패'; }
