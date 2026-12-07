@@ -2326,15 +2326,18 @@
       }
       return n >= 3;
     }
-    // 경로가 (끝에서 1.5km 앞까지) 어느 고속도로 본선이든 35m 안을 지나는지 (이정 파일이 아직 없으면 지난 것으로 봄)
+    // 경로가 (끝에서 1.5km 앞까지) 어느 고속도로 본선 35m 안을 합쳐서 500m 이상 따라가는지 (다리 아래 / 위를 가로지르는 것은 제외, 이정 파일이 아직 없으면 탄 것으로 봄)
     function pathOnAnyHw(path) {
       if (!hwKmData) return true;
-      let acc = 0;
+      let acc = 0, last = 0, near = 0;
       for (let i = path.length - 1; i > 0; i--) {
         const kx = 111320 * Math.cos(path[i].lat * Math.PI / 180);
         acc += Math.hypot((path[i].lng - path[i - 1].lng) * kx, (path[i].lat - path[i - 1].lat) * 110540);
-        if (acc < 1500 || i % 3) continue;
-        for (const hw in HW_KM_NAME) { const kk = hwKmAt(hw, path[i].lat, path[i].lng); if (kk && kk.dist <= 35) return true; }
+        if (acc < 1500) { last = acc; continue; }
+        if (i % 3) continue;
+        const step = acc - last; last = acc;
+        for (const hw in HW_KM_NAME) { const kk = hwKmAt(hw, path[i].lat, path[i].lng); if (kk && kk.dist <= 35) { near += step; break; } }
+        if (near >= 500) return true;
       }
       return false;
     }

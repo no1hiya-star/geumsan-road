@@ -5,7 +5,7 @@ button{font:inherit;padding:10px 14px;border:1px solid #888;border-radius:8px;ba
 #st{margin:8px 0;color:#444}table{border-collapse:collapse;width:100%;font-size:13px}
 td,th{border-bottom:1px solid #ddd;padding:5px 4px;text-align:left;vertical-align:top}
 .bad{background:#ffe3e3}.warn{background:#fff3cd}.small{color:#666;font-size:12px}</style></head><body>
-<h3>TG 경로 점검</h3>
+<h3>TG 경로 점검 v3</h3>
 <div class="small">IC 52곳의 TG 좌표로, 가장 가까운 119센터에서 앱과 같은 규칙(고속도로 피하기 경로 / 옵션 없는 경로 선택)으로 경로를 구해 TG에 닿는지, 끝이 도는지 점검합니다. 앱과 같은 주소(geumsan-road 폴더)에 올려서 열어야 합니다.</div>
 <div><button id="go">점검 시작</button><button id="cp">이상한 곳만 복사</button></div>
 <div id="st">대기 중</div>
@@ -21,11 +21,16 @@ function plen(p){let s=0;for(let i=1;i<p.length;i++)s+=dist(p[i].lng,p[i].lat,p[
 function nearest(x,y){let b=null;for(const c of CENTERS){const d=dist(c.x,c.y,x,y);if(!b||d<b.d)b={c,d};}return b.c;}
 function segD(px,py,ax,ay,bx,by){const kx=111320*Math.cos(py*Math.PI/180),ky=110540;const X=(px-ax)*kx,Y=(py-ay)*ky,dx=(bx-ax)*kx,dy=(by-ay)*ky;const l=dx*dx+dy*dy;let t=l?(X*dx+Y*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(X-t*dx,Y-t*dy);}
 function onHw(path){
- if(!KM)return true;let acc=0;
- for(let i=path.length-1;i>0;i--){acc+=dist(path[i].lng,path[i].lat,path[i-1].lng,path[i-1].lat);if(acc<1500||i%3)continue;
+ const R={near:0,hw:''};if(!KM){R.near=99999;return R;}
+ let acc=0,last=0;const cnt={};
+ for(let i=path.length-1;i>0;i--){acc+=dist(path[i].lng,path[i].lat,path[i-1].lng,path[i-1].lat);if(acc<1500){last=acc;continue;}if(i%3)continue;
+  const step=acc-last;last=acc;let on=null;
   for(const k in NAMES){const f=KM.r[NAMES[k]];if(!f)continue;
-   for(let j=0;j+5<f.length;j+=3){if(Math.abs(f[j+1]-path[i].lat)>0.002)continue;if(segD(path[i].lng,path[i].lat,f[j+2],f[j+1],f[j+5],f[j+4])<=35)return true;}}}
- return false;}
+   for(let j=0;j+5<f.length;j+=3){if(Math.abs(f[j+1]-path[i].lat)>0.002)continue;if(segD(path[i].lng,path[i].lat,f[j+2],f[j+1],f[j+5],f[j+4])<=35){on=k;break;}}
+   if(on)break;}
+  if(on){R.near+=step;cnt[on]=(cnt[on]||0)+step;}}
+ let m=0;for(const k in cnt)if(cnt[k]>m){m=cnt[k];R.hw=k;}
+ R.near=Math.round(R.near);return R;}
 async function route(o,d,avoid){try{const p=new URLSearchParams({origin:o.x+','+o.y,destination:d.x+','+d.y,priority:'TIME'});if(avoid)p.set('avoid',avoid);const r=await fetch(ROUTE+'?'+p);const j=await r.json();if(!j||!Array.isArray(j.path)||!j.path.length)return null;return {path:j.path,len:Number(j.distance)||plen(j.path)};}catch(e){return null;}}
 function gap(path,d){const q=path[path.length-1];return dist(q.lng,q.lat,d.x,d.y);}
 function tail(path){let acc=0,j=path.length-1;for(;j>0&&acc<1500;j--)acc+=dist(path[j].lng,path[j].lat,path[j-1].lng,path[j-1].lat);const st=dist(path[j].lng,path[j].lat,path[path.length-1].lng,path[path.length-1].lat);return acc/Math.max(st,50);}
@@ -35,20 +40,20 @@ async function run(){
  try{KM=await (await fetch('./highway_km.json')).json();}catch(e){document.getElementById('st').textContent='highway_km.json을 못 불러옴 (앱 폴더에서 열어야 함)';return;}
  for(let i=0;i<ICS.length;i++){const ic=ICS[i];document.getElementById('st').textContent=(i+1)+' / '+ICS.length+'  '+ic.hw+' '+ic.n;
   const ct=nearest(ic.x,ic.y);
-  const A=await route(ct,ic,'motorway');const N=await route(ct,ic,null);
+  const A=await route(ct,ic,'motorway');const N=await route(ct,ic,null);const onHwN=N?onHw(N.path):{near:0,hw:''};
   let use=A,tag='피하기',cls='',note='정상';
   if(!A&&!N){cls='bad';note='경로 실패';use=null;tag='-';}
   else if(!A){use=N;tag='옵션없음(피하기 실패)';}
   else if(N){const gA=gap(A.path,ic),gN=gap(N.path,ic);
-   if((N.len<A.len-300||(gA>60&&gN<40))&&!onHw(N.path)){use=N;tag='옵션없음';}}
+   if((N.len<A.len-300||(gA>60&&gN<40))&&onHwN.near<500){use=N;tag='옵션없음';}}
   let g=null,tl=null;
-  const gA=A?Math.round(gap(A.path,ic)):null,gN=N?Math.round(gap(N.path,ic)):null,hwN=N?onHw(N.path):null;
+  const gA=A?Math.round(gap(A.path,ic)):null,gN=N?Math.round(gap(N.path,ic)):null;
   if(use){g=gap(use.path,ic);tl=tail(use.path);
    if(g>200){cls='bad';note='TG에 못 닿음 '+Math.round(g)+'m';}
    else if(g>120){cls='warn';note='TG에서 떨어짐 '+Math.round(g)+'m';}
    else if(tl>3){cls='bad';note='끝 고리 의심';}
    else if(tl>1.8){cls='warn';note='회차 접근(카카오와 비교)';}}
-  if(cls)out.push({hw:ic.hw,ic:ic.n,note,center:ct.n,sel:tag,gapA:gA,gapN:gN,N다른고속도로:hwN,lenA:A?Math.round(A.len):null,lenN:N?Math.round(N.len):null});
+  if(cls)out.push({hw:ic.hw,ic:ic.n,note,center:ct.n,sel:tag,gapA:gA,gapN:gN,N고속도로:onHwN.hw,N고속도로m:onHwN.near,lenA:A?Math.round(A.len):null,lenN:N?Math.round(N.len):null});
   const tr=document.createElement('tr');tr.className=cls;
   tr.innerHTML='<td>'+ic.hw+'<br><b>'+ic.n+'</b></td><td>'+ct.n+'</td><td>'+(A?(A.len/1000).toFixed(1):'-')+' / '+(N?(N.len/1000).toFixed(1):'-')+' km</td><td>'+tag+'</td><td>'+(g==null?'-':Math.round(g)+'m')+'</td><td>'+(tl==null?'-':tl.toFixed(1)+'배')+'</td><td>'+note+'</td>';
   tb.appendChild(tr);await sleep(300);}
