@@ -3897,7 +3897,7 @@
             return { msg: msgs.join(' ; ') };
           };
           // OSRM 전체: 출발 위치에서 TG를 지나 본선 점까지 OSRM 한 번으로 받음 (직행/TG 경유를 동시에 요청, 직행 우선). TG를 60m 안에 지나고 길이가 카카오 경로와 크게 다르지 않으면 채택
-          const osrmFull = async (tx, ty, O, refDist) => {
+          const osrmFull = async (tx, ty, O, refDist, hwN) => {
             const cs = Math.cos(Number(ty) * Math.PI / 180), kx = 111320 * cs, ky = 110540;
             const f6 = v => Number(v).toFixed(6);
             const o = `${f6(originLng)},${f6(originLat)}`, e = `${f6(O.x)},${f6(O.y)}`, t = `${f6(tx)},${f6(ty)}`;
@@ -3917,7 +3917,14 @@
               let gIdx = 0, gBest = 1e9;
               cc.forEach((q, m) => { const d = Math.hypot((q.lng - tx) * kx, (q.lat - ty) * ky); if (d < gBest) { gBest = d; gIdx = m; } });
               const tot = Math.round(rt.distance);
-              msgs.push(nm + ' ' + tot + '/' + Math.round(Math.max(...w.slice(1))) + '/' + Math.round(gBest));
+              // TG 앞까지의 구간이 고속도로 본선 위를 달리면(국도로 가야 하는데 다른 IC로 올라간 경로) 거절
+              let hwHit = 0;
+              if (hwN && gIdx > 1) {
+                const stp = Math.max(1, Math.floor(gIdx / 80));
+                for (let m = 0; m < gIdx; m += stp) { const kk = hwKmAt(hwN, cc[m].lat, cc[m].lng); if (kk && kk.dist < 20) hwHit++; }
+              }
+              msgs.push(nm + ' ' + tot + '/' + Math.round(Math.max(...w.slice(1))) + '/' + Math.round(gBest) + '/본선' + hwHit);
+              if (hwHit >= 4) continue;
               if (w[0] <= 300 && Math.max(...w.slice(1)) <= 60 && gBest <= 60 && tot <= Number(refDist || 0) * 1.6 + 4800 && gIdx >= 1) {
                 let a = 0;
                 for (let m = 1; m <= gIdx; m++) a += Math.hypot((cc[m].lng - cc[m - 1].lng) * kx, (cc[m].lat - cc[m - 1].lat) * ky);
@@ -3929,7 +3936,7 @@
           if (!isReroute && !destItem.hwLeg.pre && destItem.hwLeg.osr && kakaoPath.length > 2 && !String(destItem.dbgTg || '').startsWith('램프선')) {
             try {
               const O = destItem.hwLeg.osr, p = kakaoPath;
-              const rf = await osrmFull(destItem.x, destItem.y, O, data.distance);
+              const rf = await osrmFull(destItem.x, destItem.y, O, data.distance, destItem.hwLeg.hw);
               const r = rf.kp ? { full: true } : await osrmTry(p, destItem.x, destItem.y, O);
               if (rf.kp) {
                 ln = rf.ramp.concat(hwLine(destItem.hwLeg.hw, O.km, destItem.hwLeg.k2));
@@ -3971,7 +3978,7 @@
               let kpB = dB.path;
               if (B.osr && dB.path.length > 2) {
                 try {
-                  const rfB = await osrmFull(B.x, B.y, B.osr, dB.distance);
+                  const rfB = await osrmFull(B.x, B.y, B.osr, dB.distance, destItem.hwLeg.hw);
                   const rB = rfB.kp ? { full: true } : await osrmTry(dB.path, B.x, B.y, B.osr);
                   if (rfB.kp) {
                     lnB = rfB.ramp.concat(hwLine(destItem.hwLeg.hw, B.osr.km, B.mid)).concat(hwLine(destItem.hwLeg.hw, B.mid, destItem.hwLeg.k2));
