@@ -38,11 +38,17 @@ function viaPt(ic,lane){
   return null;
 }
 async function osrm(base,pts){
-  const c=pts.map(p=>p.x+','+p.y).join(';');
-  try{const r=await fetch(base+'/route/v1/driving/'+c+'?overview=false&steps=false&continue_straight=false');
-    const j=await r.json();if(!j||j.code!=='Ok'||!j.routes||!j.routes[0])return {err:(j&&j.code)||'응답없음'};
-    return {legs:j.routes[0].legs.map(l=>l.distance),snap:j.waypoints.map(w=>w.distance)};}
-  catch(e){return {err:'요청 실패(서버 주소 / CORS 확인)'};}
+  const c=pts.map(p=>p.x.toFixed(6)+','+p.y.toFixed(6)).join(';');
+  for(let k=0;k<2;k++){
+    try{const r=await fetch(base+'/route/v1/driving/'+c+'?overview=false&steps=false');
+      let j=null;try{j=await r.json();}catch(e){}
+      if(r.status>=500&&k===0){await sleep(1500);continue;}
+      if(!j)return {err:'서버 응답 '+r.status+' (JSON 아님)'};
+      if(j.code!=='Ok'||!j.routes||!j.routes[0])return {err:'OSRM '+j.code+(j.message?' '+j.message:'')+' / HTTP '+r.status};
+      return {legs:j.routes[0].legs.map(l=>l.distance),snap:j.waypoints.map(w=>w.distance)};}
+    catch(e){return {err:'요청 실패(서버 주소 / CORS 확인)'};}
+  }
+  return {err:'서버 오류 반복'};
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function run(){
