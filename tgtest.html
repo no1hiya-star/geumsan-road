@@ -42,11 +42,13 @@ async function run(){
   else if(N){const gA=gap(A.path,ic),gN=gap(N.path,ic);
    if((N.len<A.len-300||(gA>60&&gN<40))&&!onHw(N.path)){use=N;tag='옵션없음';}}
   let g=null,tl=null;
+  const gA=A?Math.round(gap(A.path,ic)):null,gN=N?Math.round(gap(N.path,ic)):null,hwN=N?onHw(N.path):null;
   if(use){g=gap(use.path,ic);tl=tail(use.path);
-   if(g>60){cls='bad';note='TG에 못 닿음 '+Math.round(g)+'m';}
+   if(g>200){cls='bad';note='TG에 못 닿음 '+Math.round(g)+'m';}
+   else if(g>120){cls='warn';note='TG에서 떨어짐 '+Math.round(g)+'m';}
    else if(tl>3){cls='bad';note='끝 고리 의심';}
    else if(tl>1.8){cls='warn';note='회차 접근(카카오와 비교)';}}
-  if(cls)out.push({hw:ic.hw,ic:ic.n,note,center:ct.n,ours:[ic.x,ic.y]});
+  if(cls)out.push({hw:ic.hw,ic:ic.n,note,center:ct.n,sel:tag,gapA:gA,gapN:gN,N다른고속도로:hwN,lenA:A?Math.round(A.len):null,lenN:N?Math.round(N.len):null});
   const tr=document.createElement('tr');tr.className=cls;
   tr.innerHTML='<td>'+ic.hw+'<br><b>'+ic.n+'</b></td><td>'+ct.n+'</td><td>'+(A?(A.len/1000).toFixed(1):'-')+' / '+(N?(N.len/1000).toFixed(1):'-')+' km</td><td>'+tag+'</td><td>'+(g==null?'-':Math.round(g)+'m')+'</td><td>'+(tl==null?'-':tl.toFixed(1)+'배')+'</td><td>'+note+'</td>';
   tb.appendChild(tr);await sleep(300);}
