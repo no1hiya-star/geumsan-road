@@ -2326,18 +2326,6 @@
       }
       return n >= 3;
     }
-    // 경로가 (끝에서 1.5km 앞까지) 어느 고속도로 본선이든 35m 안을 지나는지 (이정 파일이 아직 없으면 지난 것으로 봄)
-    function pathOnAnyHw(path) {
-      if (!hwKmData) return true;
-      let acc = 0;
-      for (let i = path.length - 1; i > 0; i--) {
-        const kx = 111320 * Math.cos(path[i].lat * Math.PI / 180);
-        acc += Math.hypot((path[i].lng - path[i - 1].lng) * kx, (path[i].lat - path[i - 1].lat) * 110540);
-        if (acc < 1500 || i % 3) continue;
-        for (const hw in HW_KM_NAME) { const kk = hwKmAt(hw, path[i].lat, path[i].lng); if (kk && kk.dist <= 35) return true; }
-      }
-      return false;
-    }
     function hwEntry(d, lane, km) {
       const fwd = (lane === '상') === d.inc;   // 진행 방향으로 km가 늘어나는지
       const c = d.ics.filter(i => (fwd ? i.km <= km : i.km >= km) && !(i.no && i.no === lane));
@@ -3645,14 +3633,6 @@
               // 진입 IC 톨게이트까지 고속도로를 타지 않고 국도로만 탐색 (안 되면 옵션 없이)
               try { data = await fetchRoute(!!hasVia, null, 'motorway'); destItem.avoidA = 'motorway'; }
               catch (e) { destItem.avoidA = undefined; data = await fetchRoute(!!hasVia); }
-              // 고속도로 피하기 경로가 TG 앞에서 빙 돌면, 옵션 없는 경로가 더 짧고 다른 고속도로를 타지 않을 때 그쪽을 사용
-              if (!isReroute && destItem.avoidA) {
-                try {
-                  await loadHwKm();
-                  const dN = await fetchRoute(!!hasVia);
-                  if (Number(dN.distance) < Number(data.distance) - 300 && !pathOnAnyHw(dN.path)) { data = dN; destItem.avoidA = undefined; destItem.dbgTg = '옵션없음 / ' + (destItem.dbgTg || ''); }
-                } catch (e) { /* 실패하면 기존 경로 유지 */ }
-              }
             } else data = await fetchRoute(!!hasVia);
           }
           // 톨게이트 후보가 둘이면(카카오 TG 점 / 영업소 좌표) 더 짧은 경로를 사용
