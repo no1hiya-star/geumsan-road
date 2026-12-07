@@ -2659,7 +2659,7 @@
 
     // ===== 출동경로 탐색 및 경로 위 협소·코너 판정 (기존 조건 로직 재사용) =====
     const ROUTE_API_BASE = 'https://still-waterfall-74f1.misty-mode-cd77.workers.dev/route';
-    const OSRM_BASE = 'https://routing.openstreetmap.de/routed-car';   // 고속도로 진입 램프용 OSRM (나중에 worker 주소로 교체 가능)
+    const OSRM_BASE = 'https://still-waterfall-74f1.misty-mode-cd77.workers.dev/osrm';   // 고속도로 진입 램프용 OSRM (나중에 worker 주소로 교체 가능)
     const ROUTE_ON_PATH_M = 4.5;   // 실제 최적경로 선 위(좌우 4.5m 이내)에 걸리는 구간만 판정
     const ROUTE_ALIGN_DEG = 38;    // 경로 진행 방향과 38도 이내로 일치하는 도로만 판정 (교차 옆길 제외)
     const ROUTE_STEP_M = 30;       // 경로 선을 훑는 간격 (m). 작을수록 짧은 구간까지 잡지만 주의 구간이 많아짐
@@ -3825,35 +3825,44 @@
               }
             } catch (e) { /* 실패하면 직선 연결 */ }
           }
-          // OSRM 램프: 접근 경로 끝 450m 지점 -> 진입 TG(경유) -> 본선 점. 램프를 탔는지(U턴/우회 없음, 좌표 일치) 확인되면 그 선으로 교체, 아니면 기존 방식
+          // OSRM 램프: 접근 경로 끝 가까운 지점 -> 진입 TG -> 본선 점. 램프를 탔는지(U턴/우회 없음, TG 통과, 좌표 일치) 확인되면 그 선으로 교체, 아니면 기존 방식 (출발 지점과 경유 방식을 바꿔 최대 3번 시도)
           if (!isReroute && !destItem.hwLeg.pre && destItem.hwLeg.osr && kakaoPath.length > 2 && !String(destItem.dbgTg || '').startsWith('램프선')) {
             try {
               const O = destItem.hwLeg.osr, hw4 = destItem.hwLeg.hw, k2o = destItem.hwLeg.k2, p = kakaoPath;
               const cs = Math.cos(Number(destItem.y) * Math.PI / 180);
-              let acc = 0, i = p.length - 1;
-              for (; i > 0; i--) {
-                acc += Math.hypot((p[i].lng - p[i - 1].lng) * 111320 * cs, (p[i].lat - p[i - 1].lat) * 110540);
-                if (acc >= 450) break;
-              }
               const f6 = v => Number(v).toFixed(6);
-              const url = `${OSRM_BASE}/route/v1/driving/${f6(p[i].lng)},${f6(p[i].lat)};${f6(destItem.x)},${f6(destItem.y)};${f6(O.x)},${f6(O.y)}?overview=full&geometries=geojson&steps=false`;
-              const ctl = new AbortController();
-              const tm = setTimeout(() => ctl.abort(), 7000);
-              const rr = await fetch(url, { signal: ctl.signal });
-              clearTimeout(tm);
-              const j = await rr.json();
-              const rt = j && j.code === 'Ok' && j.routes && j.routes[0];
-              if (rt && rt.legs.length >= 2) {
-                const l0 = rt.legs[0].distance, l1 = rt.legs[1].distance, sn = j.waypoints.map(w => w.distance);
-                const ok = l0 <= acc + 1800 && l1 <= 3300 && Math.max(...sn) <= 60;
-                if (ok) {
-                  const cc = rt.geometry.coordinates.map(q => ({ lat: q[1], lng: q[0] }));
-                  ln = cc.concat(hwLine(hw4, O.km, k2o));
-                  kakaoPath = p.slice(0, i);
-                  data = Object.assign({}, data, { distance: Number(data.distance || 0) - acc, duration: Number(data.duration || 0) - acc / 8.3 });
-                  destItem.dbgTg = 'OSRM램프 / ' + (destItem.dbgTg || '');
-                } else destItem.dbgTg = 'OSRM거절 ' + Math.round(l0) + '/' + Math.round(l1) + '/' + Math.round(Math.max(...sn)) + ' / ' + (destItem.dbgTg || '');
-              } else destItem.dbgTg = 'OSRM응답없음 / ' + (destItem.dbgTg || '');
+              const dTg = q => Math.hypot((q.lng - destItem.x) * 111320 * cs, (q.lat - destItem.y) * 110540);
+              const tries = [[150, true], [150, false], [450, false]];
+              const msgs = [];
+              let done = false;
+              for (const [back, useVia] of tries) {
+                let acc = 0, i = p.length - 1;
+                for (; i > 0; i--) {
+                  acc += Math.hypot((p[i].lng - p[i - 1].lng) * 111320 * cs, (p[i].lat - p[i - 1].lat) * 110540);
+                  if (acc >= back) break;
+                }
+                const co = `${f6(p[i].lng)},${f6(p[i].lat)};` + (useVia ? `${f6(destItem.x)},${f6(destItem.y)};` : '') + `${f6(O.x)},${f6(O.y)}`;
+                const ctl = new AbortController();
+                const tm = setTimeout(() => ctl.abort(), 7000);
+                let j = null;
+                try { const rr = await fetch(`${OSRM_BASE}/route/v1/driving/${co}?overview=full&geometries=geojson&steps=false`, { signal: ctl.signal }); j = await rr.json(); } catch (e) { j = null; }
+                clearTimeout(tm);
+                const rt = j && j.code === 'Ok' && j.routes && j.routes[0];
+                if (!rt) { msgs.push('응답없음'); continue; }
+                const cc = rt.geometry.coordinates.map(q => ({ lat: q[1], lng: q[0] }));
+                const sn = Math.round(Math.max(...j.waypoints.map(w => w.distance)));
+                const tot = Math.round(rt.distance), gTg = Math.round(Math.min(...cc.map(dTg)));
+                const ok = tot <= acc + 4800 && sn <= 60 && gTg <= 60;
+                msgs.push(back + (useVia ? '경유' : '직행') + ' ' + tot + '/' + sn + '/' + gTg);
+                if (!ok) continue;
+                ln = cc.concat(hwLine(hw4, O.km, k2o));
+                kakaoPath = p.slice(0, i);
+                data = Object.assign({}, data, { distance: Number(data.distance || 0) - acc, duration: Number(data.duration || 0) - acc / 8.3 });
+                destItem.dbgTg = 'OSRM램프 ' + back + (useVia ? '경유' : '직행') + ' / ' + (destItem.dbgTg || '');
+                done = true;
+                break;
+              }
+              if (!done) destItem.dbgTg = 'OSRM거절 ' + msgs.join(' ; ') + ' / ' + (destItem.dbgTg || '');
             } catch (e) { destItem.dbgTg = 'OSRM실패 / ' + (destItem.dbgTg || ''); }
           }
           const lenOf = l => {
