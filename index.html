@@ -3732,22 +3732,37 @@
                 acc += Math.hypot((p[i].lng - p[i - 1].lng) * 111320 * cs, (p[i].lat - p[i - 1].lat) * 110540);
                 if (acc >= 450) break;
               }
-              const rq = new URLSearchParams({ origin: `${p[i].lng},${p[i].lat}`, destination: `${R.x},${R.y}`, priority: 'TIME' });
-              const rr = await fetch(`${ROUTE_API_BASE}?${rq.toString()}`);
-              const d3 = await rr.json();
-              if (rr.ok && d3 && d3.ok !== false && Array.isArray(d3.path) && d3.path.length > 2) {
+              const lim = Math.round(acc + R.st * 1000 + 1500);
+              const tryR = async (rx, ry) => {
+                const rq = new URLSearchParams({ origin: `${p[i].lng},${p[i].lat}`, destination: `${rx},${ry}`, priority: 'TIME' });
+                const rr = await fetch(`${ROUTE_API_BASE}?${rq.toString()}`);
+                const d3 = await rr.json();
+                if (!rr.ok || !d3 || d3.ok === false || !Array.isArray(d3.path) || d3.path.length < 3) return { msg: '응답없음' };
                 const e3 = d3.path[d3.path.length - 1];
-                const s3 = Math.round(dd(d3.path[0], p[i].lng, p[i].lat)), t3 = Math.round(dd(e3, R.x, R.y)), l3 = Math.round(Number(d3.distance));
+                const s3 = Math.round(dd(d3.path[0], p[i].lng, p[i].lat)), t3 = Math.round(dd(e3, rx, ry)), l3 = Math.round(Number(d3.distance));
                 const g3 = Math.round(Math.min(...d3.path.map(q => dd(q, destItem.x, destItem.y))));
-                const lim = Math.round(acc + R.st * 1000 + 1500);
-                if (s3 <= 80 && t3 <= 120 && l3 <= lim && g3 <= 150) {
-                  const ke = hwKmAt(destItem.hwLeg.hw, e3.lat, e3.lng);
-                  ln = d3.path.concat(hwLine(destItem.hwLeg.hw, ke && ke.dist < 40 ? ke.km : R.km, destItem.hwLeg.k2));
-                  kakaoPath = p.slice(0, i);
-                  data = Object.assign({}, data, { distance: Number(data.distance || 0) - acc, duration: Number(data.duration || 0) - acc / 8.3 });
-                  destItem.dbgTg = '램프출구 / ' + (destItem.dbgTg || '');
-                } else destItem.dbgTg = '램프출구거절 시작' + s3 + ' 끝' + t3 + ' 길이' + l3 + '(한도' + lim + ') TG' + g3 + 'm / ' + (destItem.dbgTg || '');
-              } else destItem.dbgTg = '램프출구 응답없음 / ' + (destItem.dbgTg || '');
+                return { d3, e3, ok: s3 <= 80 && t3 <= 120 && l3 <= lim && g3 <= 150, msg: '시작' + s3 + ' 끝' + t3 + ' 길이' + l3 + '(한도' + lim + ') TG' + g3 + 'm' };
+              };
+              let r = await tryR(R.x, R.y), tag = '';
+              if (!r.ok) {
+                // 본선 점이 반대 방향 차로로 잡혔을 수 있어, 선 반대쪽 점으로 한 번 더 시도
+                const kp = hwKmAt(destItem.hwLeg.hw, R.y, R.x);
+                if (kp) {
+                  const len = Math.hypot(kp.tx, kp.ty) || 1, kx = 111320 * cs;
+                  const mk = sg => ({ x: R.x + sg * (-kp.ty / len) * 18 / kx, y: R.y + sg * (kp.tx / len) * 18 / 110540 });
+                  const A = mk(1), B = mk(-1);
+                  const kA = hwKmAt(destItem.hwLeg.hw, A.y, A.x), kB = hwKmAt(destItem.hwLeg.hw, B.y, B.x);
+                  const M = kA && kB ? (kA.dist < kB.dist ? A : B) : null;
+                  if (M) { const r2 = await tryR(M.x, M.y); if (r2.ok) { r = r2; tag = '반대차로 '; } else r.msg += ' / 반대 ' + r2.msg; }
+                }
+              }
+              if (r.ok) {
+                const ke = hwKmAt(destItem.hwLeg.hw, r.e3.lat, r.e3.lng);
+                ln = r.d3.path.concat(hwLine(destItem.hwLeg.hw, ke && ke.dist < 40 ? ke.km : R.km, destItem.hwLeg.k2));
+                kakaoPath = p.slice(0, i);
+                data = Object.assign({}, data, { distance: Number(data.distance || 0) - acc, duration: Number(data.duration || 0) - acc / 8.3 });
+                destItem.dbgTg = '램프출구 ' + tag + '/ ' + (destItem.dbgTg || '');
+              } else destItem.dbgTg = '램프출구거절 ' + r.msg + ' / ' + (destItem.dbgTg || '');
             } catch (e) { destItem.dbgTg = '램프출구 오류 / ' + (destItem.dbgTg || ''); }
           } else if (!isReroute && !destItem.hwLeg.pre) destItem.dbgTg = '램프점없음 / ' + (destItem.dbgTg || '');
           const lenOf = l => {
