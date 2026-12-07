@@ -3841,7 +3841,8 @@
             const f6 = v => Number(v).toFixed(6);
             const dTg = q => Math.hypot((q.lng - tx) * 111320 * cs, (q.lat - ty) * 110540);
             const msgs = [];
-            for (const [back, useVia] of [[150, true], [150, false], [450, false]]) {
+            // 3가지 방식을 동시에 요청하고, 우선순위 순서(150 직행, 450 직행, 150 경유)대로 검증해서 처음 통과하는 것을 씀
+            const jobs = await Promise.all([[150, false], [450, false], [150, true]].map(async ([back, useVia]) => {
               let acc = 0, i = p.length - 1;
               for (; i > 0; i--) {
                 acc += Math.hypot((p[i].lng - p[i - 1].lng) * 111320 * cs, (p[i].lat - p[i - 1].lat) * 110540);
@@ -3853,6 +3854,9 @@
               let j = null;
               try { const rr = await fetch(`${OSRM_BASE}/route/v1/driving/${co}?overview=full&geometries=geojson&steps=false`, { signal: ctl.signal }); j = await rr.json(); } catch (e) { j = null; }
               clearTimeout(tm);
+              return { back, useVia, acc, i, j };
+            }));
+            for (const { back, useVia, acc, i, j } of jobs) {
               const rt = j && j.code === 'Ok' && j.routes && j.routes[0];
               if (!rt) { msgs.push('응답없음'); continue; }
               const cc = rt.geometry.coordinates.map(q => ({ lat: q[1], lng: q[0] }));
