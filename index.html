@@ -3676,6 +3676,29 @@
           }
         }
 
+        // 고속도로 피하기 경로가 TG 램프 앞에서 끊기면, 끝에서 450m 앞부터 TG까지 카카오 경로를 다시 받아 램프를 이어 붙임 (이상하면 원래 경로 그대로)
+        const rampFix = async (d, tx, ty) => {
+          try {
+            const p = d.path, n = p.length;
+            const cosy = Math.cos(Number(ty) * Math.PI / 180);
+            const dist = (a, x, y) => Math.hypot((a.lng - x) * 111320 * cosy, (a.lat - y) * 110540);
+            if (n < 3 || dist(p[n - 1], tx, ty) <= 25) return d;
+            let acc = 0, i = n - 1;
+            for (; i > 0; i--) {
+              acc += Math.hypot((p[i].lng - p[i - 1].lng) * 111320 * cosy, (p[i].lat - p[i - 1].lat) * 110540);
+              if (acc >= 450) break;
+            }
+            const q = new URLSearchParams({ origin: `${p[i].lng},${p[i].lat}`, destination: `${tx},${ty}`, priority: 'TIME' });
+            const res = await fetch(`${ROUTE_API_BASE}?${q.toString()}`);
+            const d2 = await res.json();
+            if (!res.ok || !d2 || d2.ok === false || !Array.isArray(d2.path) || d2.path.length < 2) return d;
+            if (dist(d2.path[0], p[i].lng, p[i].lat) > 80 || dist(d2.path[d2.path.length - 1], tx, ty) > 40 || Number(d2.distance) > Math.max(1200, acc * 3)) return d;
+            const dd = Number(d2.distance) - acc;
+            destItem.dbgTg = '램프 / ' + (destItem.dbgTg || '');
+            return Object.assign({}, d, { path: p.slice(0, i).concat(d2.path), distance: Number(d.distance || 0) + dd, duration: Number(d.duration || 0) + dd / 8.3 });
+          } catch (e) { return d; }
+        };
+        if (destItem.hwLeg) data = await rampFix(data, destItem.x, destItem.y);
         let kakaoPath = data.path;
         if (destItem.hwLeg) {
           // 고속도로 선은 톨게이트에서 가장 가까운 본선 지점(진행 방향으로 주소보다 앞)에서 시작
@@ -3704,7 +3727,7 @@
           if (!isReroute && destItem.altB) {
             try {
               const B = destItem.altB;
-              const dB = await fetchRoute(false, B, 'motorway');
+              const dB = await rampFix(await fetchRoute(false, B, 'motorway'), B.x, B.y);
               const lnB = B.link
                 ? [].concat(B.link.pre || []).reduce((acc, p) => acc.concat(hwLine(p.hw, p.k1, p.k2)), []).concat(hwLine(destItem.hwLeg.hw, B.link.jct, destItem.hwLeg.k2))
                 : hwLine(destItem.hwLeg.hw, B.k1, B.mid).concat(hwLine(destItem.hwLeg.hw, B.mid, destItem.hwLeg.k2));
