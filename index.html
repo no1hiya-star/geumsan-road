@@ -3866,9 +3866,13 @@
               if (tot <= acc + 4800 && sn <= 60 && gTg <= 60) {
                 // 카카오 선이 OSRM 선이 지나는 도로에 처음 닿는 지점(25m 이내, 최대 1.5km 앞)에서 카카오 선을 끊고, OSRM 선도 그 지점부터 쓰게 해서 두 선이 겹치지 않게 함
                 const kx = 111320 * cs, ky = 110540;
+                // TG에 가장 가까운 OSRM 점까지의 앞부분 선하고만 비교 (램프 뒤쪽이 접근 도로와 가까워도 TG를 건너뛰어 자르지 않게)
+                let gIdx = 0, gBest = 1e9;
+                cc.forEach((q, m) => { const d = dTg(q); if (d < gBest) { gBest = d; gIdx = m; } });
+                const mLim = Math.max(1, gIdx);
                 const dLine = (pt) => {
                   let bd = 1e9, bm = 0;
-                  for (let m = 0; m + 1 < cc.length; m++) {
+                  for (let m = 0; m < mLim && m + 1 < cc.length; m++) {
                     const ax = (cc[m].lng - pt.lng) * kx, ay = (cc[m].lat - pt.lat) * ky, bx = (cc[m + 1].lng - pt.lng) * kx, by = (cc[m + 1].lat - pt.lat) * ky;
                     const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
                     const t = l2 > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
@@ -3892,16 +3896,52 @@
             }
             return { msg: msgs.join(' ; ') };
           };
+          // OSRM 전체: 출발 위치에서 TG를 지나 본선 점까지 OSRM 한 번으로 받음 (직행/TG 경유를 동시에 요청, 직행 우선). TG를 60m 안에 지나고 길이가 카카오 경로와 크게 다르지 않으면 채택
+          const osrmFull = async (tx, ty, O, refDist) => {
+            const cs = Math.cos(Number(ty) * Math.PI / 180), kx = 111320 * cs, ky = 110540;
+            const f6 = v => Number(v).toFixed(6);
+            const o = `${f6(originLng)},${f6(originLat)}`, e = `${f6(O.x)},${f6(O.y)}`, t = `${f6(tx)},${f6(ty)}`;
+            const get = async co => {
+              const ctl = new AbortController();
+              const tm = setTimeout(() => ctl.abort(), 8000);
+              try { const rr = await fetch(`${OSRM_BASE}/route/v1/driving/${co}?overview=full&geometries=geojson&steps=false`, { signal: ctl.signal }); return await rr.json(); } catch (er) { return null; } finally { clearTimeout(tm); }
+            };
+            const js = await Promise.all([get(`${o};${e}`), get(`${o};${t};${e}`)]);
+            const msgs = [];
+            for (let n = 0; n < 2; n++) {
+              const j = js[n], nm = n ? '경유' : '직행';
+              const rt = j && j.code === 'Ok' && j.routes && j.routes[0];
+              if (!rt) { msgs.push(nm + ' 응답없음'); continue; }
+              const cc = rt.geometry.coordinates.map(q => ({ lat: q[1], lng: q[0] }));
+              const w = j.waypoints.map(q => q.distance);
+              let gIdx = 0, gBest = 1e9;
+              cc.forEach((q, m) => { const d = Math.hypot((q.lng - tx) * kx, (q.lat - ty) * ky); if (d < gBest) { gBest = d; gIdx = m; } });
+              const tot = Math.round(rt.distance);
+              msgs.push(nm + ' ' + tot + '/' + Math.round(Math.max(...w.slice(1))) + '/' + Math.round(gBest));
+              if (w[0] <= 300 && Math.max(...w.slice(1)) <= 60 && gBest <= 60 && tot <= Number(refDist || 0) * 1.6 + 4800 && gIdx >= 1) {
+                let a = 0;
+                for (let m = 1; m <= gIdx; m++) a += Math.hypot((cc[m].lng - cc[m - 1].lng) * kx, (cc[m].lat - cc[m - 1].lat) * ky);
+                return { kp: cc.slice(0, gIdx + 1), ramp: cc.slice(gIdx), dist: a, dur: Number(rt.duration) * (a / Math.max(1, rt.distance)), tag: nm };
+              }
+            }
+            return { msg: msgs.join(' ; ') };
+          };
           if (!isReroute && !destItem.hwLeg.pre && destItem.hwLeg.osr && kakaoPath.length > 2 && !String(destItem.dbgTg || '').startsWith('램프선')) {
             try {
               const O = destItem.hwLeg.osr, p = kakaoPath;
-              const r = await osrmTry(p, destItem.x, destItem.y, O);
-              if (r.cc) {
+              const rf = await osrmFull(destItem.x, destItem.y, O, data.distance);
+              const r = rf.kp ? { full: true } : await osrmTry(p, destItem.x, destItem.y, O);
+              if (rf.kp) {
+                ln = rf.ramp.concat(hwLine(destItem.hwLeg.hw, O.km, destItem.hwLeg.k2));
+                kakaoPath = rf.kp;
+                data = Object.assign({}, data, { distance: rf.dist, duration: rf.dur });
+                destItem.dbgTg = 'OSRM전체 ' + rf.tag + ' / ' + (destItem.dbgTg || '');
+              } else if (r.cc) {
                 ln = r.cc.concat(hwLine(destItem.hwLeg.hw, O.km, destItem.hwLeg.k2));
                 kakaoPath = p.slice(0, r.i);
                 data = Object.assign({}, data, { distance: Number(data.distance || 0) - r.acc, duration: Number(data.duration || 0) - r.acc / 8.3 });
                 destItem.dbgTg = 'OSRM램프 ' + r.tag + ' / ' + (destItem.dbgTg || '');
-              } else destItem.dbgTg = 'OSRM거절 ' + r.msg + ' / ' + (destItem.dbgTg || '');
+              } else destItem.dbgTg = 'OSRM거절 전체[' + rf.msg + '] 이음[' + r.msg + '] / ' + (destItem.dbgTg || '');
             } catch (e) { destItem.dbgTg = 'OSRM실패 / ' + (destItem.dbgTg || ''); }
           }
           const lenOf = l => {
@@ -3931,8 +3971,14 @@
               let kpB = dB.path;
               if (B.osr && dB.path.length > 2) {
                 try {
-                  const rB = await osrmTry(dB.path, B.x, B.y, B.osr);
-                  if (rB.cc) {
+                  const rfB = await osrmFull(B.x, B.y, B.osr, dB.distance);
+                  const rB = rfB.kp ? { full: true } : await osrmTry(dB.path, B.x, B.y, B.osr);
+                  if (rfB.kp) {
+                    lnB = rfB.ramp.concat(hwLine(destItem.hwLeg.hw, B.osr.km, B.mid)).concat(hwLine(destItem.hwLeg.hw, B.mid, destItem.hwLeg.k2));
+                    kpB = rfB.kp;
+                    dB = Object.assign({}, dB, { distance: rfB.dist, duration: rfB.dur });
+                    destItem.dbgAB += ' / B OSRM전체 ' + rfB.tag;
+                  } else if (rB.cc) {
                     lnB = rB.cc.concat(hwLine(destItem.hwLeg.hw, B.osr.km, B.mid)).concat(hwLine(destItem.hwLeg.hw, B.mid, destItem.hwLeg.k2));
                     kpB = dB.path.slice(0, rB.i);
                     dB = Object.assign({}, dB, { distance: Number(dB.distance || 0) - rB.acc, duration: Number(dB.duration || 0) - rB.acc / 8.3 });
