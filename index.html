@@ -3731,13 +3731,14 @@
               const d3 = await rr.json();
               if (rr.ok && d3 && d3.ok !== false && Array.isArray(d3.path) && d3.path.length > 2) {
                 const e3 = d3.path[d3.path.length - 1];
-                if (dd(d3.path[0], destItem.x, destItem.y) <= 60 && dd(e3, R.x, R.y) <= 60 && Number(d3.distance) <= R.st * 1000 + 1000) {
+                const s3 = Math.round(dd(d3.path[0], destItem.x, destItem.y)), t3 = Math.round(dd(e3, R.x, R.y)), l3 = Math.round(Number(d3.distance));
+                if (s3 <= 60 && t3 <= 60 && l3 <= R.st * 1000 + 1000) {
                   ln = d3.path.concat(hwLine(destItem.hwLeg.hw, R.km, destItem.hwLeg.k2));
                   destItem.dbgTg = '램프출구 / ' + (destItem.dbgTg || '');
-                }
-              }
-            } catch (e) { /* 실패하면 직선 연결 */ }
-          }
+                } else destItem.dbgTg = '램프출구거절 시작' + s3 + 'm 끝' + t3 + 'm 길이' + l3 + 'm(한도' + Math.round(R.st * 1000 + 1000) + ') / ' + (destItem.dbgTg || '');
+              } else destItem.dbgTg = '램프출구 응답없음 / ' + (destItem.dbgTg || '');
+            } catch (e) { destItem.dbgTg = '램프출구 오류 / ' + (destItem.dbgTg || ''); }
+          } else if (!isReroute && !destItem.hwLeg.pre) destItem.dbgTg = '램프점없음 / ' + (destItem.dbgTg || '');
           const lenOf = l => {
             let s = 0;
             for (let i = 1; i < l.length; i++) {
