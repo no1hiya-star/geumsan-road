@@ -3779,6 +3779,18 @@
                 for (let j = rp.length - 1; j > 0; j--) { const kk = hwKmAt(hw3, rp[j].lat, rp[j].lng); if (kk && kk.dist < 40) { cut = j; kj = kk.km; break; } }
                 if (cut > 0 && Math.abs(k2 - k1) > Math.abs(kj - k1) + 0.1 && (kj - k1) * T.dir > 0) {
                   ln = rp.slice(0, cut + 1).concat(hwLine(hw3, kj, k2));
+                  // 접근 경로가 램프 시작(고속도로 입구)을 지나 TG 쪽까지 갔다가 돌아오면, 램프 시작에서 가장 가까운 점에서 잘라 겹치는 구간을 없앰
+                  {
+                    const cs2 = Math.cos(rp[0].lat * Math.PI / 180), P0 = kakaoPath;
+                    let bi = -1, bd = 1e9;
+                    for (let j = Math.max(0, P0.length - 150); j < P0.length; j++) { const d0 = Math.hypot((P0[j].lng - rp[0].lng) * 111320 * cs2, (P0[j].lat - rp[0].lat) * 110540); if (d0 < bd) { bd = d0; bi = j; } }
+                    if (bi >= 0 && bd <= 60 && bi < P0.length - 1) {
+                      let rem = 0;
+                      for (let j = bi + 1; j < P0.length; j++) rem += Math.hypot((P0[j].lng - P0[j - 1].lng) * 111320 * cs2, (P0[j].lat - P0[j - 1].lat) * 110540);
+                      kakaoPath = P0.slice(0, bi + 1);
+                      data = Object.assign({}, data, { distance: Math.max(0, Number(data.distance || 0) - rem), duration: Math.max(0, Number(data.duration || 0) - rem / 8.3) });
+                    }
+                  }
                   destItem.dbgTg = '램프선 / ' + (destItem.dbgTg || '');
                 }
               }
