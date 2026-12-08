@@ -3800,6 +3800,7 @@
 
     document.getElementById('cancelRouteBtn').addEventListener('click', () => {
       cancelRoute();
+      clearTestOrigin(); clearDestBadge();
       setBanner('ok', '출동경로를 취소했습니다', '경로 안내를 종료했습니다', true);
     });
     // 지도가 만들어진 뒤(initMap)에 호출됨
