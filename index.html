@@ -642,6 +642,7 @@
     const MOVING_MS = 1.5;       // 이 속도(m/s) 미만이면 멈춘 것으로 보고 앞쪽 경고를 안 함
     const SAMPLE_M = 5;          // 도로선을 이 간격으로 살펴봄 (m)
     const CELL = 0.0006;         // 격자 크기 (도, 약 60m)
+    const DRAW_CAP = 2500;       // 한 화면에 그리는 도로선 최대 개수 (도시에서 멈춤 방지, 4m 이하 초록은 3m 이하보다 나중에)
     const DRAW_MAX_LEVEL = 6;    // 카카오맵 레벨이 이 값 이하일 때만 도로선을 그림
     const STOP_NORTH_MIN = 3;    // 이 시간(분)을 넘게 멈춰 있으면 지도가 북쪽이 위로 돌아감
     const STOP_NORTH_MS = STOP_NORTH_MIN * 60 * 1000;
@@ -1294,9 +1295,19 @@
       const s = sw.getLat() - padLat, n = ne.getLat() + padLat, w = sw.getLng() - padLng, e = ne.getLng() + padLng;
       if (draw) ensureTilesForBox(w, s, e, n);
       if (items.length === 0) return;
+      let capSet = null;
+      if (draw) {
+        const vis = items.filter(it => { const q = it.bbox; return !(q[2] < s || q[0] > n || q[3] < w || q[1] > e); });
+        if (vis.length > DRAW_CAP) {
+          const cc = map.getCenter(), cy = cc.getLat(), cx = cc.getLng();
+          vis.forEach(it => { it._d = (it.bt > 3 ? 1e6 : 0) + Math.hypot((it.bbox[0] + it.bbox[2]) / 2 - cy, (it.bbox[1] + it.bbox[3]) / 2 - cx) * 1e4; });
+          vis.sort((x, y) => x._d - y._d);
+          capSet = new Set(vis.slice(0, DRAW_CAP));
+        }
+      }
       items.forEach(it => {
         const [a1, b1, a2, b2] = it.bbox;
-        const inView = draw && !(a2 < s || a1 > n || b2 < w || b1 > e);
+        const inView = draw && !(a2 < s || a1 > n || b2 < w || b1 > e) && (!capSet || capSet.has(it));
         if (inView && !it.shown) {
           if (!it.pl) {
             const st = styleOf(it.bt);
@@ -2113,6 +2124,12 @@
         const r = await heliAirRoute(oy, ox, o.h.y, o.h.x);
         if (!best || r.min < best.r.min) best = { h: o.h, r };
       }
+      // 고른 곳에서 반경 500m 안에 즐겨찾는(★) 헬기장이 있으면 그쪽을 착륙지점으로
+      if (best && !best.h.st) {
+        const fav = list.filter(h => h.st && !heliIsRoof(h) && !heliIsHosp(h) && h.k !== '산악' && h.k !== '도서' && h.k !== '도서지역' && dist(best.h.y, best.h.x, h.y, h.x) <= 500)
+          .sort((a, b) => dist(toY, toX, a.y, a.x) - dist(toY, toX, b.y, b.x))[0];
+        if (fav) best = { h: fav, r: await heliAirRoute(oy, ox, fav.y, fav.x) };
+      }
       return best;
     }
     async function heliAirCompute() {
@@ -2137,7 +2154,12 @@
         // 병원 1km 안 헬기장(옥상 포함)이 있으면 직접 착륙, 없으면 가까운 지상 헬기장에 내려 구급차
         const near = list.map(h => ({ h, d: dist(dy, dx, h.y, h.x) })).filter(o => o.d <= AIR_NEAR_M).sort((a, b) => a.d - b.d)[0];
         let land, amb = null;
-        if (near) land = near.h;
+        if (near) {
+          // 병원 가까이 헬기장이 여럿이면(500m 안) 즐겨찾는(★) 헬기장 우선
+          const nf = list.filter(h => h.st && dist(near.h.y, near.h.x, h.y, h.x) <= 500 && dist(dy, dx, h.y, h.x) <= AIR_NEAR_M)
+            .sort((a, b) => dist(dy, dx, a.y, a.x) - dist(dy, dx, b.y, b.x))[0];
+          land = (!near.h.st && nf) ? nf : near.h;
+        }
         else { const p = await heliAirPickLanding(list, dy, dx, dy, dx); if (p) { land = p.h; amb = p.r.min; } }
         ctx.dest = { name: dI.name || '목적지', ground: g.min, land, amb, direct: !!near };
       }
@@ -2184,7 +2206,7 @@
             + (d.amb != null ? '<div>환자 인계 <b>' + AIR_HAND2_MIN + '분</b></div><div>구급차 이동 <b>약 ' + d.amb + '분</b></div>' : '')
             + '</div>';
         }
-        h += '<div ' + bx('font-size:11px;color:#777;margin-top:8px;text-align:center') + '>가동 여부는 상황실 별도 확인</div>';
+        h += '<div ' + bx('font-size:11px;color:#777;margin-top:8px;text-align:center') + '>산출된 시간과 헬기 가동 여부는 상황실에 별도 확인이 필요합니다</div>';
       }
       heliAirEl.innerHTML = h;
       const x = document.getElementById('heliAirX');
