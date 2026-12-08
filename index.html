@@ -2084,6 +2084,7 @@
 
     function airMin(km) { return Math.ceil(km / (AIR_KTS * 1.852 / 60)); }
     function heliIsRoof(h) { return /옥상|고층건축물/.test((h.k || '') + ' ' + (h.n || '') + ' ' + (h.a || '')); }
+    function heliIsHosp(h) { return /병원|의료원/.test((h.n || '') + ' ' + (h.k || '')); }   // 병원 헬기장은 구급대 착륙지점으로 못 씀
     async function heliAirList() {
       if (heliAllList) return heliAllList;
       try { const r = await fetch('./heliports.json'); heliAllList = r.ok ? await r.json() : []; } catch (e) { heliAllList = []; }
@@ -2106,7 +2107,7 @@
     }
     // 기준점에서 가까운 후보 3곳을 육로 시간으로 다시 재서 가장 빠른 곳
     async function heliAirPickLanding(list, oy, ox, toY, toX) {
-      const c = list.filter(h => !heliIsRoof(h)).map(h => ({ h, d: dist(toY, toX, h.y, h.x) })).sort((a, b) => a.d - b.d).slice(0, 3);
+      const c = list.filter(h => !heliIsRoof(h) && !heliIsHosp(h) && h.k !== '산악' && h.k !== '도서' && h.k !== '도서지역').map(h => ({ h, d: dist(toY, toX, h.y, h.x) })).sort((a, b) => a.d - b.d).slice(0, 3);
       let best = null;
       for (const o of c) {
         const r = await heliAirRoute(oy, ox, o.h.y, o.h.x);
