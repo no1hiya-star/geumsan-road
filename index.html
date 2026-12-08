@@ -2785,7 +2785,7 @@
           }
           // OSRM 램프: 진입 TG를 지나 본선(고른 차로) 1.5km 앞 점까지의 목표점
           let osr = null;
-          if (kk0 && !ic.link && !rg && !tinF) {
+          if (kk0 && !ic.link && !rg && (!tinF || (ic.n === '현충사IC' && !tinF.ramp))) {
             const sp2 = Math.abs(kk0.km - ic.km) - 0.2;
             if (sp2 >= 0.4) {
               const P2 = hwViaPoint(data, hw, lane, ic, kk0.km, Math.min(1.5, sp2));
