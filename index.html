@@ -2137,7 +2137,7 @@
     }
     // 기준점에서 가까운 후보 3곳을 육로 시간으로 다시 재서 가장 빠른 곳
     async function heliAirPickLanding(list, oy, ox, toY, toX) {
-      const c = list.filter(h => !heliIsRoof(h) && !heliIsHosp(h) && h.k !== '산악' && h.k !== '도서' && h.k !== '도서지역').map(h => ({ h, d: dist(toY, toX, h.y, h.x) })).sort((a, b) => a.d - b.d).slice(0, 3);
+      const c = list.filter(h => !heliIsRoof(h) && !heliIsHosp(h) && h.k !== '산악' && h.k !== '도서' && h.k !== '도서지역' && h.k !== '고속도로휴게소').map(h => ({ h, d: dist(toY, toX, h.y, h.x) })).sort((a, b) => a.d - b.d).slice(0, 3);
       let best = null;
       for (const o of c) {
         const r = await heliAirRoute(oy, ox, o.h.y, o.h.x);
@@ -2145,7 +2145,7 @@
       }
       // 고른 곳에서 반경 500m 안에 즐겨찾는(★) 헬기장이 있으면 그쪽을 착륙지점으로
       if (best && !best.h.st) {
-        const fav = list.filter(h => h.st && !heliIsRoof(h) && !heliIsHosp(h) && h.k !== '산악' && h.k !== '도서' && h.k !== '도서지역' && dist(best.h.y, best.h.x, h.y, h.x) <= 500)
+        const fav = list.filter(h => h.st && !heliIsRoof(h) && !heliIsHosp(h) && h.k !== '산악' && h.k !== '도서' && h.k !== '도서지역' && h.k !== '고속도로휴게소' && dist(best.h.y, best.h.x, h.y, h.x) <= 500)
           .sort((a, b) => dist(toY, toX, a.y, a.x) - dist(toY, toX, b.y, b.x))[0];
         if (fav) best = { h: fav, r: await heliAirRoute(oy, ox, fav.y, fav.x) };
       }
@@ -2225,7 +2225,7 @@
             + (d.amb != null ? '<div>환자 인계 <b>' + AIR_HAND2_MIN + '분</b></div><div>구급차 이동 <b>약 ' + d.amb + '분</b></div>' : '')
             + '</div>';
         }
-        h += '<div ' + bx('font-size:11px;color:#777;margin-top:8px;text-align:center') + '>산출된 시간과 헬기 가동 여부는 상황실에 별도 확인이 필요합니다</div>';
+        h += '<div ' + bx('font-size:11px;color:#777;margin-top:8px;text-align:center') + '>산출시간, 비행경로, 이착륙장, 헬기가동여부는<br>상황실에 별도 확인이 필요합니다</div>';
       }
       heliAirEl.innerHTML = h;
       const x = document.getElementById('heliAirX');
