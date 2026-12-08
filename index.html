@@ -2933,7 +2933,7 @@
 
     function gotoPlace(it) {
       const ll = new kakao.maps.LatLng(it.y, it.x);
-      destItem = it; heliAirDest = null;
+      destItem = it; heliAirDest = null; clearDestBadge();
       if (typeof heliAirRefresh === 'function') heliAirRefresh();
       if (!destMarker) {
         destMarker = new kakao.maps.Marker({ position: ll, map });
@@ -3882,6 +3882,30 @@
       testOrigin = null;
       if (testOriginOv) { testOriginOv.setMap(null); testOriginOv = null; }
     }
+    // 길게 눌러 지정한 도착지 이름표 (📌 도착)
+    let destBadgeOv = null;
+    function clearDestBadge() { if (destBadgeOv) { destBadgeOv.setMap(null); destBadgeOv = null; } }
+    function showDestBadge(lat, lng) {
+      clearDestBadge();
+      const d = document.createElement('div');
+      d.textContent = '📌 도착';
+      d.style.cssText = 'padding:3px 8px;border-radius:8px;background:#e11d48;color:#fff;font:700 12px sans-serif;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.4);pointer-events:none';
+      destBadgeOv = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(lat, lng), content: d, yAnchor: 3.2, zIndex: 9 });
+      destBadgeOv.setMap(map);
+    }
+    // 지도를 길게 누르면: 임시 출발지가 없으면 출발지로, 이미 있으면 도착지로 지정
+    function mapLongPress(lat, lng) {
+      if (!testOrigin) { if (confirm('여기를 임시 출발지로 지정할까요?')) setTestOrigin(lat, lng); return; }
+      if (!confirm('🚩 여기를 도착지로 지정할까요?')) return;
+      const S = kakao.maps.services;
+      new S.Geocoder().coord2Address(lng, lat, (res, st) => {
+        const a = st === S.Status.OK && res[0] && res[0].address;
+        const nm = a && a.address_name ? a.address_name : '지도에서 지정한 위치';
+        gotoPlace({ name: nm, sub: '지도에서 지정', x: lng, y: lat, addr: nm,
+          lot: a ? { b: a.b_code, bun: a.main_address_no, ji: a.sub_address_no, san: a.mountain_yn } : null });
+        showDestBadge(lat, lng);
+      });
+    }
     function setTestOrigin(lat, lng) {
       clearTestOrigin();
       testOrigin = { lat, lng };
@@ -3905,7 +3929,7 @@
           try {
             const r = el.getBoundingClientRect();
             const ll = map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(sx - r.left, sy - r.top));
-            if (confirm('여기를 임시 출발지로 지정할까요?')) setTestOrigin(ll.getLat(), ll.getLng());
+            mapLongPress(ll.getLat(), ll.getLng());
           } catch (err) { console.warn('임시 출발지 지정 실패', err); }
         }, 700);
       }, { passive: true });
@@ -3919,7 +3943,7 @@
         try {
           const r = el.getBoundingClientRect();
           const ll = map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(e.clientX - r.left, e.clientY - r.top));
-          if (confirm('여기를 임시 출발지로 지정할까요?')) setTestOrigin(ll.getLat(), ll.getLng());
+          mapLongPress(ll.getLat(), ll.getLng());
         } catch (err) { console.warn('임시 출발지 지정 실패', err); }
       });
     })();
