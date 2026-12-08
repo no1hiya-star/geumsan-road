@@ -4209,7 +4209,7 @@
               const sn = Math.round(Math.max(...j.waypoints.map(w => w.distance)));
               const tot = Math.round(rt.distance), gTg = Math.round(Math.min(...cc.map(dTg)));
               msgs.push(back + (useVia ? '경유' : '직행') + ' ' + tot + '/' + sn + '/' + gTg);
-              if (tot <= acc + 4800 && sn <= 60 && gTg <= 60) {
+              if (tot <= acc + 4800 && sn <= 60 && gTg <= (destItem && destItem.hwLeg && destItem.hwLeg.tin ? 90 : 60)) {
                 // 카카오 선이 OSRM 선이 지나는 도로에 처음 닿는 지점(25m 이내, 최대 1.5km 앞)에서 카카오 선을 끊고, OSRM 선도 그 지점부터 쓰게 해서 두 선이 겹치지 않게 함
                 const kx = 111320 * cs, ky = 110540;
                 // TG에 가장 가까운 OSRM 점까지의 앞부분 선하고만 비교 (램프 뒤쪽이 접근 도로와 가까워도 TG를 건너뛰어 자르지 않게)
