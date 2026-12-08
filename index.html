@@ -1073,12 +1073,14 @@
       if (location.protocol.startsWith('http')) {
         Promise.all([
           fetch(CN_DIR + 'index.json').then(r => r.ok ? r.json() : null),
-          fetch(CB_DIR + 'index_cb.json').then(r => r.ok ? r.json() : null).catch(() => null)
-        ]).then(([j, cbj]) => {
+          fetch(CB_DIR + 'index_cb.json').then(r => r.ok ? r.json() : null).catch(() => null),
+          ...REGS.map(g => fetch(g.dir + 'index_' + g.p + '.json').then(r => r.ok ? r.json() : null).catch(() => null))
+        ]).then(([j, cbj, ...rgj]) => {
           if (!j) { setBanner('danger', '도로 데이터 목록을 못 받았어요', '인터넷 연결을 확인해 주세요', true); return; }
           tileIndex = j;
           cnKeys = new Set(Object.keys(j.tiles || {}));
           if (cbj && cbj.tiles) Object.keys(cbj.tiles).forEach(k => { cbKeys.add(k); if (!tileIndex.tiles[k]) tileIndex.tiles[k] = cbj.tiles[k]; });
+          REGS.forEach((g, i) => { const rj = rgj[i]; if (rj && rj.tiles) Object.keys(rj.tiles).forEach(k => { g.keys.add(k); if (!tileIndex.tiles[k]) tileIndex.tiles[k] = rj.tiles[k]; }); });
           updateVisible();
           if (lastPos) {
             ensureTilesForBox(lastPos[1] - TILE_EDGE, lastPos[0] - TILE_EDGE, lastPos[1] + TILE_EDGE, lastPos[0] + TILE_EDGE);
@@ -1098,8 +1100,9 @@
     function getWideIndex() {
       if (!wideIdxP) {
         const getIdx = (dir) => fetch(dir + 'wide/index_wide.json').then(r => r.ok ? r.json() : null).catch(() => null);
-        wideIdxP = Promise.all([getIdx(CN_DIR), getIdx(CB_DIR)]).then(([j, cj]) => {
+        wideIdxP = Promise.all([getIdx(CN_DIR), getIdx(CB_DIR), ...REGS.map(g => getIdx(g.dir))]).then(([j, cj, ...rgw]) => {
           if (cj && cj.tiles) wideCbKeys = new Set(Object.keys(cj.tiles));
+          REGS.forEach((g, i) => { if (rgw[i] && rgw[i].tiles) g.wkeys = new Set(Object.keys(rgw[i].tiles)); });
           if (j && j.tiles) { wideCnKeys = new Set(Object.keys(j.tiles)); wideLoaded = true; }
           else wideIdxP = null;
           return j;
@@ -1113,6 +1116,7 @@
         const jobs = [];
         if (wideCnKeys.has(key)) jobs.push(CN_DIR + 'wide/w_' + key + '.json');
         if (wideCbKeys.has(key)) jobs.push(CB_DIR + 'wide/w_' + key + '.json');
+        REGS.forEach(g => { if (g.wkeys.has(key)) jobs.push(g.dir + 'wide/w_' + key + '.json'); });
         return Promise.all(jobs.map(u => fetch(u).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(addWideTile)));
       }).catch(() => { wideTileP.delete(key); });
       wideTileP.set(key, p);
@@ -1222,6 +1226,10 @@
     let tileIndex = null;
     let cnKeys = new Set();        // 충남 타일(t_*.json) 목록
     const cbKeys = new Set();      // 충북 타일(cb_*.json) 목록
+    // 나머지 지역 (폴더, 파일 접두어): 폴더 안에 index_접두어.json, 접두어_X_Y.json, wide/ 가 있음
+    const REGS = [['jeju','jj'],['jeonbuk','jb'],['jeonnam','jn'],['incheon','ic'],['ulsan','us'],['sejong','sj'],['seoul','se'],['busan','bs'],
+      ['daejeon','dj'],['daegu','dg'],['gyeongbuk','gb'],['gyeongnam','gn'],['gangwon','gw'],['gyeonggi','gg']]
+      .map(a => ({ dir: './' + a[0] + '/', p: a[1], keys: new Set(), wkeys: new Set() }));
     let lastFix = { accuracy: 0, speed: null };
     const tileState = new Map();
     const seenIds = new Set();
@@ -1242,6 +1250,7 @@
         const files = [];
         if (cnKeys.has(key)) files.push(CN_DIR + 't_' + key + '.json');
         if (cbKeys.has(key)) files.push(CB_DIR + 'cb_' + key + '.json');
+        REGS.forEach(g => { if (g.keys.has(key)) files.push(g.dir + g.p + '_' + key + '.json'); });
         for (const url of files) {
           const res = await fetch(url);
           if (!res.ok) throw new Error('http ' + res.status);
@@ -2986,7 +2995,7 @@
           if (tileIndex.tiles[key] && !tileState.has(key)) {
             promises.push(loadTile(key));
           }
-          if (wideCnKeys.has(key) || wideCbKeys.has(key)) promises.push(loadWideTile(key));
+          if (wideCnKeys.has(key) || wideCbKeys.has(key) || REGS.some(g => g.wkeys.has(key))) promises.push(loadWideTile(key));
         }
       }
       if (promises.length > 0) {
