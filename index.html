@@ -120,9 +120,13 @@
       box-shadow: 0 1px 6px rgba(0,0,0,.25); text-align: center;
       font-size: 13px; white-space: nowrap;
     }
-    #legend .lgRow { display: flex; gap: 10px; justify-content: center; margin-top: 3px; }
-    #legend .lgRow span { line-height: 1.3; font-size: 13px; }
-    #legend i { display: block; width: 100%; height: 5px; margin: 0 0 3px; border-radius: 3px; }
+    #legend .lgRow { display: flex; gap: 6px; justify-content: center; margin-top: 5px; }
+    #legend .lgBtn { line-height: 1.3; font-size: 13px; padding: 6px 9px 4px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #f1f5f9; min-width: 58px; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; }
+    #legend .lgBtn.off { background: #e5e7eb; color: #94a3b8; }
+    #legend .sw { display: block; width: 34px; height: 18px; border-radius: 9px; background: var(--c); margin: 0 auto 4px; position: relative; }
+    #legend .sw::after { content: ""; position: absolute; top: 2px; right: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.4); }
+    #legend .lgBtn.off .sw { background: #9ca3af; }
+    #legend .lgBtn.off .sw::after { right: auto; left: 2px; }
     #zoomCtl {
       position: fixed; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 204px); z-index: 1050;
       display: flex; flex-direction: column; border-radius: 8px; overflow: hidden;
@@ -580,9 +584,9 @@
   <div id="legend" aria-label="도로 폭 색상 범례">
     <b>도로 폭 (공공데이터 기준 참고)</b><br>
     <div class="lgRow">
-      <span><i style="background:#e11d48"></i>위험<br>2m 이하</span>
-      <span><i style="background:#eab308"></i>경계<br>3m 이하</span>
-      <span><i style="background:#16a34a"></i>관심<br>4m 이하</span>
+      <span class="lgBtn" data-t="danger" style="--c:#e11d48"><i class="sw"></i>위험<br>2m 이하</span>
+      <span class="lgBtn" data-t="warn" style="--c:#eab308"><i class="sw"></i>경계<br>3m 이하</span>
+      <span class="lgBtn" data-t="caution" style="--c:#16a34a"><i class="sw"></i>관심<br>4m 이하</span>
     </div>
   </div>
   <div id="speedBadge" aria-label="현재 주행 속도"><span id="speedNum">--</span><small>km/h</small></div>
@@ -642,7 +646,7 @@
     const MOVING_MS = 1.5;       // 이 속도(m/s) 미만이면 멈춘 것으로 보고 앞쪽 경고를 안 함
     const SAMPLE_M = 5;          // 도로선을 이 간격으로 살펴봄 (m)
     const CELL = 0.0006;         // 격자 크기 (도, 약 60m)
-    const DRAW_CAP = 2500;       // 한 화면에 그리는 도로선 최대 개수 (도시에서 멈춤 방지, 4m 이하 초록은 3m 이하보다 나중에)
+    const DRAW_CAP = 1500;       // 한 화면에 그리는 도로선 최대 개수 (도시에서 멈춤 방지, 빨강 > 노랑 > 초록 순서로 채움)
     const DRAW_MAX_LEVEL = 6;    // 카카오맵 레벨이 이 값 이하일 때만 도로선을 그림
     const STOP_NORTH_MIN = 3;    // 이 시간(분)을 넘게 멈춰 있으면 지도가 북쪽이 위로 돌아감
     const STOP_NORTH_MS = STOP_NORTH_MIN * 60 * 1000;
@@ -1286,6 +1290,21 @@
       });
     }
 
+    // 범례 스위치: 끈 색의 도로선은 그리지 않음 (경고음·경고 배너는 그대로)
+    const lgOff = {};
+    try { JSON.parse(localStorage.getItem('lgOff') || '{}') && Object.assign(lgOff, JSON.parse(localStorage.getItem('lgOff') || '{}')); } catch (e) {}
+    function lgHidden(it) { return !isNaN(it.bt) && !!lgOff[tierOf(it.bt)]; }
+    document.querySelectorAll('#legend .lgBtn').forEach(el => {
+      const t = el.getAttribute('data-t');
+      el.classList.toggle('off', !!lgOff[t]);
+      el.addEventListener('click', ev => {
+        ev.stopPropagation();
+        lgOff[t] = !lgOff[t];
+        el.classList.toggle('off', !!lgOff[t]);
+        try { localStorage.setItem('lgOff', JSON.stringify(lgOff)); } catch (e) {}
+        updateVisible();
+      });
+    });
     function updateVisible() {
       if (!map) return;
       const level = map.getLevel();
@@ -1297,17 +1316,17 @@
       if (items.length === 0) return;
       let capSet = null;
       if (draw) {
-        const vis = items.filter(it => { const q = it.bbox; return !(q[2] < s || q[0] > n || q[3] < w || q[1] > e); });
+        const vis = items.filter(it => { const q = it.bbox; return !(q[2] < s || q[0] > n || q[3] < w || q[1] > e) && !lgHidden(it); });
         if (vis.length > DRAW_CAP) {
           const cc = map.getCenter(), cy = cc.getLat(), cx = cc.getLng();
-          vis.forEach(it => { it._d = (it.bt > 3 ? 1e6 : 0) + Math.hypot((it.bbox[0] + it.bbox[2]) / 2 - cy, (it.bbox[1] + it.bbox[3]) / 2 - cx) * 1e4; });
+          vis.forEach(it => { it._d = (it.bt <= 2 ? 0 : it.bt <= 3 ? 1e6 : 2e6) + Math.hypot((it.bbox[0] + it.bbox[2]) / 2 - cy, (it.bbox[1] + it.bbox[3]) / 2 - cx) * 1e4; });
           vis.sort((x, y) => x._d - y._d);
           capSet = new Set(vis.slice(0, DRAW_CAP));
         }
       }
       items.forEach(it => {
         const [a1, b1, a2, b2] = it.bbox;
-        const inView = draw && !(a2 < s || a1 > n || b2 < w || b1 > e) && (!capSet || capSet.has(it));
+        const inView = draw && !(a2 < s || a1 > n || b2 < w || b1 > e) && !lgHidden(it) && (!capSet || capSet.has(it));
         if (inView && !it.shown) {
           if (!it.pl) {
             const st = styleOf(it.bt);
