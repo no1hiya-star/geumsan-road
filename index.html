@@ -2109,7 +2109,7 @@
     const AIR_HAND2_MIN = 3;        // 병원 쪽 지상 착륙지점 환자 인계(분)
     const AIR_NEAR_M = 1000;        // 병원에서 이 거리 안에 헬기장이 있으면 직접 착륙
     let heliAllList = null, heliAirEl = null, heliAirCtx = null, heliAirSel = 0, heliAirSeq = 0;
-    let heliAirDest = null, heliAirQ = '', heliAirRes = null;   // 패널 안에서 고른 비교용 병원 (출동 목적지는 안 바뀜)
+    let heliAirDest = null, heliAirQ = '', heliAirRes = null, heliAirFold = true;   // 접힌 띠로 시작   // 패널 안에서 고른 비교용 병원 (출동 목적지는 안 바뀜)
     const heliAirRouteCache = {};
 
     function airMin(km) { return Math.ceil(km / (AIR_KTS * 1.852 / 60)); }
@@ -2187,9 +2187,17 @@
     }
     function heliAirRender() {
       if (!heliAirEl) return;
+      if (heliAirFold) {
+        heliAirEl.style.padding = '10px 14px';
+        heliAirEl.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer"><span><b style="font-size:16px">🚁 이송시간 비교</b><span style="font-size:12px;color:#456;margin-left:8px">착륙지점 / 출동항공대</span></span><span style="font-size:15px">▾</span></div>';
+        heliAirEl.onclick = () => openHeliAir(false);
+        return;
+      }
+      heliAirEl.onclick = null;
+      heliAirEl.style.padding = '14px';
       const c = heliAirCtx;
       const bx = (css) => 'style="' + css + '"';
-      let h = '<div ' + bx('display:flex;justify-content:space-between;align-items:center') + '><b ' + bx('font-size:17px') + '>🚁 헬기 착륙지점 / 출동항공대</b><button type="button" id="heliAirX" ' + bx('font-size:13px;color:#555;background:#fff;border:1px solid #bbb;border-radius:8px;padding:3px 10px;cursor:pointer') + '>닫기</button></div>';
+      let h = '<div ' + bx('display:flex;justify-content:space-between;align-items:center') + '><b ' + bx('font-size:17px') + '>🚁 헬기 착륙지점 / 출동항공대</b><button type="button" id="heliAirX" ' + bx('font-size:13px;color:#555;background:#fff;border:1px solid #bbb;border-radius:8px;padding:3px 10px;cursor:pointer') + '>접기 ▴</button></div>';
       if (!c) h += '<div ' + bx('margin-top:14px;padding:18px 0;text-align:center;color:#555;font-size:14px') + '>계산 중...</div>';
       else if (c.err) h += '<div ' + bx('margin-top:14px;padding:18px 0;text-align:center;color:#b91c1c;font-size:14px') + '>' + c.err + '</div>';
       else {
@@ -2225,11 +2233,11 @@
             + (d.amb != null ? '<div>환자 인계 <b>' + AIR_HAND2_MIN + '분</b></div><div>구급차 이동 <b>약 ' + d.amb + '분</b></div>' : '')
             + '</div>';
         }
-        h += '<div ' + bx('font-size:11px;color:#777;margin-top:8px;text-align:center') + '>산출시간, 비행경로, 이착륙장, 헬기가동여부는<br>상황실에 별도 확인이 필요합니다</div>';
+        h += '<div ' + bx('font-size:11px;color:#777;margin-top:8px;text-align:center') + '>산출시간, 비행경로, 이착륙장, 헬기가동여부는<br><b>상황실에 별도 확인이 필요합니다</b></div>';
       }
       heliAirEl.innerHTML = h;
       const x = document.getElementById('heliAirX');
-      if (x) x.onclick = e => { e.stopPropagation(); closeHeliAir(); };
+      if (x) x.onclick = e => { e.stopPropagation(); heliAirFold = true; heliAirRender(); };
       const qi = document.getElementById('heliAirQ');
       if (qi) {
         qi.value = heliAirQ;
@@ -2253,7 +2261,8 @@
         heliAirRender();
       }, { location: map.getCenter(), size: 6 });
     }
-    function openHeliAir() {
+    function openHeliAir(fold) {
+      if (fold !== undefined) heliAirFold = fold;
       if (!heliAirEl) {
         heliAirEl = document.createElement('div');
         heliAirEl.style.cssText = 'position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 90px);max-width:420px;margin:0 auto;max-height:72vh;overflow:auto;z-index:1100;background:#fff;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.35);padding:14px;font-family:inherit;word-break:keep-all;overflow-wrap:anywhere;';
@@ -2261,6 +2270,7 @@
       }
       heliAirEl.style.display = 'block';
       heliAirCtx = null; heliAirSel = 0; heliAirRender();
+      if (heliAirFold) return;
       heliAirCompute().then(c => { if (c && heliAirEl.style.display !== 'none') { heliAirCtx = c; heliAirRender(); } });
     }
     function closeHeliAir() { heliAirSeq++; heliAirDest = null; heliAirRes = null; heliAirQ = ''; if (heliAirEl) heliAirEl.style.display = 'none'; }
@@ -5197,7 +5207,7 @@
       if (heliOn && !heliAirOpen()) { openHeliAir(); return; }   // 마커만 켜져 있으면 창을 다시 연다
       heliOn = !heliOn;
       btn.classList.toggle('on', heliOn);
-      if (heliOn) { loadHeli(); openHeliAir(); } else closeHeliAir();
+      if (heliOn) { loadHeli(); openHeliAir(true); } else closeHeliAir();
       updateHeli();
     };
 
