@@ -2063,6 +2063,130 @@
       });
     }
 
+    // ===== 🚁 헬기 착륙지점 / 출동항공대 + 이송시간비교 (대략적인 값) =====
+    const AIR_TAKEOFF_MIN = 12;     // 이륙소요(분)
+    const AIR_KTS = 180;            // 순항속도(kts)
+    const AIR_HAND1_MIN = 5;        // 구급대 착륙지점 환자 인계 / 이착륙(분)
+    const AIR_HAND2_MIN = 3;        // 병원 쪽 지상 착륙지점 환자 인계(분)
+    const AIR_NEAR_M = 1000;        // 병원에서 이 거리 안에 헬기장이 있으면 직접 착륙
+    let heliAllList = null, heliAirEl = null, heliAirCtx = null, heliAirSel = 0, heliAirSeq = 0;
+    const heliAirRouteCache = {};
+
+    function airMin(km) { return Math.ceil(km / (AIR_KTS * 1.852 / 60)); }
+    function heliIsRoof(h) { return /옥상|고층건축물/.test((h.k || '') + ' ' + (h.n || '') + ' ' + (h.a || '')); }
+    async function heliAirList() {
+      if (heliAllList) return heliAllList;
+      try { const r = await fetch('./heliports.json'); heliAllList = r.ok ? await r.json() : []; } catch (e) { heliAllList = []; }
+      return heliAllList;
+    }
+    // 차량 소요시간(분) / 거리(km). 경로를 못 구하면 직선거리로 어림
+    async function heliAirRoute(oy, ox, dy, dx) {
+      const key = [oy, ox, dy, dx].map(v => Number(v).toFixed(4)).join(',');
+      if (heliAirRouteCache[key]) return heliAirRouteCache[key];
+      let out = null;
+      try {
+        const p = new URLSearchParams({ origin: ox + ',' + oy, destination: dx + ',' + dy, priority: 'TIME' });
+        const res = await fetch(ROUTE_API_BASE + '?' + p.toString());
+        const d = await res.json();
+        if (res.ok && d && d.ok !== false && Number(d.duration) > 0) out = { min: Math.max(1, Math.round(Number(d.duration) / 60)), km: Number(d.distance || 0) / 1000 };
+      } catch (e) { out = null; }
+      if (!out) { const km = dist(oy, ox, dy, dx) / 1000 * 1.4; out = { min: Math.max(1, Math.round(km / 50 * 60)), km: km }; }
+      heliAirRouteCache[key] = out;
+      return out;
+    }
+    // 기준점에서 가까운 후보 3곳을 육로 시간으로 다시 재서 가장 빠른 곳
+    async function heliAirPickLanding(list, oy, ox, toY, toX) {
+      const c = list.filter(h => !heliIsRoof(h)).map(h => ({ h, d: dist(toY, toX, h.y, h.x) })).sort((a, b) => a.d - b.d).slice(0, 3);
+      let best = null;
+      for (const o of c) {
+        const r = await heliAirRoute(oy, ox, o.h.y, o.h.x);
+        if (!best || r.min < best.r.min) best = { h: o.h, r };
+      }
+      return best;
+    }
+    async function heliAirCompute() {
+      const seq = ++heliAirSeq;
+      const list = await heliAirList();
+      let oy, ox;
+      if (typeof testOrigin !== 'undefined' && testOrigin) { oy = testOrigin.lat; ox = testOrigin.lng; }
+      else if (lastPos) { oy = lastPos[0]; ox = lastPos[1]; }
+      else { const sv = loadSavedPos(); if (sv) { oy = sv.lat; ox = sv.lng; } }
+      if (!isFinite(oy) || !isFinite(ox)) return { err: '위치를 확인할 수 없습니다' };
+      const lz = await heliAirPickLanding(list, oy, ox, oy, ox);
+      if (!lz) return { err: '가까운 헬기장이 없습니다' };
+      const units = list.filter(h => h.air).map(h => {
+        const km = dist(lz.h.y, lz.h.x, h.y, h.x) / 1000;
+        return { h, km, b: AIR_TAKEOFF_MIN + airMin(km) };
+      }).sort((a, b) => a.km - b.km).slice(0, 3);
+      const ctx = { oy, ox, lz: lz.h, a: lz.r.min, aKm: lz.r.km, units, dest: null };
+      if (destItem && isFinite(destItem.x) && isFinite(destItem.y)) {
+        const dy = destItem.y, dx = destItem.x;
+        const g = await heliAirRoute(oy, ox, dy, dx);
+        // 병원 1km 안 헬기장(옥상 포함)이 있으면 직접 착륙, 없으면 가까운 지상 헬기장에 내려 구급차
+        const near = list.map(h => ({ h, d: dist(dy, dx, h.y, h.x) })).filter(o => o.d <= AIR_NEAR_M).sort((a, b) => a.d - b.d)[0];
+        let land, amb = null;
+        if (near) land = near.h;
+        else { const p = await heliAirPickLanding(list, dy, dx, dy, dx); if (p) { land = p.h; amb = p.r.min; } }
+        ctx.dest = { name: destItem.name || '목적지', ground: g.min, land, amb, direct: !!near };
+      }
+      if (seq !== heliAirSeq) return null;
+      return ctx;
+    }
+    function heliAirRender() {
+      if (!heliAirEl) return;
+      const c = heliAirCtx;
+      const bx = (css) => 'style="' + css + '"';
+      let h = '<div ' + bx('display:flex;justify-content:space-between;align-items:center') + '><b ' + bx('font-size:17px') + '>🚁 헬기 착륙지점 / 출동항공대</b><button type="button" id="heliAirX" ' + bx('font-size:13px;color:#555;background:#fff;border:1px solid #bbb;border-radius:8px;padding:3px 10px;cursor:pointer') + '>닫기</button></div>';
+      if (!c) h += '<div ' + bx('margin-top:14px;padding:18px 0;text-align:center;color:#555;font-size:14px') + '>계산 중...</div>';
+      else if (c.err) h += '<div ' + bx('margin-top:14px;padding:18px 0;text-align:center;color:#b91c1c;font-size:14px') + '>' + c.err + '</div>';
+      else {
+        const esc = s => String(s).replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
+        h += '<div ' + bx('margin-top:10px;background:#e8f0fe;border-left:5px solid #1a56db;border-radius:8px;padding:9px 11px') + '><div ' + bx('font-size:12px;color:#456') + '>내위치기준 착륙지점</div><div ' + bx('font-size:17px;font-weight:700;margin-top:2px') + '>' + esc(c.lz.n) + '</div><div ' + bx('font-size:14px;margin-top:2px') + '>육로 약 ' + c.a + '분 / ' + c.aKm.toFixed(1) + 'km</div></div>';
+        h += '<div ' + bx('font-size:12px;color:#456;margin:11px 0 5px') + '>' + esc(c.lz.n) + ' 기준 출동항공대 순위</div>';
+        c.units.forEach((u, i) => {
+          const on = i === heliAirSel;
+          h += '<div data-i="' + i + '" ' + bx('display:flex;align-items:center;background:' + (on ? '#2c3e75' : '#1e2a4a') + ';color:#fff;border-radius:8px;padding:9px 11px;margin-bottom:5px;cursor:pointer;' + (on ? 'outline:2px solid #facc15;' : '')) + '><b ' + bx('width:22px;font-size:16px') + '>' + (i + 1) + '</b><span ' + bx('flex:1') + '>' + esc(u.h.n) + '</span><span><b>약 ' + u.b + '분 후 도착</b> (' + Math.round(u.km) + 'km)</span></div>';
+        });
+        h += '<div ' + bx('font-size:12px;color:#456;margin:13px 0 5px') + '>이송시간비교' + (c.dest ? ' / ' + esc(c.dest.name) : '') + '</div>';
+        if (!c.dest) h += '<div ' + bx('font-size:13px;color:#555;padding:6px 2px') + '>병원을 검색하면 지상/공중 비교가 나옵니다</div>';
+        else {
+          const u = c.units[heliAirSel], d = c.dest;
+          const wait = Math.max(c.a, u.b);
+          const fkm = d.land ? dist(c.lz.y, c.lz.x, d.land.y, d.land.x) / 1000 : 0;
+          const fmin = airMin(fkm);
+          const air = wait + AIR_HAND1_MIN + fmin + (d.amb != null ? AIR_HAND2_MIN + d.amb : 0);
+          const gFast = d.ground <= air;
+          h += '<div ' + bx('display:flex;gap:6px') + '>'
+            + '<div ' + bx('flex:1;border-radius:8px;padding:9px 10px;text-align:center;' + (gFast ? 'background:#e6f4ea;border:2px solid #1e8e3e;' : 'background:#f3f4f6;border:2px solid transparent;')) + '><div ' + bx('font-size:12px;color:#555') + '>지상이송' + (gFast ? ' (빠름)' : '') + '</div><div ' + bx('font-size:20px;font-weight:700;margin-top:2px') + '>약 ' + d.ground + '분</div></div>'
+            + '<div ' + bx('flex:1;border-radius:8px;padding:9px 10px;text-align:center;' + (!gFast ? 'background:#e6f4ea;border:2px solid #1e8e3e;' : 'background:#f3f4f6;border:2px solid transparent;')) + '><div ' + bx('font-size:12px;color:#555') + '>공중이송' + (!gFast ? ' (빠름)' : '') + '</div><div ' + bx('font-size:20px;font-weight:700;margin-top:2px') + '>약 ' + air + '분</div></div></div>';
+          h += '<div ' + bx('font-size:13px;line-height:1.7;margin-top:9px;color:#333') + '>'
+            + '<div>구급대 착륙지점 도착 약 ' + c.a + '분 / 헬기 도착 약 ' + u.b + '분 → 대기 <b>약 ' + wait + '분</b></div>'
+            + '<div>환자 인계 / 이착륙 <b>' + AIR_HAND1_MIN + '분</b></div>'
+            + '<div>비행 ' + Math.round(fkm) + 'km <b>약 ' + fmin + '분</b> (' + (d.direct ? '병원 헬기장 직접 착륙' : esc(d.land ? d.land.n : '') + ' 착륙') + ')</div>'
+            + (d.amb != null ? '<div>환자 인계 <b>' + AIR_HAND2_MIN + '분</b></div><div>구급차 이동 <b>약 ' + d.amb + '분</b></div>' : '')
+            + '</div>';
+        }
+        h += '<div ' + bx('font-size:11px;color:#777;margin-top:8px;text-align:center') + '>가동 여부는 상황실 별도 확인</div>';
+      }
+      heliAirEl.innerHTML = h;
+      const x = document.getElementById('heliAirX');
+      if (x) x.onclick = e => { e.stopPropagation(); closeHeliAir(); };
+      heliAirEl.querySelectorAll('[data-i]').forEach(el => el.onclick = () => { heliAirSel = Number(el.getAttribute('data-i')); heliAirRender(); });
+    }
+    function openHeliAir() {
+      if (!heliAirEl) {
+        heliAirEl = document.createElement('div');
+        heliAirEl.style.cssText = 'position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 90px);max-width:420px;margin:0 auto;max-height:72vh;overflow:auto;z-index:1100;background:#fff;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.35);padding:14px;font-family:inherit;word-break:keep-all;overflow-wrap:anywhere;';
+        document.body.appendChild(heliAirEl);
+      }
+      heliAirEl.style.display = 'block';
+      heliAirCtx = null; heliAirSel = 0; heliAirRender();
+      heliAirCompute().then(c => { if (c && heliAirEl.style.display !== 'none') { heliAirCtx = c; heliAirRender(); } });
+    }
+    function closeHeliAir() { heliAirSeq++; if (heliAirEl) heliAirEl.style.display = 'none'; }
+    function heliAirOpen() { return !!heliAirEl && heliAirEl.style.display !== 'none'; }
+    function heliAirRefresh() { if (heliAirOpen()) openHeliAir(); }   // 목적지를 새로 검색하면 비교 칸 갱신
+
     function startWatch(high) {
       if (watchId !== null) navigator.geolocation.clearWatch(watchId);
       watchId = navigator.geolocation.watchPosition(onPosition, err => {
@@ -2300,7 +2424,13 @@
     const HW_TG = {"통영대전고속도로":{"판암IC":[127.468172,36.317773],"남대전IC":[127.475562,36.268588],"추부IC":[127.481004,36.196258],"금산IC":[127.52525,36.105547],"무주IC":[127.652634,35.976376]},"경부고속도로":{"청주IC":[127.380581,36.624987],"옥산IC":[127.373008,36.655849],"천안IC":[127.165925,36.82683],"목천IC":[127.228691,36.76519],"북천안IC":[127.183593,36.898478],"안성IC":[127.150588,36.996048]},"당진영덕고속도로":{"면천IC":[126.651676,36.823616],"고덕IC":[126.701365,36.7579],"예산수덕사IC":[126.780131,36.675719],"신양IC":[126.863272,36.589985],"유구IC":[126.970402,36.565238],"마곡사IC":[127.025511,36.496805],"공주IC":[127.128441,36.48539],"서세종IC":[127.191075,36.492752],"남세종IC":[127.29493,36.422782]},"논산천안고속도로":{"서공주IC":[127.054122,36.457977],"연무IC":[127.05791,36.144602],"서논산IC":[127.057479,36.22144],"탄천IC":[127.070205,36.301101],"남공주IC":[127.086558,36.423361],"정안IC":[127.122327,36.621535],"남풍세IC":[127.140821,36.719971],"남천안IC":[127.167984,36.751552],"공주IC":[127.128441,36.48539]},"서천공주고속도로":{"동서천IC":[126.775177,36.052804],"서부여IC":[126.795622,36.238052],"부여IC":[126.854331,36.294955],"청양IC":[126.942627,36.378122],"서공주IC":[127.054122,36.457977]},"서해안고속도로":{"군산IC":[126.790358,36.002839],"서천IC":[126.688404,36.095812],"춘장대IC":[126.605575,36.168109],"무창포IC":[126.564950,36.241275],"대천IC":[126.571081,36.331531],"광천IC":[126.592970,36.498868],"홍성IC":[126.561570,36.595421],"해미IC":[126.557238,36.708489],"서산IC":[126.569240,36.809532],"당진IC":[126.70233,36.89517],"송악IC":[126.784933,36.934386],"서평택IC":[126.86397,36.994093]},"아산청주고속도로":{"아산IC":[126.973069,36.821257],"현충사IC":[127.043262,36.786814],"서천안IC":[127.139438,36.761559]}};
     // 진입 쪽 TG 점과 TG 뒤 램프 선 (카카오 경로 안내의 '톨게이트 진입' 점 / 램프 선). 장소검색 TG 점은 출구 쪽일 수 있어 이 표에 있으면 그것을 씀. dir: 램프가 향하는 km 방향
     const HW_TGIN = {'서천공주고속도로':{'동서천IC':{x:126.7859602,y:36.0434748}},'호남고속도로(지선)':{'논산IC':{x:127.13289234678429,y:36.12343002837884},'양촌IC(순천)':{x:127.2169170424215,y:36.15955485935599,v:{x:127.221785,y:36.158868}},'양촌IC(천안)':{x:127.2172603866495,y:36.15855669688173},'계룡IC':{x:127.27640675604701,y:36.25302973053166,v:{x:127.2731276,y:36.2537947}},'서대전TG':{x:127.32421141222117,y:36.2890261764883},'익산IC':{x:127.11070887560574,y:35.989166619014085}},'호남고속도로':{'익산IC':{x:127.11070887560574,y:35.989166619014085},'논산IC':{x:127.13289234678429,y:36.12343002837884}},'아산청주고속도로':{'현충사IC':{x:127.04301096527432,y:36.786262591702894,sx:127.04326,sy:36.78686,v:{x:127.0432447,y:36.7863236},dir:-1,ramp:[[127.03895098812613,36.78659933534515],[127.0405526386105,36.78663929978994],[127.04248365501036,36.78632142955585],[127.04301096527432,36.786262591702894],[127.0436841333633,36.78618690098278],[127.04407600270082,36.78620807404264],[127.04438878224282,36.78628268020089],[127.04460051446702,36.786374497230284],[127.0448562751649,36.78652974879421],[127.04516592635237,36.786856653253544],[127.04526507436171,36.786992623437165],[127.04558481440436,36.78740972400816],[127.04694401623465,36.788934574642475],[127.04713268317518,36.7890802721078],[127.04725513624405,36.789144334342346],[127.04743360508748,36.789208845054794],[127.04763492657654,36.78923749198866],[127.04782537960257,36.78923901671602],[127.04807262854978,36.78917791433139],[127.0482751761492,36.78910744215134],[127.0484232679434,36.788910371276664],[127.04848073180908,36.78879367987441],[127.04849338333712,36.78867662998084],[127.04849449753995,36.788586522662854],[127.04845102253303,36.788478035406335],[127.04837393866109,36.78836927925626],[127.04827411471383,36.788287375981675],[127.04816264217912,36.78824142590507],[127.0480064693816,36.78818610635613],[127.04768169487558,36.788174494994756],[127.04741215447899,36.78822640645596],[127.04669304348235,36.78839186618745],[127.04632222801713,36.78847900994722],[127.04622117761103,36.78849622296888],[127.04513068456747,36.78879386903728],[127.04434344997445,36.78903086054492],[127.04383729610585,36.789189002039876]]}}};
-    function hwGate(hw, ic) { const tin = HW_TGIN[hw] && HW_TGIN[hw][ic.n]; if (tin) return { x: tin.x, y: tin.y }; return hwGateOld(hw, ic); }
+    // 차로(상/하)마다 TG가 다른 IC (OSM 램프 추출 값: ic_ramps.json)
+    const HW_TGLN = {
+      '경부고속도로': { '청주IC': { '하': { x: 127.3799918, y: 36.6247003 } }, '옥산IC': { '하': { x: 127.3700623, y: 36.6570635 } } },
+      '당진영덕고속도로': { '서세종IC': { '상': { x: 127.1917981, y: 36.4929167 }, '하': { x: 127.1917981, y: 36.4929167 } } },
+      '아산청주고속도로': { '서천안IC': { '상': { x: 127.1372319, y: 36.7610279 } } }
+    };
+    function hwGate(hw, ic, lane) { const tl = lane && HW_TGLN[hw] && HW_TGLN[hw][ic.n] && HW_TGLN[hw][ic.n][lane]; if (tl) return { x: tl.x, y: tl.y }; const tin = HW_TGIN[hw] && HW_TGIN[hw][ic.n]; if (tin) return { x: tin.x, y: tin.y }; return hwGateOld(hw, ic); }
     function hwGateOld(hw, ic) { const g = HW_TG[hw] && HW_TG[hw][ic.n]; return g ? { x: g[0], y: g[1] } : { x: ic.x, y: ic.y }; }
     // 진입 IC를 막 지난 본선 위 지점 (진행 방향으로 IC에서 300m 앞, 고른 방향 차로 쪽 9m)
     // IC 좌표 자체를 경유로 쓰면 반대 차로로 잡힐 수 있어서 이 점을 경유로 사용
@@ -2470,7 +2600,7 @@
       // 목적지가 IC 톨게이트 바로 옆(400m 이내)이면 그 IC를 진입 IC로 (IC 중심 km보다 조금 앞이라 한 IC 전으로 잡히는 것을 막음)
       {
         const cosy = Math.cos(Number(it.y) * Math.PI / 180);
-        const near = data.ics.filter(i => !(i.no && i.no === lane)).map(i => { const gg = hwGate(hw, i); return { i, d: Math.hypot((Number(it.x) - gg.x) * 111320 * cosy, (Number(it.y) - gg.y) * 110540) }; }).filter(o => o.d <= 400).sort((x, y) => x.d - y.d)[0];
+        const near = data.ics.filter(i => !(i.no && i.no === lane)).map(i => { const gg = hwGate(hw, i, lane); return { i, d: Math.hypot((Number(it.x) - gg.x) * 111320 * cosy, (Number(it.y) - gg.y) * 110540) }; }).filter(o => o.d <= 400).sort((x, y) => x.d - y.d)[0];
         if (near) ic = near.i;
       }
       const rg = (HW_RANGE[hw] || []).find(r => r.l === lane && km >= r.lo && km <= r.hi);
@@ -2491,7 +2621,7 @@
         b.onclick = async ev => {
           ev.stopPropagation();
           // 출동대 -> 진입 IC 톨게이트까지만 카카오로 탐색하고, IC -> 주소는 이정선을 따라 직접 이어 붙임
-          const g0 = hwGate(hw, ic);
+          const g0 = hwGate(hw, ic, lane);
           const tinF = HW_TGIN[hw] && HW_TGIN[hw][ic.n];
           const g = tinF ? Object.assign({}, g0, { nm: '진입TG', x: tinF.sx || g0.x, y: tinF.sy || g0.y }) : await hwTgFind(ic, g0);
           const kk0 = hwKmAt(hw, Number(it.y), Number(it.x));
@@ -2521,7 +2651,7 @@
             const cand = data.ics.filter(i => (fwd2 ? i.km > kk0.km : i.km < kk0.km) && i.no !== L2);
             if (cand.length) {
               const ia = cand.reduce((m, i) => (fwd2 ? i.km < m.km : i.km > m.km) ? i : m);
-              const gB = await hwTgFind(ia, hwGate(hw, ia));
+              const gB = await hwTgFind(ia, hwGate(hw, ia, lane));
               let osrB = null;
               {
                 const L2b = lane === '상' ? '하' : '상';
@@ -2549,7 +2679,7 @@
           }
           if (kk0 && rg && rg.alt) {   // 진입 IC가 둘인 구간: 두 IC를 두 후보로 (출발 위치에서 가까운 TG가 먼저)
             const ia = rg.alt;
-            const gB = await hwTgFind(ia, hwGate(hw, ia));
+            const gB = await hwTgFind(ia, hwGate(hw, ia, lane));
             altB = { x: gB.x, y: gB.y, link: ia.link, nameA: ic.n + ' 진입', name: ia.n + ' 진입' };
           }
           // TG 뒤 램프 구간: TG에서 진행 방향 본선(고른 차로) 위 점까지 카카오 경로를 받아 램프를 그대로 따라가게 함 (실패하면 직선 연결)
@@ -2714,6 +2844,7 @@
     function gotoPlace(it) {
       const ll = new kakao.maps.LatLng(it.y, it.x);
       destItem = it;
+      if (typeof heliAirRefresh === 'function') heliAirRefresh();
       if (!destMarker) {
         destMarker = new kakao.maps.Marker({ position: ll, map });
         // 정보창을 X로 닫아도 마커를 다시 터치하면 대장·로드뷰·출동경로 창이 다시 열림
@@ -4982,9 +5113,11 @@
     document.getElementById('followBtn').onclick = () => { if (testOrigin) clearTestOrigin(); setTrackMode(trackMode === 'follow' ? 'none' : 'follow'); };
     document.getElementById('northBtn').onclick = () => setTrackMode(trackMode === 'north' ? 'none' : 'north');
     document.getElementById('heliBtn').onclick = e => {
+      const btn = e.currentTarget;
+      if (heliOn && !heliAirOpen()) { openHeliAir(); return; }   // 마커만 켜져 있으면 창을 다시 연다
       heliOn = !heliOn;
-      e.currentTarget.classList.toggle('on', heliOn);
-      if (heliOn) loadHeli();
+      btn.classList.toggle('on', heliOn);
+      if (heliOn) { loadHeli(); openHeliAir(); } else closeHeliAir();
       updateHeli();
     };
 
