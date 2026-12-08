@@ -962,18 +962,18 @@
       }, { passive: true });
     });
 
-    function playBeepSequence(tones) {
+    function playBeepSequence(tones, wtype, vol) {
       ensureAudioCtx();
       if (!audioCtx) return;
       let t = audioCtx.currentTime + 0.02;
       tones.forEach(([freq, dur, gap]) => {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = 'triangle';
+        osc.type = wtype || 'triangle';
         osc.frequency.setValueAtTime(freq, t);
 
         gain.gain.setValueAtTime(0.001, t);
-        gain.gain.exponentialRampToValueAtTime(0.35, t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(vol || 0.35, t + 0.015);
         gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
 
         osc.connect(gain);
@@ -1007,9 +1007,9 @@
       lastAlertSoundAt = now;
 
       if (level === 'danger') {
-        playBeepSequence([[880, 0.12, 0.05], [660, 0.12, 0.05], [980, 0.18, 0]]);
+        playBeepSequence([[1200, 0.1, 0.06], [1200, 0.1, 0.06], [1200, 0.1, 0.06], [1200, 0.1, 0]], 'square', 0.25);
       } else if (level === 'warn') {
-        playBeepSequence([[660, 0.12, 0.06], [520, 0.14, 0]]);
+        playBeepSequence([[700, 0.22, 0.14], [700, 0.22, 0]], 'square', 0.22);
       }
     }
 
