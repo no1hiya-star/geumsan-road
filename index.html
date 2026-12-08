@@ -2061,10 +2061,37 @@
       box.appendChild(btn);
       return box;
     }
+    // 관리 부서 이름(○○군청 등)으로 등록된 운동장/경기장 헬기장: 좌표 근처 시설 이름을 카카오로 찾아 이름으로 씀 (한 번 찾으면 기기에 저장)
+    let heliNmCache = {};
+    try { heliNmCache = JSON.parse(localStorage.getItem('heliNm') || '{}') || {}; } catch (e) { heliNmCache = {}; }
+    const heliNmKey = h => h.x + ',' + h.y;
+    function heliNmNeed(h) { return /(군청|시청|구청|도청)/.test(h.n || '') && /\)$/.test(h.n || '') && ['운동장', '경기장', '기타대상', '', undefined].indexOf(h.k) >= 0; }
+    function heliFixName(h) { const c = heliNmCache[heliNmKey(h)]; if (c && heliNmNeed(h)) { h.n0 = h.n; h.n = c; } }
+    async function heliResolveNames(list) {
+      if (!(window.kakao && kakao.maps && kakao.maps.services)) return;
+      const ps = new kakao.maps.services.Places();
+      const ok = /운동장|경기장|체육|스타디움|구장|광장|공원/;
+      const find = (h, q) => new Promise(res => {
+        ps.keywordSearch(q, (r, st) => { if (st !== kakao.maps.services.Status.OK) return res(null); const f = r.find(v => ok.test(v.place_name)); res(f ? f.place_name : null); }, { location: new kakao.maps.LatLng(h.y, h.x), radius: 500, sort: kakao.maps.services.SortBy.DISTANCE });
+      });
+      let dirty = false;
+      for (const h of list) {
+        if (!heliNmNeed(h)) continue;
+        const k = heliNmKey(h);
+        if (heliNmCache[k] !== undefined) continue;
+        let nm = await find(h, '운동장'); if (!nm) nm = await find(h, '경기장'); if (!nm) nm = await find(h, '체육');
+        heliNmCache[k] = nm || ''; dirty = true;
+        if (nm) { h.n0 = h.n; h.n = nm; }
+        await new Promise(r => setTimeout(r, 150));
+      }
+      if (dirty) { try { localStorage.setItem('heliNm', JSON.stringify(heliNmCache)); } catch (e) { /* 저장 못 해도 다음에 다시 찾음 */ } }
+    }
     function loadHeli() {
       if (heliLoaded || heliLoading) return;
       heliLoading = true;
       fetch('./heliports.json').then(r => r.ok ? r.json() : []).catch(() => []).then(list => {
+        list.forEach(heliFixName);
+        setTimeout(() => heliResolveNames(list), 1500);
         list.forEach(h => {
           const pos = new kakao.maps.LatLng(h.y, h.x);
           const el = document.createElement('div');
@@ -2116,8 +2143,9 @@
     function heliIsRoof(h) { return /옥상|고층건축물/.test((h.k || '') + ' ' + (h.n || '') + ' ' + (h.a || '')); }
     function heliIsHosp(h) { return /병원|의료원/.test((h.n || '') + ' ' + (h.k || '')); }   // 병원 헬기장은 구급대 착륙지점으로 못 씀
     async function heliAirList() {
-      if (heliAllList) return heliAllList;
+      if (heliAllList) { heliAllList.forEach(heliFixName); return heliAllList; }
       try { const r = await fetch('./heliports.json'); heliAllList = r.ok ? await r.json() : []; } catch (e) { heliAllList = []; }
+      heliAllList.forEach(heliFixName);
       return heliAllList;
     }
     // 차량 소요시간(분) / 거리(km). 경로를 못 구하면 직선거리로 어림
