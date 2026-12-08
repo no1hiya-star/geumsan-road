@@ -130,6 +130,12 @@
     }
     #zoomCtl button { width: 44px; height: 44px; border: 0; background: #fff; font: 700 24px/1 sans-serif; color: #0f172a; cursor: pointer; }
     #zoomCtl button + button { border-top: 1px solid #cbd5e1; }
+    #northBtn {
+      position: fixed; left: 8px; top: calc(env(safe-area-inset-top, 0px) + 150px); z-index: 1050;
+      width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; font-size: 22px; line-height: 1;
+      box-shadow: 0 1px 6px rgba(0,0,0,.35); cursor: pointer; padding: 0;
+    }
+    #northBtn.on { background: #2563eb; }
     #speedBadge {
       position: fixed; left: 8px; bottom: 150px; z-index: 1050;
       box-sizing: border-box; width: 116px;
@@ -543,6 +549,7 @@
     <button id="zoomIn" type="button" aria-label="지도 확대">+</button>
     <button id="zoomOut" type="button" aria-label="지도 축소">−</button>
   </div>
+  <button id="northBtn" type="button" aria-label="지도 북쪽 고정 모드">🧭</button>
   <div id="briefPage" role="dialog" aria-label="출동 브리핑"><div id="briefHead"><span>📋 출동 브리핑</span><button id="briefClose" type="button" aria-label="닫기">닫기</button></div><div id="briefBody"></div></div>
 
   <div id="bldgSheet" role="dialog" aria-label="건축물대장 정보">
@@ -599,7 +606,7 @@
     </div>
     <div id="rowMain" class="brow">
       <button id="followBtn" type="button" aria-label="내 위치 따라가기 모드">🎯 내 위치</button>
-      <button id="northBtn" type="button" aria-label="지도 북쪽 고정 모드">🧭 북쪽 고정</button>
+      <button id="heliBtn" type="button" aria-label="헬기장 표시 전환">🚁 헬기장</button>
       <button id="soundBtn" class="on" type="button" aria-label="위험 구간 경고음 켜기 또는 끄기">🔊 경고음</button>
       <button id="foldBtn" type="button" aria-label="아래 메뉴 접기 또는 펼치기">⌄ 접기</button>
     </div>
@@ -810,6 +817,8 @@
     let stopAnchor = null;      // 멈춤 판정 기준점 {lat, lng, t}
     const trail = [];           // 최근 위치 (진행 방향 계산용)
     const facMarkers = [];
+    const heliMarkers = [];
+    let heliLoading = false, heliLoaded = false, heliOn = false;
     let items = [];
     let grid = new Map();
     let wideGrid = new Map();   // 4m 초과 도로 판정용 격자 (chungnam_all.geojson)
@@ -1522,6 +1531,7 @@
       mapRotation += d;
       mapEl.style.transform = 'rotate(' + (-mapRotation) + 'deg)';
       facMarkers.forEach(o => { if (o.el) o.el.style.transform = 'rotate(' + mapRotation + 'deg)'; });
+      heliMarkers.forEach(o => { if (o.el) o.el.style.transform = 'rotate(' + mapRotation + 'deg)'; });
       if (hazardEl) hazardEl.style.transform = 'rotate(' + mapRotation + 'deg)';
       if (infoWin && infoWin.el) infoWin.el.style.transform = 'rotate(' + mapRotation + 'deg)';
       if (typeof routeMarkers !== 'undefined') {
@@ -1990,6 +2000,67 @@
       if (!map) return;
       ensureFacRegions();
       renderFacilities();
+      updateHeli();
+    }
+
+    // ===== 헬기장 H 마커 (🚁 헬기장 버튼으로 켜고 끔, 별표는 한글 표와 자주 쓰는 목록에 둘 다 있는 곳) =====
+    function heliInfoBox(h) {
+      const box = document.createElement('div');
+      box.style.cssText = 'padding:10px 12px;font-size:13px;line-height:1.55;min-width:220px;max-width:340px;box-sizing:border-box;word-break:keep-all;overflow-wrap:anywhere;';
+      const line = (t, bold) => { if (!t) return; const d = document.createElement(bold ? 'b' : 'div'); d.textContent = t; if (bold) d.style.cssText = 'font-size:14px;'; box.appendChild(d); if (bold) box.appendChild(document.createElement('br')); };
+      line((h.st ? '★ ' : '') + h.n, true);
+      line('헬기장' + (h.k ? ' / ' + h.k : '') + (h.s ? ' / ' + h.s : ''));
+      line(h.a);
+      line(h.t ? '연락처 ' + h.t : '');
+      const sp = [h.z && '크기 ' + h.z, h.f, h.w && h.w !== '-' && '하중 ' + h.w, h.l && '조명 ' + h.l].filter(Boolean);
+      if (sp.length) line(sp.join(' / '));
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = '🧭 찾아가기';
+      btn.style.cssText = 'margin:8px 0 0 44px;width:calc(100% - 44px);padding:7px 10px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-weight:700;font-size:12px;cursor:pointer;';
+      btn.addEventListener('click', ev => { ev.stopPropagation(); runRouteGuidance({ name: h.n, x: h.x, y: h.y }); });
+      box.appendChild(btn);
+      return box;
+    }
+    function loadHeli() {
+      if (heliLoaded || heliLoading) return;
+      heliLoading = true;
+      fetch('./heliports.json').then(r => r.ok ? r.json() : []).catch(() => []).then(list => {
+        list.forEach(h => {
+          const pos = new kakao.maps.LatLng(h.y, h.x);
+          const el = document.createElement('div');
+          el.setAttribute('role', 'button');
+          el.setAttribute('aria-label', h.n + ' 헬기장 정보 보기');
+          el.style.cssText = 'position:relative;width:26px;height:26px;border-radius:50%;background:#1d4ed8;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);color:#fff;font:800 15px/22px sans-serif;text-align:center;cursor:pointer;transform-origin:50% 50%;transform:rotate(' + mapRotation + 'deg);';
+          el.textContent = 'H';
+          if (h.st) {
+            const st = document.createElement('span');
+            st.textContent = '★';
+            st.style.cssText = 'position:absolute;right:-8px;top:-10px;font:900 15px/1 sans-serif;color:#facc15;text-shadow:0 0 2px #000,0 0 2px #000;';
+            el.appendChild(st);
+          }
+          const m = new kakao.maps.CustomOverlay({ position: pos, xAnchor: 0.5, yAnchor: 0.5, zIndex: 6, content: el });
+          el.addEventListener('click', ev => {
+            ev.stopPropagation();
+            if (rvPickerActive) { if (typeof window.moveRvPickerTo === 'function') window.moveRvPickerTo(pos); return; }
+            infoWin.setContent(heliInfoBox(h));
+            infoWin.setPosition(pos);
+            infoWin.open(map);
+          });
+          heliMarkers.push({ m, el, shown: false });
+        });
+        heliLoaded = true;
+        heliLoading = false;
+        updateHeli();
+      });
+    }
+    function updateHeli() {
+      if (!map) return;
+      const show = heliOn && map.getLevel() <= 10;
+      heliMarkers.forEach(o => {
+        if (show && !o.shown) { o.m.setMap(map); o.shown = true; }
+        else if (!show && o.shown) { o.m.setMap(null); o.shown = false; }
+      });
     }
 
     function startWatch(high) {
@@ -2453,7 +2524,19 @@
                   if (kpb && kpb.dist < 30) osrB = { x: PB.x, y: PB.y, km: kpb.km };
                 }
               }
-              altB = { x: gB.x, y: gB.y, k1: ia.km, mid: ic.km, nameA: ic.n + ' 진입', name: ia.n + ' 진입 / ' + ic.n + ' 회차', osr: osrB };
+              // 회차 IC에서 TG로 나갔다가 반대 차로로 다시 들어오는 구간: 회차 IC 1.5km 전(진행 차로)에서 1.5km 뒤(돌아오는 차로)까지의 OSRM 경로용 두 점
+              let turnB = null;
+              {
+                const L2t = lane === '상' ? '하' : '상';
+                const spT = Math.abs(kk0.km - ic.km) - 0.2;
+                if (Math.abs(ia.km - ic.km) >= 3.5 && spT >= 0.3) {
+                  const Q1 = hwViaPoint(data, hw, L2t, ic, kk0.km, -1.5);
+                  const Q2 = hwViaPoint(data, hw, lane, ic, kk0.km, Math.min(1.5, spT));
+                  const q1 = hwKmAt(hw, Q1.y, Q1.x), q2 = hwKmAt(hw, Q2.y, Q2.x);
+                  if (q1 && q2 && q1.dist < 30 && q2.dist < 30) turnB = { p1: { x: Q1.x, y: Q1.y, km: q1.km }, p2: { x: Q2.x, y: Q2.y, km: q2.km }, g: { x: g.x, y: g.y } };
+                }
+              }
+              altB = { x: gB.x, y: gB.y, k1: ia.km, mid: ic.km, nameA: ic.n + ' 진입', name: ia.n + ' 진입 / ' + ic.n + ' 회차', osr: osrB, turn: turnB };
             }
           }
           if (kk0 && rg && rg.alt) {   // 진입 IC가 둘인 구간: 두 IC를 두 후보로 (출발 위치에서 가까운 TG가 먼저)
@@ -3896,6 +3979,26 @@
             }
             return { msg: msgs.join(' ; ') };
           };
+          // OSRM 회차: 진행 차로 위 점 -> (회차 IC TG 경유) -> 돌아오는 차로 위 점. 회차 IC로 나갔다가 다시 들어오는 선을 돌려줌 (본선 20m 이상 벗어나 TG를 60m 안에 지나고 길이가 9km 이하일 때만)
+          const osrmTurn = async T => {
+            const cs = Math.cos(Number(T.g.y) * Math.PI / 180), kx = 111320 * cs, ky = 110540;
+            const f6 = v => Number(v).toFixed(6);
+            const a = `${f6(T.p1.x)},${f6(T.p1.y)}`, b = `${f6(T.p2.x)},${f6(T.p2.y)}`, g = `${f6(T.g.x)},${f6(T.g.y)}`;
+            const get = async co => {
+              const ctl = new AbortController();
+              const tm = setTimeout(() => ctl.abort(), 8000);
+              try { const rr = await fetch(`${OSRM_BASE}/route/v1/driving/${co}?overview=full&geometries=geojson&steps=false`, { signal: ctl.signal }); return await rr.json(); } catch (er) { return null; } finally { clearTimeout(tm); }
+            };
+            const js = await Promise.all([get(`${a};${b}`), get(`${a};${g};${b}`)]);
+            for (const j of js) {
+              const rt = j && j.code === 'Ok' && j.routes && j.routes[0];
+              if (!rt) continue;
+              const cc = rt.geometry.coordinates.map(q => ({ lat: q[1], lng: q[0] }));
+              const gB2 = Math.min(...cc.map(q => Math.hypot((q.lng - T.g.x) * kx, (q.lat - T.g.y) * ky)));
+              if (Math.max(...j.waypoints.map(w => w.distance)) <= 60 && gB2 <= 60 && rt.distance <= 9000 && rt.distance >= 2500) return cc;
+            }
+            return null;
+          };
           // OSRM 전체: 출발 위치에서 TG를 지나 본선 점까지 OSRM 한 번으로 받음 (직행/TG 경유를 동시에 요청, 직행 우선). TG를 60m 안에 지나고 길이가 카카오 경로와 크게 다르지 않으면 채택
           const osrmFull = async (tx, ty, O, refDist, hwN) => {
             const cs = Math.cos(Number(ty) * Math.PI / 180), kx = 111320 * cs, ky = 110540;
@@ -3975,23 +4078,34 @@
               let lnB = B.link
                 ? [].concat(B.link.pre || []).reduce((acc, p) => acc.concat(hwLine(p.hw, p.k1, p.k2)), []).concat(hwLine(destItem.hwLeg.hw, B.link.jct, destItem.hwLeg.k2))
                 : hwLine(destItem.hwLeg.hw, B.k1, B.mid).concat(hwLine(destItem.hwLeg.hw, B.mid, destItem.hwLeg.k2));
-              let kpB = dB.path;
+              let kpB = dB.path, headB = null;
               if (B.osr && dB.path.length > 2) {
                 try {
                   const rfB = await osrmFull(B.x, B.y, B.osr, dB.distance, destItem.hwLeg.hw);
                   const rB = rfB.kp ? { full: true } : await osrmTry(dB.path, B.x, B.y, B.osr);
                   if (rfB.kp) {
                     lnB = rfB.ramp.concat(hwLine(destItem.hwLeg.hw, B.osr.km, B.mid)).concat(hwLine(destItem.hwLeg.hw, B.mid, destItem.hwLeg.k2));
-                    kpB = rfB.kp;
+                    kpB = rfB.kp; headB = rfB.ramp;
                     dB = Object.assign({}, dB, { distance: rfB.dist, duration: rfB.dur });
                     destItem.dbgAB += ' / B OSRM전체 ' + rfB.tag;
                   } else if (rB.cc) {
                     lnB = rB.cc.concat(hwLine(destItem.hwLeg.hw, B.osr.km, B.mid)).concat(hwLine(destItem.hwLeg.hw, B.mid, destItem.hwLeg.k2));
-                    kpB = dB.path.slice(0, rB.i);
+                    kpB = dB.path.slice(0, rB.i); headB = rB.cc;
                     dB = Object.assign({}, dB, { distance: Number(dB.distance || 0) - rB.acc, duration: Number(dB.duration || 0) - rB.acc / 8.3 });
                     destItem.dbgAB += ' / B OSRM램프 ' + rB.tag;
                   } else destItem.dbgAB += ' / B OSRM거절 ' + rB.msg;
                 } catch (e) { destItem.dbgAB += ' / B OSRM실패'; }
+                // 회차 IC: 본선을 달리다 TG로 나갔다가 반대 차로로 다시 들어오는 선 (OSRM)
+                if (headB && B.turn) {
+                  try {
+                    const tr = await osrmTurn(B.turn);
+                    if (tr) {
+                      const hwT = destItem.hwLeg.hw;
+                      lnB = headB.concat(hwLine(hwT, B.osr.km, B.turn.p1.km)).concat(tr).concat(hwLine(hwT, B.turn.p2.km, destItem.hwLeg.k2));
+                      destItem.dbgAB += ' / 회차 OSRM';
+                    } else destItem.dbgAB += ' / 회차 OSRM거절';
+                  } catch (e) { destItem.dbgAB += ' / 회차 OSRM실패'; }
+                }
               }
               opts.push(Object.assign(mkOpt(dB, kpB, lnB, B.x, B.y, B.name, B.name), { avoid: 'motorway' }));
               destItem.dbgAB += ' / A ' + Math.round(opts[0].data.duration / 60) + '분 B ' + Math.round(opts[1].data.duration / 60) + '분';
@@ -4056,7 +4170,7 @@
           const j = 1 - destItem.optIdx;
           const b = document.createElement('button');
           b.id = 'routeOptBar';
-          b.style.cssText = 'position:fixed;left:8px;max-width:62%;top:calc(env(safe-area-inset-top,0px) + 158px);z-index:1050;' + btnCss('#1d4ed8', false);
+          b.style.cssText = 'position:fixed;left:60px;max-width:62%;top:calc(env(safe-area-inset-top,0px) + 158px);z-index:1050;' + btnCss('#1d4ed8', false);
           b.innerHTML = optLabel(destItem.opts[j]);
           b.onclick = async () => {
             const o2 = destItem.opts[j];
@@ -4853,6 +4967,12 @@
     document.getElementById('zoomOut').onclick = () => { if (map) map.setLevel(map.getLevel() + 1, { animate: true }); };
     document.getElementById('followBtn').onclick = () => { if (testOrigin) clearTestOrigin(); setTrackMode(trackMode === 'follow' ? 'none' : 'follow'); };
     document.getElementById('northBtn').onclick = () => setTrackMode(trackMode === 'north' ? 'none' : 'north');
+    document.getElementById('heliBtn').onclick = e => {
+      heliOn = !heliOn;
+      e.currentTarget.classList.toggle('on', heliOn);
+      if (heliOn) loadHeli();
+      updateHeli();
+    };
 
     // ===== Windy 기상 지도 =====
     function windyUrl(lat, lng, ov) {
