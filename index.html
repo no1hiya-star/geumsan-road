@@ -209,6 +209,11 @@
     #cctvBar { position: fixed; left: 8px; top: 110px; z-index: 1050; display: none; flex-wrap: nowrap; gap: 6px; white-space: nowrap; }
     #cctvBar button { height: 40px; flex: 0 0 auto; min-width: 0; padding: 0 13px; border: 0; border-radius: 20px; background: #7c2d12; color: #fff; font: 700 15px/40px sans-serif; box-shadow: 0 1px 6px rgba(0,0,0,.35); cursor: pointer; }
     #cctvBar button.on { background: #fff; color: #7c2d12; box-shadow: inset 0 0 0 2px #7c2d12, 0 1px 6px rgba(0,0,0,.35); }
+    .cctvPin { display: flex; flex-direction: column; align-items: center; cursor: pointer; transform: translateY(-4px); }
+    .cctvPin b { width: 30px; height: 30px; line-height: 26px; text-align: center; border-radius: 50%; background: #7c2d12; color: #fff; font: 700 15px/26px sans-serif; border: 2px solid #fff; box-shadow: 0 1px 5px rgba(0,0,0,.4); box-sizing: border-box; }
+    .cctvPin i { width: 0; height: 0; border: 6px solid transparent; border-top-color: #7c2d12; margin-top: -2px; }
+    .cctvPin.on b { background: #fff; color: #7c2d12; border-color: #7c2d12; }
+    .cctvPin.on i { border-top-color: #7c2d12; }
     #cctvSheet { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1150; background: #fff; border-radius: 16px 16px 0 0; box-shadow: 0 -2px 12px rgba(0,0,0,.3); padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 16px); }
     #cctvSheet.open { display: block; }
     #cctvHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 700 16px/1.3 sans-serif; color: #0f172a; margin-bottom: 8px; }
@@ -4555,7 +4560,7 @@
           renderRouteOnMap(data.path, hazards, !isReroute);
           if (first && !isReroute) routeStartUi();
 
-          const dbgTxt = destItem.hwLeg ? ' / 고속도로' + (destItem.hwNote ? ' / ' + destItem.hwNote : '') + (destItem.dbgAB || '') + ' / ' + (destItem.dbgTg || '') + '<span class="hwWarn">' + HW_WARN.replace('\n', '<br>') + '</span>' : '';
+          const dbgTxt = destItem.hwLeg ? ' / 고속도로' + (destItem.hwNote ? ' / ' + destItem.hwNote : '') + String(destItem.dbgAB || '').split(' / ').filter(t => t && !/OSRM|램프|직행|경유|거절|실패/.test(t)).map(t => ' / ' + t).join('') + '<span class="hwWarn">' + HW_WARN.replace('\n', '<br>') + '</span>' : '';
           const distKm = (Number(data.distance || 0) / 1000).toFixed(1);
           const mins = Math.max(1, Math.round(Number(data.duration || 0) / 60));
           const top = hazards[0];
@@ -5522,7 +5527,24 @@
     }
 
     // ===== 도로 CCTV: 검색한 지점에서 10km 안의 가까운 CCTV 3개를 배너 아래 버튼으로 보여줌 =====
-    let cctvItems = [], cctvTok = 0, cctvHls = null, cctvHlsLoading = null;
+    let cctvItems = [], cctvTok = 0, cctvHls = null, cctvHlsLoading = null, cctvPins = [];
+    function cctvClearPins() { cctvPins.forEach(o => { try { o.setMap(null); } catch (e) {} }); cctvPins = []; }
+    function cctvMarkPins(sel) {
+      cctvPins.forEach((o, j) => { const el = o.getContent(); if (el && el.classList) el.classList.toggle('on', j === sel); });
+    }
+    function cctvDrawPins() {
+      cctvClearPins();
+      cctvItems.forEach((it, i) => {
+        if (!isFinite(it.x) || !isFinite(it.y)) return;
+        const el = document.createElement('div');
+        el.className = 'cctvPin';
+        el.innerHTML = '<b>' + (i + 1) + '</b><i></i>';
+        el.addEventListener('click', ev => { ev.stopPropagation(); cctvOpen(i); });
+        const o = new kakao.maps.CustomOverlay({ position: new kakao.maps.LatLng(it.y, it.x), content: el, yAnchor: 1, zIndex: 6 });
+        o.setMap(map);
+        cctvPins.push(o);
+      });
+    }
     function cctvPlaceBar() {
       const b = document.getElementById('banner'), bar = document.getElementById('cctvBar');
       if (b && bar) bar.style.top = (b.getBoundingClientRect().bottom + 8) + 'px';
@@ -5540,6 +5562,7 @@
     function cctvHide() {
       cctvTok++;
       cctvStop();
+      cctvClearPins();
       document.getElementById('cctvSheet').classList.remove('open');
       const bar = document.getElementById('cctvBar');
       bar.style.display = 'none';
@@ -5565,6 +5588,7 @@
       document.getElementById('cctvTitle').textContent = '📹' + (i + 1) + ' ' + it.n + ' / ' + cctvDist(it.d);
       document.getElementById('cctvSheet').classList.add('open');
       Array.from(document.getElementById('cctvBar').children).forEach((bt, j) => bt.classList.toggle('on', j === i));
+      cctvMarkPins(i);
       box.textContent = '영상 불러오는 중';
       const fail = () => { cctvStop(); box.textContent = '영상을 불러오지 못했습니다'; };
       try {
@@ -5590,21 +5614,12 @@
       cctvStop();
       document.getElementById('cctvSheet').classList.remove('open');
       Array.from(document.getElementById('cctvBar').children).forEach((bt) => bt.classList.remove('on'));
+      cctvMarkPins(-1);
     };
-    function cctvDbg(t) {
-      const old = document.getElementById('cctvDbg'); if (old) old.remove();
-      const el = document.createElement('div');
-      el.id = 'cctvDbg';
-      el.textContent = t;
-      el.style.cssText = 'position:fixed;left:8px;top:' + (document.getElementById('banner').getBoundingClientRect().bottom + 8) + 'px;z-index:1050;background:rgba(15,23,42,.85);color:#fff;font:12px sans-serif;padding:6px 10px;border-radius:8px;';
-      document.body.appendChild(el);
-      setTimeout(() => el.remove(), 60000);
-    }
     async function cctvShow(lat, lng) {
       cctvHide();
       const tok = cctvTok;
       lat = Number(lat); lng = Number(lng);
-      cctvDbg('CCTV 조회 중 ' + lat.toFixed(3) + ' ' + lng.toFixed(3));
       if (!isFinite(lat) || !isFinite(lng)) return;
       try {
         let r, d;
@@ -5613,12 +5628,11 @@
           d = await r.json();
           if (tok !== cctvTok) return;
           if (d.ok || r.status < 500) break;
-          cctvDbg('CCTV 다시 시도 ' + (k + 1));
         }
         if (tok !== cctvTok) return;
-        if (!d.ok || !d.items || !d.items.length) { cctvDbg(!d.ok ? ('CCTV 오류 ' + r.status + ' ' + (d.error || '')) : 'CCTV 없음 / 10km 안'); return; }
-        { const o = document.getElementById('cctvDbg'); if (o) o.remove(); }
+        if (!d.ok || !d.items || !d.items.length) return;
         cctvItems = d.items;
+        cctvDrawPins();
         const bar = document.getElementById('cctvBar');
         bar.textContent = '';
         d.items.forEach((it, i) => {
@@ -5630,7 +5644,7 @@
         });
         bar.style.display = 'flex';
         cctvPlaceBar();
-      } catch (e) { cctvDbg('CCTV 오류 ' + String(e && e.message || e).slice(0, 40)); }
+      } catch (e) {}
     }
     let windFireTok = 0;
     function loadWindFire(lat, lng) {
