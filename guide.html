@@ -102,7 +102,7 @@ html, body { margin: 0; }
     <h1>출동길라잡이 사용 설명서</h1>
     <p>목적지를 검색해 출동경로를 만들고, 경로 위 좁은 도로와 주변 정보를 한 번에 확인하는 방법입니다.</p>
     <nav class="toc" aria-label="목차">
-      <a href="#route">출동경로</a><a href="#buttons">화면 버튼</a><a href="#brief">브리핑</a><a href="#hazard">좁은 도로</a><a href="#criteria">경고 기준</a><a href="#highway">고속도로</a><a href="#weather">기상</a><a href="#report">제보</a><a href="#extra">헬기장 / 국가유산</a><a href="#sources">제공 정보와 근거</a><a href="#notes">알아둘 점</a>
+      <a href="#route">출동경로</a><a href="#buttons">화면 버튼</a><a href="#brief">브리핑</a><a href="#hazard">좁은 도로</a><a href="#criteria">경고 기준</a><a href="#highway">고속도로</a><a href="#weather">기상</a><a href="#cctv">CCTV</a><a href="#report">제보</a><a href="#extra">헬기장 / 국가유산</a><a href="#sources">제공 정보와 근거</a><a href="#notes">알아둘 점</a>
     </nav>
   </div>
 </header>
@@ -231,6 +231,7 @@ html, body { margin: 0; }
 <section id="highway">
   <h2>고속도로 목적지 주의</h2>
   <p>목적지가 고속도로 위이면 지도에서 고른 지점의 정보창에 고속도로 이름과 <b>상행 / 하행</b> 선택이 나옵니다. 방향을 고르면 그 방향으로 들어가는 <b>진입 IC</b>와 구간별 <b>출동대</b>를 보여 주고, 진입 IC까지 경로를 만듭니다.</p>
+  <p>고속도로 지점을 검색하면 정보창 아래쪽에 <b>🧭 고속도로 제외 출동</b> 버튼이 있습니다. 고속도로 본선이 아닌 그 주소 근처 일반도로로 가는 출동경로를 만들 때 씁니다. 이때도 근처 CCTV 버튼은 그대로 보입니다.</p>
   <div class="note"><b>앱이 직접 알리는 경고</b> "고속도로 구간은 정확한 길안내가 어렵습니다. 진입 IC만 참고하시고 AVL 단말기를 반드시 확인하세요."</div>
 
   <h3 class="sub">잘못 갈 수 있는 경우</h3>
@@ -258,6 +259,21 @@ html, body { margin: 0; }
     </tbody>
   </table></div>
   <p style="margin-top:12px;font-size:15px;color:var(--ink2)">실황은 관측 격자 기준이라 현장 바로 그 지점의 값과 다를 수 있습니다. 산불위험은 시군구 단위 값이라 같은 군 안에서는 어디서나 같고, 등급은 산림청이 정한 단계를 그대로 따릅니다. 불러오지 못하면 "기상청 실황을 불러오지 못했습니다"가 표시됩니다.</p>
+</section>
+
+<section id="cctv">
+  <h2>도로 CCTV</h2>
+  <p>장소나 사고 지점을 검색했을 때 반경 10km 안에 도로 CCTV가 있으면, 화면 위 배너 아래 왼쪽에 <b>📹1 📹2 📹3</b> 버튼이 나옵니다. 번호는 검색한 지점에서 가까운 순서이고, 최대 3개까지 보여 줍니다. 근처에 CCTV가 없으면 버튼이 나오지 않습니다.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>구분</th><th>내용 / 근거</th></tr></thead>
+    <tbody>
+      <tr><td>버튼</td><td>📹 번호가 작을수록 검색 지점에 가까운 CCTV. 눌러서 실시간 영상을 엽니다. 다시 누르면 다른 CCTV로 바뀝니다</td></tr>
+      <tr><td>영상 창</td><td>화면 아래에서 올라오며 제목에 번호 / CCTV 이름 / 검색 지점까지의 거리가 표시됩니다. 닫기를 누르면 영상이 멈춥니다</td></tr>
+      <tr><td>유지</td><td>"고속도로 제외 출동"이나 출동경로 안내를 시작해도 버튼은 그대로 남습니다. 다른 곳을 새로 검색하면 그 지점 기준으로 다시 찾습니다</td></tr>
+      <tr><td>자료 출처</td><td>국토교통부 국가교통정보센터 CCTV(고속도로, 국도)</td></tr>
+    </tbody>
+  </table></div>
+  <p style="margin-top:12px;font-size:15px;color:var(--ink2)">상황 확인용입니다. 영상이 안 나오거나 늦을 수 있고, 보이는 곳이 사고 지점과 다를 수 있습니다. 고속도로 사고 지점은 다른 구간의 CCTV가 더 잘 보이는 경우가 있어, 가까운 순서와 상관없이 3개를 모두 확인해 보세요.</p>
 </section>
 
 <section id="extra">
@@ -309,6 +325,7 @@ html, body { margin: 0; }
       <tr><td class="k" data-l="기능">국가유산</td><td data-l="제공하는 정보">문화재 위치, 종목, 지정번호, 시대, 수량, 소유, 관리, 소재지</td><td data-l="근거 자료">국가유산청 국가유산 Open API. 마커는 대표 좌표</td></tr>
       <tr><td class="k" data-l="기능">고속도로</td><td data-l="제공하는 정보">상행 / 하행별 진입 IC와 출동대 순위, 고속도로 위 추정 km</td><td data-l="근거 자료">한국도로공사 고속도로 이정 좌표와 IC, 영업소 위치정보 + 충남 고속도로 출동대 편성표(2026.9.26. 수정)</td></tr>
       <tr><td class="k" data-l="기능">기상</td><td data-l="제공하는 정보">풍속, 풍향, 기온, 강수, 습도와 예보, 산불위험 등급과 지수, 바람 지도</td><td data-l="근거 자료">기상청 API허브 초단기실황 / 초단기예보, 산림청 산불위험예보 산불위험지수(시군구, 공공데이터포털), Windy 지도</td></tr>
+      <tr><td class="k" data-l="기능">CCTV</td><td data-l="제공하는 정보">검색 지점 반경 10km 안의 가까운 도로 CCTV 3개 / 실시간 영상 / 거리</td><td data-l="근거 자료">국토교통부 국가교통정보센터 CCTV(고속도로, 국도)</td></tr>
       <tr><td class="k" data-l="기능">제보</td><td data-l="제공하는 정보">도로 문제를 알리는 기능</td><td data-l="근거 자료">도로 이름, 종류, 대략 위치만 서버에 저장. 이름, 전화번호, 시간, 기기 정보는 수집하지 않음</td></tr>
     </tbody>
   </table></div>
@@ -325,6 +342,7 @@ html, body { margin: 0; }
     <li>화면이 예전 그대로 보이면 앱을 완전히 닫았다 다시 열거나, 설치한 앱은 삭제하고 다시 설치하세요.</li>
   </ul>
 </section>
+
 
 <footer>출동길라잡이 / 금산소방서 현장대응단</footer>
 </main>

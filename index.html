@@ -206,8 +206,8 @@
     #windWx .wxNow { background: #166534; }
     #windWx .wxFc { background: #1e3a8a; }
     #windWx .wxFire { background: #7c2d12; }
-    #cctvBar { position: fixed; left: 8px; top: 110px; z-index: 1050; display: none; gap: 6px; }
-    #cctvBar button { height: 40px; min-width: 62px; padding: 0 10px; border: 0; border-radius: 20px; background: #7c2d12; color: #fff; font: 700 15px/40px sans-serif; box-shadow: 0 1px 6px rgba(0,0,0,.35); cursor: pointer; }
+    #cctvBar { position: fixed; left: 8px; top: 110px; z-index: 1050; display: none; flex-wrap: nowrap; gap: 6px; white-space: nowrap; }
+    #cctvBar button { height: 40px; flex: 0 0 auto; min-width: 0; padding: 0 13px; border: 0; border-radius: 20px; background: #7c2d12; color: #fff; font: 700 15px/40px sans-serif; box-shadow: 0 1px 6px rgba(0,0,0,.35); cursor: pointer; }
     #cctvBar button.on { background: #fff; color: #7c2d12; box-shadow: inset 0 0 0 2px #7c2d12, 0 1px 6px rgba(0,0,0,.35); }
     #cctvSheet { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1150; background: #fff; border-radius: 16px 16px 0 0; box-shadow: 0 -2px 12px rgba(0,0,0,.3); padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 16px); }
     #cctvSheet.open { display: block; }
