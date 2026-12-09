@@ -5607,8 +5607,14 @@
       cctvDbg('CCTV 조회 중 ' + lat.toFixed(3) + ' ' + lng.toFixed(3));
       if (!isFinite(lat) || !isFinite(lng)) return;
       try {
-        const r = await fetch(ROUTE_API_BASE.replace(/\/route$/, '/cctv') + '?lat=' + lat.toFixed(5) + '&lng=' + lng.toFixed(5));
-        const d = await r.json();
+        let r, d;
+        for (let k = 0; k < 3; k++) {
+          r = await fetch(ROUTE_API_BASE.replace(/\/route$/, '/cctv') + '?lat=' + lat.toFixed(5) + '&lng=' + lng.toFixed(5));
+          d = await r.json();
+          if (tok !== cctvTok) return;
+          if (d.ok || r.status < 500) break;
+          cctvDbg('CCTV 다시 시도 ' + (k + 1));
+        }
         if (tok !== cctvTok) return;
         if (!d.ok || !d.items || !d.items.length) { cctvDbg(!d.ok ? ('CCTV 오류 ' + r.status + ' ' + (d.error || '')) : 'CCTV 없음 / 10km 안'); return; }
         { const o = document.getElementById('cctvDbg'); if (o) o.remove(); }
