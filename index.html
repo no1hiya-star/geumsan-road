@@ -2197,8 +2197,12 @@
           el.setAttribute('role', 'button');
           el.setAttribute('aria-label', h.n + ' 헬기장 정보 보기');
           el.style.cssText = 'position:relative;width:26px;height:26px;border-radius:50%;background:#1d4ed8;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);color:#fff;font:800 15px/22px sans-serif;text-align:center;cursor:pointer;transform-origin:50% 50%;transform:rotate(' + mapRotation + 'deg);';
-          el.textContent = 'H';
-          if (h.st) {
+          if (h.air) {   // 소방항공대: H 대신 빨간 원 안의 헬기, ★ 없음
+            el.style.width = '34px'; el.style.height = '34px'; el.style.background = '#dc2626';
+            el.style.font = '19px/30px sans-serif';
+            el.textContent = '🚁';
+          } else el.textContent = 'H';
+          if (h.st && !h.air) {
             const st = document.createElement('span');
             st.textContent = '★';
             st.style.cssText = 'position:absolute;right:-8px;top:-10px;font:900 15px/1 sans-serif;color:#facc15;text-shadow:0 0 2px #000,0 0 2px #000;';
