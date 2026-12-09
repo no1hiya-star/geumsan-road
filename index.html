@@ -5590,6 +5590,13 @@
       document.getElementById('cctvSheet').classList.remove('open');
       Array.from(document.getElementById('cctvBar').children).forEach((bt) => bt.classList.remove('on'));
     };
+    function cctvDbg(t) {
+      const el = document.createElement('div');
+      el.textContent = t;
+      el.style.cssText = 'position:fixed;left:8px;top:' + (document.getElementById('banner').getBoundingClientRect().bottom + 8) + 'px;z-index:1050;background:rgba(15,23,42,.85);color:#fff;font:12px sans-serif;padding:6px 10px;border-radius:8px;';
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 5000);
+    }
     async function cctvShow(lat, lng) {
       cctvHide();
       const tok = cctvTok;
@@ -5598,7 +5605,8 @@
       try {
         const r = await fetch(ROUTE_API_BASE.replace(/\/route$/, '/cctv') + '?lat=' + lat.toFixed(5) + '&lng=' + lng.toFixed(5));
         const d = await r.json();
-        if (tok !== cctvTok || !d.ok || !d.items || !d.items.length) return;
+        if (tok !== cctvTok) return;
+        if (!d.ok || !d.items || !d.items.length) { cctvDbg(!d.ok ? ('CCTV 오류 ' + r.status + ' ' + (d.error || '')) : 'CCTV 없음 / 10km 안'); return; }
         cctvItems = d.items;
         const bar = document.getElementById('cctvBar');
         bar.textContent = '';
@@ -5611,7 +5619,7 @@
         });
         bar.style.display = 'flex';
         cctvPlaceBar();
-      } catch (e) {}
+      } catch (e) { cctvDbg('CCTV 오류 ' + String(e && e.message || e).slice(0, 40)); }
     }
     let windFireTok = 0;
     function loadWindFire(lat, lng) {
