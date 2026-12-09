@@ -2031,7 +2031,7 @@
     // ===== 국가유산 마커 (🏛️ 국가유산 버튼을 켜면 확대 시 표시) =====
     let heriP = null, heriList = null, heriOn = false;
     function getHeritage() {
-      if (!heriP) heriP = fetch('./heritage.json').then(r => r.ok ? r.json() : null).then(j => (j && Array.isArray(j.d)) ? j.d : []).catch(() => { heriP = null; return []; });
+      if (!heriP) heriP = fetch('./heritage.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => (j && Array.isArray(j.d)) ? j.d : []).catch(() => { heriP = null; return []; });
       return heriP;
     }
     function heriNo(o) {
