@@ -206,6 +206,16 @@
     #windWx .wxNow { background: #166534; }
     #windWx .wxFc { background: #1e3a8a; }
     #windWx .wxFire { background: #7c2d12; }
+    #cctvBar { position: fixed; left: 8px; top: 110px; z-index: 1050; display: none; gap: 6px; }
+    #cctvBar button { height: 40px; min-width: 62px; padding: 0 10px; border: 0; border-radius: 20px; background: #7c2d12; color: #fff; font: 700 15px/40px sans-serif; box-shadow: 0 1px 6px rgba(0,0,0,.35); cursor: pointer; }
+    #cctvBar button.on { background: #fff; color: #7c2d12; box-shadow: inset 0 0 0 2px #7c2d12, 0 1px 6px rgba(0,0,0,.35); }
+    #cctvSheet { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1150; background: #fff; border-radius: 16px 16px 0 0; box-shadow: 0 -2px 12px rgba(0,0,0,.3); padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 16px); }
+    #cctvSheet.open { display: block; }
+    #cctvHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 700 16px/1.3 sans-serif; color: #0f172a; margin-bottom: 8px; }
+    #cctvClose { flex-shrink: 0; border: 0; background: #334155; color: #fff; border-radius: 8px; font-size: 15px; padding: 5px 12px; cursor: pointer; }
+    #cctvVidBox { background: #0f172a; border-radius: 10px; overflow: hidden; min-height: 200px; display: flex; align-items: center; justify-content: center; color: #94a3b8; font: 14px sans-serif; }
+    #cctvVidBox video { width: 100%; max-height: 38vh; display: block; background: #000; }
+    #cctvNote { margin-top: 8px; font: 12px sans-serif; color: #64748b; text-align: center; }
     .turn-marker {
       display: flex; flex-direction: column; align-items: center;
       transform-origin: 50% 50%; pointer-events: auto; cursor: pointer;
@@ -572,6 +582,8 @@
   </div>
   <button id="soundBtn" class="on" type="button" aria-label="위험 구간 경고음 켜기 또는 끄기">🔊</button>
   <button id="northBtn" type="button" aria-label="지도 북쪽 고정 모드">🧭</button>
+  <div id="cctvBar"></div>
+  <div id="cctvSheet" role="dialog" aria-label="CCTV 영상"><div id="cctvHead"><span id="cctvTitle"></span><button id="cctvClose" type="button">닫기</button></div><div id="cctvVidBox"></div><div id="cctvNote">상황 확인용 / 영상이 안 나올 수 있음</div></div>
   <button id="guideBtn" type="button" aria-label="사용 설명서 열기">📖</button>
   <div id="guidePage" role="dialog" aria-label="사용 설명서"><div id="guideHead"><span>📖 사용 설명서</span><button id="guideClose" type="button" aria-label="닫기">닫기</button></div><iframe id="guideFrame" title="출동길라잡이 사용 설명서"></iframe></div>
   <div id="briefPage" role="dialog" aria-label="출동 브리핑"><div id="briefHead"><span>📋 출동 브리핑</span><button id="briefClose" type="button" aria-label="닫기">닫기</button></div><div id="briefBody"></div></div>
@@ -3073,6 +3085,7 @@
     function gotoPlace(it) {
       const ll = new kakao.maps.LatLng(it.y, it.x);
       destItem = it; heliAirDest = null; clearDestBadge();
+      if (typeof cctvShow === 'function') cctvShow(it.y, it.x);
       if (typeof heliAirRefresh === 'function') heliAirRefresh();
       if (!destMarker) {
         destMarker = new kakao.maps.Marker({ position: ll, map });
@@ -4096,6 +4109,7 @@
     async function runRouteGuidance(destItem, isReroute) {
       if (!destItem || !isFinite(destItem.x) || !isFinite(destItem.y)) return;
       if (isReroute && destItem.optIdx === -1) return;
+      if (typeof cctvHide === 'function') cctvHide();
 
       let originLat, originLng;
       if (testOrigin) {
@@ -5505,6 +5519,100 @@
         put('기상청 실황을 불러오지 못했습니다');
       }
       loadWindFire(lat, lng);
+    }
+
+    // ===== 도로 CCTV: 검색한 지점에서 10km 안의 가까운 CCTV 3개를 배너 아래 버튼으로 보여줌 =====
+    let cctvItems = [], cctvTok = 0, cctvHls = null, cctvHlsLoading = null;
+    function cctvPlaceBar() {
+      const b = document.getElementById('banner'), bar = document.getElementById('cctvBar');
+      if (b && bar) bar.style.top = (b.getBoundingClientRect().bottom + 8) + 'px';
+    }
+    (function () {
+      const b = document.getElementById('banner');
+      if (b && window.ResizeObserver) new ResizeObserver(cctvPlaceBar).observe(b);
+      window.addEventListener('resize', cctvPlaceBar);
+    })();
+    function cctvDist(m) { return m < 1000 ? m + 'm' : (m / 1000).toFixed(1).replace(/\.0$/, '') + 'km'; }
+    function cctvStop() {
+      if (cctvHls) { try { cctvHls.destroy(); } catch (e) {} cctvHls = null; }
+      document.getElementById('cctvVidBox').textContent = '';
+    }
+    function cctvHide() {
+      cctvTok++;
+      cctvStop();
+      document.getElementById('cctvSheet').classList.remove('open');
+      const bar = document.getElementById('cctvBar');
+      bar.style.display = 'none';
+      bar.textContent = '';
+      cctvItems = [];
+    }
+    function cctvLoadHls() {
+      if (window.Hls) return Promise.resolve();
+      if (cctvHlsLoading) return cctvHlsLoading;
+      cctvHlsLoading = new Promise((res, rej) => {
+        const sc = document.createElement('script');
+        sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js';
+        sc.onload = res; sc.onerror = () => { cctvHlsLoading = null; rej(new Error('hls')); };
+        document.head.appendChild(sc);
+      });
+      return cctvHlsLoading;
+    }
+    async function cctvOpen(i) {
+      const it = cctvItems[i];
+      if (!it) return;
+      const box = document.getElementById('cctvVidBox');
+      cctvStop();
+      document.getElementById('cctvTitle').textContent = '📹' + (i + 1) + ' ' + it.n + ' / ' + cctvDist(it.d);
+      document.getElementById('cctvSheet').classList.add('open');
+      Array.from(document.getElementById('cctvBar').children).forEach((bt, j) => bt.classList.toggle('on', j === i));
+      box.textContent = '영상 불러오는 중';
+      const fail = () => { cctvStop(); box.textContent = '영상을 불러오지 못했습니다'; };
+      try {
+        const v = document.createElement('video');
+        v.setAttribute('playsinline', ''); v.muted = true; v.autoplay = true; v.controls = true;
+        if (v.canPlayType('application/vnd.apple.mpegurl')) {
+          v.src = it.u; box.textContent = ''; box.appendChild(v);
+          v.addEventListener('error', fail);
+          v.play().catch(() => {});
+        } else {
+          await cctvLoadHls();
+          if (!window.Hls || !window.Hls.isSupported()) return fail();
+          box.textContent = ''; box.appendChild(v);
+          const h = new window.Hls();
+          cctvHls = h;
+          h.on(window.Hls.Events.ERROR, (e, d) => { if (d && d.fatal) fail(); });
+          h.loadSource(it.u); h.attachMedia(v);
+          v.play().catch(() => {});
+        }
+      } catch (e) { fail(); }
+    }
+    document.getElementById('cctvClose').onclick = () => {
+      cctvStop();
+      document.getElementById('cctvSheet').classList.remove('open');
+      Array.from(document.getElementById('cctvBar').children).forEach((bt) => bt.classList.remove('on'));
+    };
+    async function cctvShow(lat, lng) {
+      cctvHide();
+      const tok = cctvTok;
+      lat = Number(lat); lng = Number(lng);
+      if (!isFinite(lat) || !isFinite(lng)) return;
+      try {
+        const r = await fetch(ROUTE_API_BASE.replace(/\/route$/, '/cctv') + '?lat=' + lat.toFixed(5) + '&lng=' + lng.toFixed(5));
+        const d = await r.json();
+        if (tok !== cctvTok || !d.ok || !d.items || !d.items.length) return;
+        cctvItems = d.items;
+        const bar = document.getElementById('cctvBar');
+        bar.textContent = '';
+        d.items.forEach((it, i) => {
+          const bt = document.createElement('button');
+          bt.type = 'button';
+          bt.textContent = '📹' + (i + 1);
+          bt.onclick = () => cctvOpen(i);
+          bar.appendChild(bt);
+        });
+        bar.style.display = 'flex';
+        cctvPlaceBar();
+      } catch (e) {}
     }
     let windFireTok = 0;
     function loadWindFire(lat, lng) {
