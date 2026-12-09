@@ -205,6 +205,7 @@
     #windWx div + div { margin-top: 10px; }
     #windWx .wxNow { background: #166534; }
     #windWx .wxFc { background: #1e3a8a; }
+    #windWx .wxFire { background: #7c2d12; }
     .turn-marker {
       display: flex; flex-direction: column; align-items: center;
       transform-origin: 50% 50%; pointer-events: auto; cursor: pointer;
@@ -637,7 +638,7 @@
 
   <div id="windy" role="dialog" aria-label="Windy 기상 지도">
     <div class="top">
-      <span>Windy 기상</span>
+      <span>기상상황</span>
       <select id="windOv" aria-label="기상 레이어 선택">
         <option value="wind">바람</option>
         <option value="rain">비</option>
@@ -5503,6 +5504,40 @@
       } catch (e) {
         put('기상청 실황을 불러오지 못했습니다');
       }
+      loadWindFire(lat, lng);
+    }
+    let windFireTok = 0;
+    function loadWindFire(lat, lng) {
+      const tok = ++windFireTok;
+      if (!(window.kakao && kakao.maps && kakao.maps.services)) return;
+      new kakao.maps.services.Geocoder().coord2RegionCode(lng, lat, async (res, st) => {
+        try {
+          if (tok !== windFireTok || st !== kakao.maps.services.Status.OK) return;
+          const b = res.find((x) => x.region_type === 'B') || res[0];
+          const code = b && b.code ? String(b.code).slice(0, 5) : '';
+          if (!/^\d{5}$/.test(code)) return;
+          const r = await fetch(ROUTE_API_BASE.replace(/\/route$/, '/forest') + '?code=' + code);
+          const d = await r.json();
+          if (!d.ok || tok !== windFireTok) return;
+          const names = ['낮음', '다소높음', '높음', '매우높음'];
+          let k = 0;
+          d.d.forEach((v, i) => { if (v > d.d[k]) k = i; });
+          const el = document.getElementById('windWx');
+          const old = el.querySelector('.wxFire');
+          if (old) old.remove();
+          const row = document.createElement('div');
+          row.className = 'wxFire';
+          const l = document.createElement('span');
+          l.className = 'wxL';
+          l.textContent = '🔥 산불위험:';
+          const t = document.createElement('span');
+          t.className = 'wxT';
+          t.textContent = names[k] + ' / 지수 ' + Math.round(d.mean) + ' (' + d.name + ')';
+          row.appendChild(l);
+          row.appendChild(t);
+          el.appendChild(row);
+        } catch (e) {}
+      });
     }
     document.getElementById('windBtn').onclick = () => {
       loadWindy();
