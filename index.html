@@ -3068,7 +3068,7 @@
         box.appendChild(resBox);
         const ab = document.createElement('button');
         ab.type = 'button';
-        ab.textContent = '🧭 주소로 출동경로';
+        ab.textContent = '🧭 고속도로 제외 출동';
         ab.style.cssText = 'display:block;width:100%;margin-top:8px;padding:8px 0;border:1px solid #94a3b8;border-radius:8px;background:#f1f5f9;color:#334155;font:600 13px sans-serif;cursor:pointer;';
         ab.onclick = ev => { ev.stopPropagation(); runRouteGuidance(it); };
         box.appendChild(ab);
@@ -4109,7 +4109,6 @@
     async function runRouteGuidance(destItem, isReroute) {
       if (!destItem || !isFinite(destItem.x) || !isFinite(destItem.y)) return;
       if (isReroute && destItem.optIdx === -1) return;
-      if (typeof cctvHide === 'function') cctvHide();
 
       let originLat, originLng;
       if (testOrigin) {
