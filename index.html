@@ -140,6 +140,12 @@
       box-shadow: 0 1px 6px rgba(0,0,0,.35); cursor: pointer; padding: 0;
     }
     #northBtn.on { background: #2563eb; }
+    #soundBtn {
+      position: fixed; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 102px); z-index: 1050;
+      width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; font-size: 22px; line-height: 1;
+      box-shadow: 0 1px 6px rgba(0,0,0,.35); cursor: pointer; padding: 0;
+    }
+    #soundBtn.on { background: #2563eb; }
     #speedBadge {
       position: fixed; left: 8px; bottom: 150px; z-index: 1050;
       box-sizing: border-box; width: 116px;
@@ -553,6 +559,7 @@
     <button id="zoomIn" type="button" aria-label="지도 확대">+</button>
     <button id="zoomOut" type="button" aria-label="지도 축소">−</button>
   </div>
+  <button id="soundBtn" class="on" type="button" aria-label="위험 구간 경고음 켜기 또는 끄기">🔊</button>
   <button id="northBtn" type="button" aria-label="지도 북쪽 고정 모드">🧭</button>
   <div id="briefPage" role="dialog" aria-label="출동 브리핑"><div id="briefHead"><span>📋 출동 브리핑</span><button id="briefClose" type="button" aria-label="닫기">닫기</button></div><div id="briefBody"></div></div>
 
@@ -611,7 +618,7 @@
     <div id="rowMain" class="brow">
       <button id="followBtn" type="button" aria-label="내 위치 따라가기 모드">🎯 내 위치</button>
       <button id="heliBtn" type="button" aria-label="헬기장 표시 전환">🚁 헬기장</button>
-      <button id="soundBtn" class="on" type="button" aria-label="위험 구간 경고음 켜기 또는 끄기">🔊 경고음</button>
+      <button id="heriBtn" type="button" aria-label="국가유산 표시 전환">🏛️ 국가유산</button>
       <button id="foldBtn" type="button" aria-label="아래 메뉴 접기 또는 펼치기">⌄ 접기</button>
     </div>
   </div>
@@ -993,7 +1000,7 @@
       soundEnabled = !soundEnabled;
       const btn = e.currentTarget;
       btn.classList.toggle('on', soundEnabled);
-      btn.textContent = soundEnabled ? '🔊 경고음' : '🔇 경고음';
+      btn.textContent = soundEnabled ? '🔊' : '🔇';
       if (soundEnabled) {
         playBeepSequence([[660, 0.09, 0.04], [880, 0.11, 0]]);
       }
@@ -2021,6 +2028,60 @@
       });
     }
 
+    // ===== 국가유산 마커 (🏛️ 국가유산 버튼을 켜면 확대 시 표시) =====
+    let heriP = null, heriList = null, heriOn = false;
+    function getHeritage() {
+      if (!heriP) heriP = fetch('./heritage.json').then(r => r.ok ? r.json() : null).then(j => (j && Array.isArray(j.d)) ? j.d : []).catch(() => { heriP = null; return []; });
+      return heriP;
+    }
+    function heriInfoBox(o) {
+      const box = document.createElement('div');
+      box.style.cssText = 'padding:10px 12px;font-size:13px;line-height:1.55;min-width:200px;max-width:320px;box-sizing:border-box;word-break:keep-all;overflow-wrap:anywhere;';
+      const t = document.createElement('b'); t.style.fontSize = '14px'; t.textContent = o.n; box.appendChild(t);
+      const d = document.createElement('div'); d.textContent = '국가유산 / ' + o.k + (o.s ? ' / ' + o.s : ''); box.appendChild(d);
+      const n = document.createElement('div'); n.style.cssText = 'font-size:12px;color:#64748b;'; n.textContent = '대표 좌표 기준 / 목조 건물은 화재 확산·진입 방법을 확인하세요'; box.appendChild(n);
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.textContent = '🧭 찾아가기';
+      btn.style.cssText = 'margin-top:8px;width:100%;padding:7px 10px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-weight:700;font-size:12px;cursor:pointer;';
+      btn.addEventListener('click', ev => { ev.stopPropagation(); runRouteGuidance({ name: o.n, x: o.x, y: o.y }); });
+      box.appendChild(btn);
+      return box;
+    }
+    function renderHeritage() {
+      if (!map) return;
+      const show = heriOn && map.getLevel() <= FAC_MAX_LEVEL;
+      if (show && !heriList) {
+        getHeritage().then(l => { heriList = l.map(o => ({ ...o, m: null, shown: false })); renderHeritage(); });
+        return;
+      }
+      if (!heriList) return;
+      let sw = null, ne = null;
+      if (show) { const bd = map.getBounds(); sw = bd.getSouthWest(); ne = bd.getNorthEast(); }
+      const pad = 0.005;
+      heriList.forEach(o => {
+        const vis = show && o.y >= sw.getLat() - pad && o.y <= ne.getLat() + pad && o.x >= sw.getLng() - pad && o.x <= ne.getLng() + pad;
+        if (vis) {
+          if (!o.m) {
+            const el = document.createElement('div');
+            el.setAttribute('role', 'button');
+            el.setAttribute('aria-label', o.n + ' 국가유산 정보 보기');
+            el.style.cssText = 'width:26px;height:26px;border-radius:50%;background:#b45309;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);font:15px/22px sans-serif;text-align:center;cursor:pointer;transform-origin:50% 50%;';
+            el.textContent = '🏛️';
+            const pos = new kakao.maps.LatLng(o.y, o.x);
+            o.el = el;
+            o.m = new kakao.maps.CustomOverlay({ position: pos, xAnchor: 0.5, yAnchor: 0.5, zIndex: 6, content: el });
+            el.addEventListener('click', ev => {
+              ev.stopPropagation();
+              if (rvPickerActive) { if (typeof window.moveRvPickerTo === 'function') window.moveRvPickerTo(pos); return; }
+              infoWin.setContent(heriInfoBox(o)); infoWin.setPosition(pos); infoWin.open(map);
+            });
+          }
+          o.el.style.transform = 'rotate(' + mapRotation + 'deg)';
+          if (!o.shown) { o.m.setMap(map); o.shown = true; }
+        } else if (o.shown) { o.m.setMap(null); o.shown = false; }
+      });
+    }
+
     function renderFacilities() {
       if (!map) return;
       const show = facOn && map.getLevel() <= FAC_MAX_LEVEL;
@@ -2033,6 +2094,7 @@
         if (vis && !o.shown) { o.m.setMap(map); o.shown = true; }
         else if (!vis && o.shown) { o.m.setMap(null); o.shown = false; }
       });
+      renderHeritage();
     }
 
     function updateFacilities() {
@@ -5078,11 +5140,7 @@
       }
       const row = (c, text, cls) => { const r = h('div', 'bldg-row' + (cls ? ' ' + cls : ''), text); c.appendChild(r); return r; };
 
-      let heritageP = null;
-      function loadHeritage() {
-        if (!heritageP) heritageP = fetch('./heritage.json').then(r => r.ok ? r.json() : null).then(j => (j && Array.isArray(j.d)) ? j.d : []).catch(() => { heritageP = null; return []; });
-        return heritageP;
-      }
+      const loadHeritage = () => getHeritage();
 
       async function ensureFacNear(lat, lng) {
         if (!facManifest) {
@@ -5282,6 +5340,11 @@
       e.target.classList.toggle('on', facOn);
       if (facOn && facMarkers.length === 0) loadFacilities();
       updateFacilities();
+    };
+    document.getElementById('heriBtn').onclick = e => {
+      heriOn = !heriOn;
+      e.currentTarget.classList.toggle('on', heriOn);
+      renderHeritage();
     };
     document.getElementById('zoomIn').onclick = () => { if (map) map.setLevel(map.getLevel() - 1, { animate: true }); };
     document.getElementById('zoomOut').onclick = () => { if (map) map.setLevel(map.getLevel() + 1, { animate: true }); };
