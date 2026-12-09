@@ -3090,7 +3090,7 @@
     function gotoPlace(it) {
       const ll = new kakao.maps.LatLng(it.y, it.x);
       destItem = it; heliAirDest = null; clearDestBadge();
-      if (typeof cctvShow === 'function') cctvShow(it.y, it.x);
+      if (typeof cctvShow === 'function') { window.cctvSearched = true; cctvShow(it.y, it.x); }
       if (typeof heliAirRefresh === 'function') heliAirRefresh();
       if (!destMarker) {
         destMarker = new kakao.maps.Marker({ position: ll, map });
@@ -4114,7 +4114,8 @@
     async function runRouteGuidance(destItem, isReroute) {
       if (!destItem || !isFinite(destItem.x) || !isFinite(destItem.y)) return;
       if (isReroute && destItem.optIdx === -1) return;
-      if (!isReroute && typeof cctvShow === 'function') cctvShow(destItem.y, destItem.x);
+      // 검색으로 목적지를 정했다면 CCTV는 이미 그 지점 기준으로 조회됨(고속도로는 이 시점 좌표가 진입 IC 쪽으로 바뀌므로 다시 조회하지 않음)
+      if (!isReroute) { if (window.cctvSearched) window.cctvSearched = false; else if (typeof cctvShow === 'function') cctvShow(destItem.y, destItem.x); }
 
       let originLat, originLng;
       if (testOrigin) {
