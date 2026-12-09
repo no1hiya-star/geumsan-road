@@ -4109,6 +4109,7 @@
     async function runRouteGuidance(destItem, isReroute) {
       if (!destItem || !isFinite(destItem.x) || !isFinite(destItem.y)) return;
       if (isReroute && destItem.optIdx === -1) return;
+      if (!isReroute && typeof cctvShow === 'function') cctvShow(destItem.y, destItem.x);
 
       let originLat, originLng;
       if (testOrigin) {
