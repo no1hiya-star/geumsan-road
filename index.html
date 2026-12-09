@@ -5240,7 +5240,7 @@
         if (!ce) { ce = {}; cache.set(key, ce); }
         if (!ce.bldg) {
           ce.bldg = window.fetchBldgBrief(dest)
-            .then(r => ({ ok: true, v: window.summarizeBldg(r) }))
+            .then(r => ({ ok: true, v: window.summarizeBldg(r), names: (r.items || []).map(b => b && b.bldNm).filter(Boolean) }))
             .catch(() => { ce.bldg = null; return { ok: false }; });
         }
         ce.bldg.then(res => {
@@ -5305,6 +5305,49 @@
           });
           row(hc, '대표 좌표 기준 반경 200m / 목조 문화유산은 화재 확산·진입 방법을 사전에 확인하세요', 'brief-note');
         }).catch(() => {});
+
+        // 6. 특정소방대상물 / 7. 다중이용업소 (소방빅데이터, 건물 이름이 정확히 일치할 때만 표시)
+        const tc = card('6. 특정소방대상물 (참고)');
+        const mc = card('7. 다중이용업소 (참고)');
+        tc.style.display = 'none'; mc.style.display = 'none';
+        (async () => {
+          try {
+            const reg = await new Promise(res => {
+              new kakao.maps.services.Geocoder().coord2Address(dlng, dlat, (r, st) => {
+                const a = st === kakao.maps.services.Status.OK && r[0] && r[0].address;
+                res(a ? { sgg: a.region_2depth_name, emd: a.region_3depth_name } : null);
+              });
+            });
+            if (!reg || !reg.sgg || !reg.emd) return;
+            const bres = await (ce.bldg || Promise.resolve(null));
+            const nm = [];
+            const addN = v => { v = String(v || '').trim(); if (v.length >= 3 && nm.indexOf(v) < 0) nm.push(v); };
+            addN(dest.name);
+            if (bres && bres.names) bres.names.forEach(addN);
+            if (!nm.length) return;
+            const u = 'https://still-waterfall-74f1.misty-mode-cd77.workers.dev/bigdata-match?sgg=' + encodeURIComponent(reg.sgg) +
+              '&emd=' + encodeURIComponent(reg.emd) + '&nm=' + encodeURIComponent(nm.slice(0, 4).join('|'));
+            const j = await fetch(u).then(r => r.ok ? r.json() : null);
+            if (my !== token || !j || !j.ok) return;
+            if (j.fire && j.fire.length) {
+              tc.style.display = '';
+              j.fire.forEach(f => {
+                row(tc, f.b + (f.u ? ' / ' + f.u : ''), 'brief-strong');
+                const ap = String(f.a || '').replace(/^(\d{4})(\d{2}).*$/, '$1.$2');
+                const ex = [ap ? '사용승인 ' + ap : '', f.g === 'Y' ? '대규모 화재취약 대상' : ''].filter(Boolean).join(' / ');
+                if (ex) row(tc, ex);
+              });
+              row(tc, '이름 일치 기준 / 다른 건물일 수 있으니 현장 확인', 'brief-note');
+            }
+            if (j.multi && j.multi.length) {
+              mc.style.display = '';
+              row(mc, '같은 건물 등록 ' + (j.multiTotal || j.multi.length) + '곳', 'brief-strong');
+              j.multi.forEach(m => row(mc, [m.f, m.t, m.n].filter(Boolean).join(' / ')));
+              if ((j.multiTotal || 0) > j.multi.length) row(mc, '외 ' + (j.multiTotal - j.multi.length) + '곳', 'brief-note');
+              row(mc, '이름 일치 기준 / 등록 정보와 현장이 다를 수 있습니다', 'brief-note');
+            }
+          } catch (e) {}
+        })();
 
         body.appendChild(h('div', 'brief-note', '공공데이터 기준 참고용이며 현장 실황을 우선 확인하세요.'));
       }
