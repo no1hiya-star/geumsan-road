@@ -2034,17 +2034,42 @@
       if (!heriP) heriP = fetch('./heritage.json').then(r => r.ok ? r.json() : null).then(j => (j && Array.isArray(j.d)) ? j.d : []).catch(() => { heriP = null; return []; });
       return heriP;
     }
+    function heriNo(o) {
+      if (!o.a || o.a.length < 8) return '';
+      const n = parseInt(o.a.slice(0, 6), 10), sub = parseInt(o.a.slice(6, 8), 10);
+      return n > 0 ? '제' + n + (sub > 0 ? '-' + sub : '') + '호' : '';
+    }
     function heriInfoBox(o) {
       const box = document.createElement('div');
-      box.style.cssText = 'padding:10px 12px;font-size:13px;line-height:1.55;min-width:200px;max-width:320px;box-sizing:border-box;word-break:keep-all;overflow-wrap:anywhere;';
+      box.style.cssText = 'padding:10px 12px;font-size:13px;line-height:1.55;min-width:220px;max-width:340px;box-sizing:border-box;word-break:keep-all;overflow-wrap:anywhere;';
       const t = document.createElement('b'); t.style.fontSize = '14px'; t.textContent = o.n; box.appendChild(t);
-      const d = document.createElement('div'); d.textContent = '국가유산 / ' + o.k + (o.s ? ' / ' + o.s : ''); box.appendChild(d);
-      const n = document.createElement('div'); n.style.cssText = 'font-size:12px;color:#64748b;'; n.textContent = '대표 좌표 기준 / 목조 건물은 화재 확산·진입 방법을 확인하세요'; box.appendChild(n);
+      const k = document.createElement('div'); k.textContent = '국가유산 / ' + o.k + (heriNo(o) ? ' ' + heriNo(o) : '') + (o.s ? ' / ' + o.s : ''); box.appendChild(k);
+      const more = document.createElement('div'); box.appendChild(more);
+      const note = document.createElement('div'); note.style.cssText = 'font-size:12px;color:#64748b;margin-top:6px;'; note.textContent = '대표 좌표 기준 / 목조 건물은 화재 확산·진입 방법을 확인하세요'; box.appendChild(note);
       const btn = document.createElement('button');
       btn.type = 'button'; btn.textContent = '🧭 찾아가기';
       btn.style.cssText = 'margin-top:8px;width:100%;padding:7px 10px;border:0;border-radius:6px;background:#2563eb;color:#fff;font-weight:700;font-size:12px;cursor:pointer;';
       btn.addEventListener('click', ev => { ev.stopPropagation(); runRouteGuidance({ name: o.n, x: o.x, y: o.y }); });
       box.appendChild(btn);
+      if (o.a && o.c && o.p) {
+        const wait = document.createElement('div'); wait.style.cssText = 'margin-top:3px;font-size:12px;color:#64748b;'; wait.textContent = '불러오는 중...'; more.appendChild(wait);
+        fetch('https://still-waterfall-74f1.misty-mode-cd77.workers.dev/heritage-detail?kd=' + o.c + '&as=' + o.a + '&ct=' + o.p)
+          .then(x => x.json()).then(r => {
+            more.textContent = '';
+            if (!r.ok || !r.name) return;
+            const fd = v => v && v.length === 8 ? v.slice(0, 4) + '.' + v.slice(4, 6) + '.' + v.slice(6) : v;
+            const ln = parts => {
+              const ps = parts.filter(p => p[1]); if (!ps.length) return;
+              const d = document.createElement('div'); d.style.cssText = 'margin-top:3px;';
+              ps.forEach((p, i) => { if (i) d.appendChild(document.createTextNode(' / ')); const b = document.createElement('b'); b.textContent = p[0] + ' '; d.appendChild(b); d.appendChild(document.createTextNode(p[1])); });
+              more.appendChild(d);
+            };
+            ln([['시대', r.era], ['지정', fd(r.asdt)]]);
+            ln([['수량', r.quan], ['소유', r.poss]]);
+            ln([['관리', r.admin]]);
+            ln([['소재지', r.lcad]]);
+          }).catch(() => { more.textContent = ''; });
+      }
       return box;
     }
     function renderHeritage() {
@@ -5276,7 +5301,7 @@
           hc.style.display = '';
           near.forEach(x => {
             const dir = DIRS[Math.round(bearing(dlat, dlng, x.o.y, x.o.x) / 45) % 8];
-            row(hc, x.o.n + ' / ' + x.o.k + ' / ' + dir + ' ' + fmtDist(x.d), 'brief-strong');
+            row(hc, x.o.n + ' / ' + x.o.k + (heriNo(x.o) ? ' ' + heriNo(x.o) : '') + ' / ' + dir + ' ' + fmtDist(x.d), 'brief-strong');
           });
           row(hc, '대표 좌표 기준 반경 200m / 목조 문화유산은 화재 확산·진입 방법을 사전에 확인하세요', 'brief-note');
         }).catch(() => {});
