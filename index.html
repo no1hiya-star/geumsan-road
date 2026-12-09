@@ -5265,50 +5265,9 @@
           }
         });
 
-        // 4. 가까운 용수시설
-        const fc = card('4. 가까운 용수시설');
-        row(fc, '불러오는 중...');
-        ensureFacNear(dlat, dlng).catch(() => {}).then(() => {
-          if (my !== token) return;
-          fc.textContent = '';
-          fc.appendChild(h('div', 'bldg-card-title', '4. 가까운 용수시설'));
-          const picks = nearFacs(dlat, dlng);
-          if (!picks.length) {
-            row(fc, '목적지 1km 안에 등록된 소화전·비상소화장치가 없습니다.');
-          } else {
-            picks.forEach((x, i) => {
-              const dir = DIRS[Math.round(bearing(dlat, dlng, x.o.lat, x.o.lng) / 45) % 8];
-              const addr = (x.o.props.address_road || x.o.props.address_jibun || x.o.props.name || '').replace(/^(서울특별시|부산광역시|대구광역시|인천광역시|광주광역시|대전광역시|울산광역시|세종특별자치시|경기도|강원특별자치도|강원도|충청북도|충청남도|전북특별자치도|전라북도|전라남도|경상북도|경상남도|제주특별자치도)\s*/, '');
-              row(fc, NUMS[i] + ' ' + x.o.label + ' / ' + dir + ' ' + fmtDist(x.d) + (addr ? ' / ' + addr : '')).style.letterSpacing = '-0.04em';
-            });
-          }
-          row(fc, '목적지 기준 방위·직선거리 (담·건물에 막히면 실제 거리는 더 깁니다)', 'brief-note');
-        });
-
-        // 5. 인접 국가유산 (반경 200m 안에 있을 때만 표시)
-        const hc = card('5. 인접 국가유산');
-        hc.style.display = 'none';
-        loadHeritage().then(list => {
-          if (my !== token || !list.length) return;
-          const cs = Math.cos(dlat * Math.PI / 180);
-          const near = list
-            .filter(o => Math.abs(o.y - dlat) < 0.003 && Math.abs(o.x - dlng) < 0.004)
-            .map(o => ({ o, d: dist(dlat, dlng, o.y, o.x) }))
-            .filter(x => x.d <= 200)
-            .sort((x, y) => x.d - y.d)
-            .slice(0, 5);
-          if (!near.length) return;
-          hc.style.display = '';
-          near.forEach(x => {
-            const dir = DIRS[Math.round(bearing(dlat, dlng, x.o.y, x.o.x) / 45) % 8];
-            row(hc, x.o.n + ' / ' + x.o.k + (heriNo(x.o) ? ' ' + heriNo(x.o) : '') + ' / ' + dir + ' ' + fmtDist(x.d), 'brief-strong');
-          });
-          row(hc, '대표 좌표 기준 반경 200m / 목조 문화유산은 화재 확산·진입 방법을 사전에 확인하세요', 'brief-note');
-        }).catch(() => {});
-
-        // 6. 특정소방대상물 / 7. 다중이용업소 (소방빅데이터, 건물 이름이 정확히 일치할 때만 표시)
-        const tc = card('6. 특정소방대상물 (참고)');
-        const mc = card('7. 다중이용업소 (참고)');
+        // 4. 특정소방대상물 / 5. 다중이용업소 (소방빅데이터, 건물 이름이 정확히 일치할 때만 표시)
+        const tc = card('4. 특정소방대상물 (참고)');
+        const mc = card('5. 다중이용업소 (참고)');
         tc.style.display = 'none'; mc.style.display = 'none';
         (async () => {
           try {
@@ -5348,6 +5307,47 @@
             }
           } catch (e) {}
         })();
+
+        // 6. 가까운 용수시설
+        const fc = card('6. 가까운 용수시설');
+        row(fc, '불러오는 중...');
+        ensureFacNear(dlat, dlng).catch(() => {}).then(() => {
+          if (my !== token) return;
+          fc.textContent = '';
+          fc.appendChild(h('div', 'bldg-card-title', '6. 가까운 용수시설'));
+          const picks = nearFacs(dlat, dlng);
+          if (!picks.length) {
+            row(fc, '목적지 1km 안에 등록된 소화전·비상소화장치가 없습니다.');
+          } else {
+            picks.forEach((x, i) => {
+              const dir = DIRS[Math.round(bearing(dlat, dlng, x.o.lat, x.o.lng) / 45) % 8];
+              const addr = (x.o.props.address_road || x.o.props.address_jibun || x.o.props.name || '').replace(/^(서울특별시|부산광역시|대구광역시|인천광역시|광주광역시|대전광역시|울산광역시|세종특별자치시|경기도|강원특별자치도|강원도|충청북도|충청남도|전북특별자치도|전라북도|전라남도|경상북도|경상남도|제주특별자치도)\s*/, '');
+              row(fc, NUMS[i] + ' ' + x.o.label + ' / ' + dir + ' ' + fmtDist(x.d) + (addr ? ' / ' + addr : '')).style.letterSpacing = '-0.04em';
+            });
+          }
+          row(fc, '목적지 기준 방위·직선거리 (담·건물에 막히면 실제 거리는 더 깁니다)', 'brief-note');
+        });
+
+        // 7. 인접 국가유산 (반경 200m 안에 있을 때만 표시)
+        const hc = card('7. 인접 국가유산');
+        hc.style.display = 'none';
+        loadHeritage().then(list => {
+          if (my !== token || !list.length) return;
+          const cs = Math.cos(dlat * Math.PI / 180);
+          const near = list
+            .filter(o => Math.abs(o.y - dlat) < 0.003 && Math.abs(o.x - dlng) < 0.004)
+            .map(o => ({ o, d: dist(dlat, dlng, o.y, o.x) }))
+            .filter(x => x.d <= 200)
+            .sort((x, y) => x.d - y.d)
+            .slice(0, 5);
+          if (!near.length) return;
+          hc.style.display = '';
+          near.forEach(x => {
+            const dir = DIRS[Math.round(bearing(dlat, dlng, x.o.y, x.o.x) / 45) % 8];
+            row(hc, x.o.n + ' / ' + x.o.k + (heriNo(x.o) ? ' ' + heriNo(x.o) : '') + ' / ' + dir + ' ' + fmtDist(x.d), 'brief-strong');
+          });
+          row(hc, '대표 좌표 기준 반경 200m / 목조 문화유산은 화재 확산·진입 방법을 사전에 확인하세요', 'brief-note');
+        }).catch(() => {});
 
         body.appendChild(h('div', 'brief-note', '공공데이터 기준 참고용이며 현장 실황을 우선 확인하세요.'));
       }
