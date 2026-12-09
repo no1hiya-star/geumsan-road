@@ -2164,7 +2164,14 @@
     let heliNmCache = {};
     try { heliNmCache = JSON.parse(localStorage.getItem('heliNm') || '{}') || {}; } catch (e) { heliNmCache = {}; }
     const heliNmKey = h => h.x + ',' + h.y;
-    function heliNmNeed(h) { return /(군청|시청|구청|도청)/.test(h.n || '') && /\)$/.test(h.n || '') && ['운동장', '경기장', '기타대상', '', undefined].indexOf(h.k) >= 0; }
+    // 이름이 관리 부서(과 / 팀 / 계 / 실 / 사업소 / 공단)인 헬기장도 시설 이름을 찾는다. 진짜 시설인 것은 제외
+    const HELI_DEPT_KEEP = ['남부환경 체육공단', '동학사관리공단'];
+    function heliNmNeed(h) {
+      const n = h.n || '';
+      if (/(군청|시청|구청|도청)/.test(n) && /\)$/.test(n) && ['운동장', '경기장', '기타대상', '', undefined].indexOf(h.k) >= 0) return true;
+      return /(과|팀|계|실|사업소|공단)$/.test(n.trim()) && !/(운동장|경기장|공원|광장|학교|병원|항공대|구조본부)/.test(n)
+        && HELI_DEPT_KEEP.indexOf(n) < 0 && ['주차장', '인라인스케이트장'].indexOf(h.k) < 0;
+    }
     function heliFixName(h) { const c = heliNmCache[heliNmKey(h)]; if (c && heliNmNeed(h)) { h.n0 = h.n; h.n = c; } }
     async function heliResolveNames(list) {
       if (!(window.kakao && kakao.maps && kakao.maps.services)) return;
