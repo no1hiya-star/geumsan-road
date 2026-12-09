@@ -5078,6 +5078,12 @@
       }
       const row = (c, text, cls) => { const r = h('div', 'bldg-row' + (cls ? ' ' + cls : ''), text); c.appendChild(r); return r; };
 
+      let heritageP = null;
+      function loadHeritage() {
+        if (!heritageP) heritageP = fetch('./heritage.json').then(r => r.ok ? r.json() : null).then(j => (j && Array.isArray(j.d)) ? j.d : []).catch(() => { heritageP = null; return []; });
+        return heritageP;
+      }
+
       async function ensureFacNear(lat, lng) {
         if (!facManifest) {
           try {
@@ -5195,6 +5201,27 @@
           }
           row(fc, '목적지 기준 방위·직선거리 (담·건물에 막히면 실제 거리는 더 깁니다)', 'brief-note');
         });
+
+        // 5. 인접 국가유산 (반경 200m 안에 있을 때만 표시)
+        const hc = card('5. 인접 국가유산');
+        hc.style.display = 'none';
+        loadHeritage().then(list => {
+          if (my !== token || !list.length) return;
+          const cs = Math.cos(dlat * Math.PI / 180);
+          const near = list
+            .filter(o => Math.abs(o.y - dlat) < 0.003 && Math.abs(o.x - dlng) < 0.004)
+            .map(o => ({ o, d: dist(dlat, dlng, o.y, o.x) }))
+            .filter(x => x.d <= 200)
+            .sort((x, y) => x.d - y.d)
+            .slice(0, 5);
+          if (!near.length) return;
+          hc.style.display = '';
+          near.forEach(x => {
+            const dir = DIRS[Math.round(bearing(dlat, dlng, x.o.y, x.o.x) / 45) % 8];
+            row(hc, x.o.n + ' / ' + x.o.k + ' / ' + dir + ' ' + fmtDist(x.d), 'brief-strong');
+          });
+          row(hc, '대표 좌표 기준 반경 200m / 목조 문화유산은 화재 확산·진입 방법을 사전에 확인하세요', 'brief-note');
+        }).catch(() => {});
 
         body.appendChild(h('div', 'brief-note', '공공데이터 기준 참고용이며 현장 실황을 우선 확인하세요.'));
       }
