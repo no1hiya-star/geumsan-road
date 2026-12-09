@@ -128,7 +128,7 @@
     #legend .lgBtn.off .sw { background: #9ca3af; }
     #legend .lgBtn.off .sw::after { right: auto; left: 2px; }
     #zoomCtl {
-      position: fixed; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 204px); z-index: 1050;
+      position: fixed; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 252px); z-index: 1050;
       display: flex; flex-direction: column; border-radius: 8px; overflow: hidden;
       box-shadow: 0 1px 6px rgba(0,0,0,.35); background: #fff;
     }
@@ -146,6 +146,16 @@
       box-shadow: 0 1px 6px rgba(0,0,0,.35); cursor: pointer; padding: 0;
     }
     #soundBtn.on { background: #2563eb; }
+    #guideBtn {
+      position: fixed; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 198px); z-index: 1050;
+      width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; font-size: 22px; line-height: 1;
+      box-shadow: 0 1px 6px rgba(0,0,0,.35); cursor: pointer; padding: 0;
+    }
+    #guidePage { display: none; position: fixed; inset: 0; z-index: 1250; background: #f3f7fb; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
+    #guidePage.open { display: flex; }
+    #guideHead { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: #0f172a; color: #fff; font-size: 18px; font-weight: 700; }
+    #guideClose { border: 0; background: #334155; color: #fff; border-radius: 8px; font-size: 18px; padding: 6px 14px; cursor: pointer; }
+    #guideFrame { flex: 1; width: 100%; border: 0; background: #f3f7fb; }
     #speedBadge {
       position: fixed; left: 8px; bottom: 150px; z-index: 1050;
       box-sizing: border-box; width: 116px;
@@ -561,6 +571,8 @@
   </div>
   <button id="soundBtn" class="on" type="button" aria-label="위험 구간 경고음 켜기 또는 끄기">🔊</button>
   <button id="northBtn" type="button" aria-label="지도 북쪽 고정 모드">🧭</button>
+  <button id="guideBtn" type="button" aria-label="사용 설명서 열기">📖</button>
+  <div id="guidePage" role="dialog" aria-label="사용 설명서"><div id="guideHead"><span>📖 사용 설명서</span><button id="guideClose" type="button" aria-label="닫기">닫기</button></div><iframe id="guideFrame" title="출동길라잡이 사용 설명서"></iframe></div>
   <div id="briefPage" role="dialog" aria-label="출동 브리핑"><div id="briefHead"><span>📋 출동 브리핑</span><button id="briefClose" type="button" aria-label="닫기">닫기</button></div><div id="briefBody"></div></div>
 
   <div id="bldgSheet" role="dialog" aria-label="건축물대장 정보">
@@ -5422,6 +5434,12 @@
     document.getElementById('zoomOut').onclick = () => { if (map) map.setLevel(map.getLevel() + 1, { animate: true }); };
     document.getElementById('followBtn').onclick = () => { if (testOrigin) clearTestOrigin(); setTrackMode(trackMode === 'follow' ? 'none' : 'follow'); };
     document.getElementById('northBtn').onclick = () => setTrackMode(trackMode === 'north' ? 'none' : 'north');
+    document.getElementById('guideBtn').onclick = () => {
+      const f = document.getElementById('guideFrame');
+      if (!f.getAttribute('src')) f.src = './guide.html';
+      document.getElementById('guidePage').classList.add('open');
+    };
+    document.getElementById('guideClose').onclick = () => document.getElementById('guidePage').classList.remove('open');
     document.getElementById('heliBtn').onclick = e => {
       const btn = e.currentTarget;
       if (heliOn && !heliAirOpen()) { openHeliAir(); return; }   // 마커만 켜져 있으면 창을 다시 연다
