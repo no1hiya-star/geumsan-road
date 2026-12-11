@@ -1,257 +1,377 @@
-<!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>출동길라잡이 사용 설명서</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>출동길라잡이 사용 안내서</title>
 <style>
-/* 콘셉트: 현장 매뉴얼. 짙은 남색 바탕 위에 앱 아이콘과 같은 연한 하늘색을 포인트로, 위험 등급만 신호색 */
-:root {
-  --bg: #f3f7fb;
-  --surface: #ffffff;
-  --ink: #0f1f33;
-  --ink2: #4a5b70;
-  --line: #d9e3ee;
-  --brand: #0b2a4a;
-  --sky: #8fd3f4;
-  --sky-ink: #0b4f7a;
-  --danger: #d93a3a;
-  --warn: #e0a100;
-  --caution: #2e9d5b;
-  --chip: #e6f1fa;
-  --font: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+:root{
+  --ink:#14213a; --ink-2:#3d4a63; --muted:#6a7489;
+  --navy:#0f2747; --navy-2:#1d3d6b; --line:#d9dfe8; --soft:#f2f5f9;
+  --red:#bb2d22; --red-bg:#fdecea; --amber:#956200; --amber-bg:#fff5d6;
+  --green:#22874f; --green-bg:#e4f4ea; --blue:#1f62c9; --blue-bg:#e8f0fc;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0a1626; --surface: #112238; --ink: #e8f0f8; --ink2: #9fb3c8; --line: #25405c;
-    --brand: #06101d; --sky: #8fd3f4; --sky-ink: #8fd3f4; --chip: #17304b;
-    --danger: #ff6b6b; --warn: #f2c14e; --caution: #5fd08b; color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #0a1626; --surface: #112238; --ink: #e8f0f8; --ink2: #9fb3c8; --line: #25405c;
-  --brand: #06101d; --sky: #8fd3f4; --sky-ink: #8fd3f4; --chip: #17304b;
-  --danger: #ff6b6b; --warn: #f2c14e; --caution: #5fd08b; color-scheme: dark;
-}
-* { box-sizing: border-box; }
-body { background: var(--bg); color: var(--ink); font-family: var(--font); line-height: 1.65; font-size: 16px; word-break: keep-all; overflow-wrap: anywhere; }
-.wrap { max-width: 760px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-.hero { background: var(--brand); color: #fff; margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(env(safe-area-inset-top, 0px) + 40px); padding-bottom: 36px; }
-.hero small { display: block; font-size: 13px; letter-spacing: .08em; color: var(--sky); font-weight: 700; margin-bottom: 8px; }
-.hero h1 { margin: 0 0 10px; font-size: clamp(28px, 7vw, 40px); line-height: 1.2; font-weight: 900; text-wrap: balance; }
-.hero p { margin: 0; color: #c8d9ea; max-width: 34em; }
-.toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
-.toc a { color: var(--brand); background: var(--sky); text-decoration: none; font-weight: 700; font-size: 14px; padding: 6px 14px; border-radius: 999px; }
-main { padding-block: 28px 56px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
-section { scroll-margin-top: 16px; }
-h2 { font-size: 22px; margin: 0 0 14px; font-weight: 900; text-wrap: balance; display: flex; align-items: baseline; gap: 10px; }
-h2 span { font-size: 13px; font-weight: 700; color: var(--sky-ink); background: var(--chip); padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
-p { margin: 0 0 12px; }
-.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: s; }
-.steps li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
-.steps li::before { content: counter(s); width: 34px; height: 34px; border-radius: 50%; background: var(--brand); color: var(--sky); display: grid; place-items: center; font-weight: 900; }
-.note { background: var(--chip); border-radius: 12px; padding: 14px 16px; margin-top: 14px; color: var(--ink); }
-.note b { color: var(--sky-ink); }
-.btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-.btn { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 4px; min-width: 0; }
-.btn b { justify-self: start; background: var(--brand); color: #fff; font-size: 14px; padding: 3px 12px; border-radius: 8px; }
-.btn.round b { border-radius: 999px; background: var(--sky); color: var(--brand); }
-.btn span { font-size: 14px; color: var(--ink2); }
-.group { font-size: 13px; font-weight: 700; color: var(--ink2); margin: 18px 0 8px; letter-spacing: .04em; }
-.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.cards li { display: grid; grid-template-columns: 38px 1fr; gap: 12px; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
-.cards .n { font-weight: 900; font-size: 20px; color: var(--sky-ink); line-height: 1.3; }
-.cards h3 { margin: 0; font-size: 16px; }
-.cards p { margin: 2px 0 0; font-size: 14.5px; color: var(--ink2); }
-.tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 6px; background: var(--chip); color: var(--sky-ink); margin-left: 6px; vertical-align: 1px; }
-.tiers { display: grid; gap: 10px; }
-.tier { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
-.tier i { display: block; text-align: center; font-style: normal; font-weight: 900; color: #fff; padding: 6px 0; border-radius: 8px; }
-.tier.d i { background: var(--danger); } .tier.w i { background: var(--warn); color: #1a1300; } .tier.c i { background: var(--caution); color: #04170c; }
-.tier div { font-size: 15px; } .tier b { display: block; font-size: 17px; }
-.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-.box { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
-.box h3 { margin: 0 0 6px; font-size: 17px; }
-.box p { margin: 0; font-size: 15px; color: var(--ink2); }
-ul.plain { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
-.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-.tbl table { border-collapse: collapse; width: 100%; min-width: 440px; font-size: 14.5px; }
-.tbl th, .tbl td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.tbl th { background: var(--chip); color: var(--sky-ink); font-size: 13px; }
-.tbl tr:last-child td { border-bottom: 0; }
-.tbl td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
-h3.sub { font-size: 17px; margin: 22px 0 8px; }
-.src table { min-width: 0; }
-.src td.k { white-space: nowrap; font-weight: 700; }
-@media (max-width: 640px) {
-  .src thead { display: none; }
-  .src table, .src tbody, .src tr, .src td { display: block; width: 100%; }
-  .src tr { padding: 10px 12px; border-bottom: 1px solid var(--line); }
-  .src tr:last-child { border-bottom: 0; }
-  .src td { padding: 2px 0; border: 0; }
-  .src td.k { font-size: 16px; color: var(--sky-ink); margin-bottom: 2px; }
-  .src td[data-l]:not(.k)::before { content: attr(data-l); display: block; font-size: 12px; font-weight: 700; color: var(--ink2); margin-top: 4px; }
-}
-footer { color: var(--ink2); font-size: 13px; padding-bottom: 40px; }
-@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
-html, body { margin: 0; }
-</style>
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif,"Segoe UI Emoji";
+  color:var(--ink);background:#e9edf2;font-size:16px;line-height:1.7;word-break:keep-all;overflow-wrap:anywhere}
+.page{max-width:860px;margin:0 auto;background:#fff}
+b,strong{font-weight:700}
+.wrap{padding:0 56px}
 
-</head><body>
-<header class="hero">
-  <div class="wrap">
-    <small>금산소방서 현장대응단</small>
-    <h1>출동길라잡이 사용 설명서</h1>
-    <p>목적지를 검색해 출동경로를 만들고, 경로 위 좁은 도로와 주변 정보를 한 번에 확인하는 방법입니다.</p>
-    <nav class="toc" aria-label="목차">
-      <a href="#route">출동경로</a><a href="#buttons">화면 버튼</a><a href="#brief">브리핑</a><a href="#hazard">좁은 도로</a><a href="#criteria">경고 기준</a><a href="#highway">고속도로</a><a href="#weather">기상</a><a href="#cctv">CCTV</a><a href="#ice">결빙구역</a><a href="#report">제보</a><a href="#extra">헬기장 / 국가유산</a><a href="#sources">제공 정보와 근거</a><a href="#notes">알아둘 점</a>
-    </nav>
+/* 표지 */
+.cover{background:var(--navy);color:#fff;padding:56px 56px 44px}
+.cover .org{font-size:14px;font-weight:700;letter-spacing:.04em;color:#9fc2f0}
+.cover h1{font-size:40px;line-height:1.25;margin:10px 0 14px;font-weight:800;letter-spacing:-.02em}
+.cover p{font-size:17px;color:#d6e2f3;max-width:560px}
+.first{margin-top:32px;background:#fff;color:var(--ink);border-radius:12px;padding:22px 26px}
+.first h2{font-size:15px;color:var(--red);font-weight:800;margin-bottom:10px}
+.first ol{list-style:none;display:grid;gap:8px}
+.first li{display:flex;gap:12px;font-size:16px}
+.first li span{flex:none;width:24px;height:24px;border-radius:50%;background:var(--navy);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:2px}
+
+/* 차례 */
+.toc{padding:36px 56px 28px;border-bottom:1px solid var(--line)}
+.toc h2{font-size:14px;color:var(--muted);font-weight:700;margin-bottom:12px}
+.toc ol{list-style:none;columns:3;column-gap:24px}
+.toc li{break-inside:avoid;font-size:15px;padding:3px 0}
+.toc a{color:var(--ink);text-decoration:none}
+.toc a i{font-style:normal;color:var(--blue);font-weight:700;margin-right:8px;font-variant-numeric:tabular-nums}
+
+/* 장 */
+section{padding:40px 0 8px}
+section + section{border-top:1px solid var(--line)}
+.sh{display:flex;align-items:baseline;gap:14px;margin-bottom:16px}
+.sh i{font-style:normal;font-size:15px;font-weight:800;color:#fff;background:var(--navy-2);border-radius:6px;padding:1px 9px;font-variant-numeric:tabular-nums}
+.sh h2{font-size:26px;font-weight:800;letter-spacing:-.02em}
+h3{font-size:18px;font-weight:800;margin:26px 0 10px}
+p.lead{font-size:16.5px;color:var(--ink-2);margin-bottom:14px}
+p{margin-bottom:10px}
+
+/* 단계 */
+.steps{list-style:none;display:grid;gap:10px;margin:6px 0 16px}
+.steps li{display:flex;gap:14px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:13px 16px}
+.steps li span{flex:none;width:28px;height:28px;border-radius:50%;background:var(--navy);color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+
+/* 알림 상자 */
+.note{border-radius:10px;padding:14px 18px;margin:12px 0 16px;background:var(--blue-bg);border:1px solid #b9cff2}
+.note b.t{display:block;color:var(--blue);margin-bottom:3px}
+.note.warn{background:var(--amber-bg);border-color:#ecd28f}
+.note.warn b.t{color:#8a5d00}
+.note.danger{background:var(--red-bg);border-color:#f2b8b1}
+.note.danger b.t{color:var(--red)}
+.note p:last-child{margin-bottom:0}
+.quote{font-weight:700;color:var(--red)}
+
+/* 버튼 격자 */
+.btns{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0 16px}
+.btn{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 14px;break-inside:avoid}
+.btn .ic{flex:none;width:40px;height:40px;border-radius:50%;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700}
+.btn b{display:block;font-size:15.5px}
+.btn small{display:block;font-size:14px;color:var(--ink-2);line-height:1.5}
+.label{font-size:13px;font-weight:800;color:var(--muted);letter-spacing:.03em;margin-top:18px}
+
+/* 카드 */
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:8px 0 14px}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;break-inside:avoid}
+.card .n{display:inline-flex;width:24px;height:24px;border-radius:6px;background:var(--navy);color:#fff;font-size:13px;font-weight:700;align-items:center;justify-content:center;margin-right:8px}
+.card h3{margin:0 0 5px;font-size:16px;font-weight:800;display:flex;align-items:center;margin-bottom:5px}
+.card p{font-size:14.5px;color:var(--ink-2);line-height:1.6;margin:0}
+.tag{font-size:11.5px;font-weight:800;color:#8a5d00;background:var(--amber-bg);border-radius:4px;padding:1px 7px;margin-left:8px}
+
+/* 등급 */
+.grades{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0 14px}
+.g{border-radius:10px;padding:16px;break-inside:avoid}
+.g b{display:inline-block;color:#fff;font-size:14px;border-radius:5px;padding:2px 10px;margin-bottom:8px}
+.g strong{display:block;font-size:20px;font-weight:800}
+.g small{font-size:14px;color:var(--ink-2)}
+.g.r{background:var(--red-bg)} .g.r b{background:var(--red)}
+.g.a{background:var(--amber-bg)} .g.a b{background:var(--amber)}
+.g.gr{background:var(--green-bg)} .g.gr b{background:var(--green)}
+.pill{display:inline-block;color:#fff;font-size:13px;font-weight:700;border-radius:5px;padding:1px 9px;white-space:nowrap}
+.pill.r{background:var(--red)}.pill.a{background:var(--amber)}.pill.gr{background:var(--green)}
+
+/* 표 */
+table{width:100%;border-collapse:collapse;margin:8px 0 16px;font-size:15px;break-inside:auto}
+thead{display:table-header-group}
+tr{break-inside:avoid}
+th{background:var(--soft);text-align:left;font-size:13.5px;color:var(--ink-2);font-weight:800;padding:10px 12px;border-bottom:2px solid var(--line)}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.6}
+td:first-child{font-weight:700;white-space:nowrap}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.src td{font-size:14px}
+table.src td:first-child{white-space:normal;width:118px}
+table.src td:nth-child(2){width:34%}
+
+/* 속도 */
+.speed{list-style:none;margin:8px 0 16px;border-left:3px solid var(--navy-2);padding-left:0}
+.speed li{display:grid;grid-template-columns:130px 1fr;gap:14px;padding:9px 0 9px 16px;position:relative;break-inside:avoid}
+.speed li:before{content:"";position:absolute;left:-7px;top:16px;width:11px;height:11px;border-radius:50%;background:#fff;border:3px solid var(--navy-2)}
+.speed li b{font-variant-numeric:tabular-nums}
+
+/* 소리 */
+.sounds{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 0 12px}
+.sounds div{border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:14.5px;break-inside:avoid}
+.sounds div .pill{margin-bottom:6px}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
+.chips span{font-size:14px;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.box{border:1px solid var(--line);border-radius:10px;padding:16px 18px;break-inside:avoid}
+.box h3{margin-top:0}
+.box p{font-size:15px}
+
+.check{list-style:none;display:grid;gap:8px;margin:8px 0 20px}
+.check li{display:flex;gap:12px;padding:12px 16px;border-radius:10px;background:var(--soft);break-inside:avoid}
+.check li:before{content:"!";flex:none;width:22px;height:22px;border-radius:50%;background:var(--red);color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;margin-top:2px}
+
+footer{margin-top:24px;background:var(--navy);color:#c8d6ea;padding:22px 56px;font-size:14px;display:flex;justify-content:space-between}
+
+@media (max-width:640px){
+  body{font-size:16px}
+  .wrap,.toc{padding-left:20px;padding-right:20px}
+  .cover{padding:36px 20px 28px}
+  .cover h1{font-size:30px}
+  .toc ol{columns:2}
+  .btns,.cards,.two{grid-template-columns:1fr}
+  .grades,.sounds{grid-template-columns:1fr}
+  .speed li{grid-template-columns:1fr;gap:2px}
+  table{font-size:14px}
+  table.src td:nth-child(2){width:auto}
+  footer{padding:18px 20px;flex-direction:column;gap:4px}
+}
+@media print{
+  @page{size:A4;margin:13mm 12mm 16mm;
+    @bottom-center{content:counter(page);font-family:"Malgun Gothic",sans-serif;font-size:10pt;color:#6a7489}}
+  body{background:#fff;font-size:14.5px}
+  .page{max-width:none}
+  .wrap,.toc{padding-left:6px;padding-right:6px}
+  .cover{padding:36px 34px 30px;border-radius:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  section{padding-top:24px}
+  .sh{break-after:avoid}
+  h3{break-after:avoid}
+  .note,.first,.grades,.sounds,.chips{break-inside:avoid}
+  .steps li,.speed li{break-inside:avoid}
+  footer{border-radius:10px}
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="cover">
+  <div class="org">금산소방서 현장대응단</div>
+  <h1>출동길라잡이<br>사용 안내서</h1>
+  <p>목적지를 검색해 출동경로를 만들고, 경로 위 좁은 도로와 주변 정보를 한 번에 확인하는 방법입니다.</p>
+  <div class="first">
+    <h2>먼저 기억할 세 가지</h2>
+    <ol>
+      <li><span>1</span><div>목적지를 검색하고 <b>▶ 바로안내</b>를 누르면 출동경로가 만들어집니다.</div></li>
+      <li><span>2</span><div><b>📋 브리핑</b>은 출동경로를 만든 뒤에만 열립니다.</div></li>
+      <li><span>3</span><div>앱의 모든 정보는 <b>참고용</b>입니다. 실제 현장 상황을 우선 확인하세요.</div></li>
+    </ol>
   </div>
 </header>
 
+<nav class="toc">
+  <h2>차례</h2>
+  <ol>
+    <li><a href="#s1"><i>01</i>출동경로 만들기</a></li>
+    <li><a href="#s2"><i>02</i>화면 버튼</a></li>
+    <li><a href="#s3"><i>03</i>출동 브리핑</a></li>
+    <li><a href="#s4"><i>04</i>좁은 도로 등급</a></li>
+    <li><a href="#s5"><i>05</i>경고가 울리는 기준</a></li>
+    <li><a href="#s6"><i>06</i>고속도로 목적지</a></li>
+    <li><a href="#s7"><i>07</i>기상 정보</a></li>
+    <li><a href="#s8"><i>08</i>도로 CCTV</a></li>
+    <li><a href="#s9"><i>09</i>상습결빙 구간</a></li>
+    <li><a href="#s10"><i>10</i>헬기장과 국가유산</a></li>
+    <li><a href="#s11"><i>11</i>도로 제보</a></li>
+    <li><a href="#s12"><i>12</i>제공 정보와 근거</a></li>
+    <li><a href="#s13"><i>13</i>알아둘 점</a></li>
+  </ol>
+</nav>
+
 <main class="wrap">
 
-<section id="route">
-  <h2>출동경로 만들기</h2>
+<section id="s1">
+  <div class="sh"><i>01</i><h2>출동경로 만들기</h2></div>
   <ol class="steps">
-    <li><div>맨 위 검색창에 주소나 장소를 입력하고 <b>검색</b>을 누릅니다. 예) 금산군청</div></li>
-    <li><div>결과를 고르면 목적지가 지정되고 아래에 <b>바로안내</b> 버튼이 나옵니다.</div></li>
-    <li><div><b>바로안내</b>를 누르면 출동경로를 탐색합니다. 경로가 나오면 지도에 선이 그려지고, 경로 위 좁은 구간이 표시됩니다.</div></li>
-    <li><div><b>모의주행</b>은 실제로 이동하지 않고 경로를 따라 주행 화면을 미리 돌려 보는 기능입니다.</div></li>
-    <li><div><b>경로취소</b>를 누르면 경로와 함께 임시 출발지, 도착 배지도 모두 지워집니다.</div></li>
+    <li><span>1</span><div>맨 위 검색창에 주소나 장소를 입력하고 <b>검색</b>을 누릅니다. 예) 금산군청</div></li>
+    <li><span>2</span><div>결과를 고르면 목적지가 지정되고 아래에 <b>바로안내</b> 버튼이 나옵니다.</div></li>
+    <li><span>3</span><div><b>바로안내</b>를 누르면 출동경로를 탐색합니다. 경로가 나오면 지도에 선이 그려지고, 경로 위 좁은 구간이 표시됩니다.</div></li>
+    <li><span>4</span><div><b>모의주행</b>은 실제로 이동하지 않고 경로를 따라 주행 화면을 미리 돌려 보는 기능입니다.</div></li>
+    <li><span>5</span><div><b>경로취소</b>를 누르면 경로와 함께 임시 출발지, 도착 배지도 모두 지워집니다.</div></li>
   </ol>
-  <div class="note"><b>임시 출발지</b> 지도를 길게 누르면 "여기를 임시 출발지로 지정할까요?"가 뜹니다. 지정하면 내 위치(GPS) 대신 그 지점에서 경로를 시작합니다. 이미 임시 출발지가 있을 때 길게 누르면 그 지점이 도착지가 됩니다. <b>내 위치</b> 버튼을 누르면 임시 출발지가 해제됩니다.</div>
+  <div class="note">
+    <b class="t">임시 출발지</b>
+    <p>지도를 길게 누르면 "여기를 임시 출발지로 지정할까요?"가 뜹니다. 지정하면 내 위치(GPS) 대신 그 지점에서 경로를 시작합니다. 이미 임시 출발지가 있을 때 길게 누르면 그 지점이 도착지가 됩니다. <b>내 위치</b> 버튼을 누르면 임시 출발지가 해제됩니다.</p>
+  </div>
 </section>
 
-<section id="buttons">
-  <h2>화면 버튼</h2>
-  <div class="group">오른쪽 원형 버튼</div>
+<section id="s2">
+  <div class="sh"><i>02</i><h2>화면 버튼</h2></div>
+  <div class="label">오른쪽 원형 버튼</div>
   <div class="btns">
-    <div class="btn round"><b>+ / −</b><span>지도 확대, 축소</span></div>
-    <div class="btn round"><b>🔊</b><span>위험 구간 경고음 켜기, 끄기</span></div>
-    <div class="btn round"><b>🧭</b><span>지도를 북쪽 고정 모드로 전환</span></div>
+    <div class="btn"><div class="ic">＋−</div><div><b>+ / −</b><small>지도 확대, 축소</small></div></div>
+    <div class="btn"><div class="ic">🔊</div><div><b>경고음</b><small>위험 구간 경고음 켜기, 끄기</small></div></div>
+    <div class="btn"><div class="ic">🧭</div><div><b>북쪽 고정</b><small>지도를 북쪽 고정 모드로 전환</small></div></div>
   </div>
-  <div class="group">아래 메뉴</div>
+  <div class="label">아래 메뉴</div>
   <div class="btns">
-    <div class="btn"><b>▶ 바로안내</b><span>출동경로 탐색 시작</span></div>
-    <div class="btn"><b>🎬 모의주행</b><span>경로를 따라 주행 화면 미리 보기</span></div>
-    <div class="btn"><b>✕ 경로취소</b><span>경로, 임시 출발지, 도착 배지 모두 지우기</span></div>
-    <div class="btn"><b>📋 브리핑</b><span>목적지 기준 출동 브리핑 열기</span></div>
-    <div class="btn"><b>🧯 용수시설</b><span>소화전, 비상소화장치 표시 켜기, 끄기</span></div>
-    <div class="btn"><b>📷 로드뷰</b><span>로드뷰 위치를 고르는 마커 표시</span></div>
-    <div class="btn"><b>🌬 기상</b><span>기상 정보 창 보기</span></div>
-    <div class="btn"><b>🛰️ 위성지도</b><span>일반 지도와 위성지도 전환</span></div>
-    <div class="btn"><b>🎯 내 위치</b><span>내 위치를 따라가는 모드. 임시 출발지도 해제</span></div>
-    <div class="btn"><b>🚁 헬기장</b><span>헬기장 표시 켜기, 끄기</span></div>
-    <div class="btn"><b>🏛️ 국가유산</b><span>문화재 마커 표시 켜기, 끄기</span></div>
-    <div class="btn"><b>⌄ 접기</b><span>아래 메뉴 접기, 펼치기</span></div>
+    <div class="btn"><div class="ic">▶</div><div><b>바로안내</b><small>출동경로 탐색 시작</small></div></div>
+    <div class="btn"><div class="ic">🎬</div><div><b>모의주행</b><small>경로를 따라 주행 화면 미리 보기</small></div></div>
+    <div class="btn"><div class="ic">✕</div><div><b>경로취소</b><small>경로, 임시 출발지, 도착 배지 모두 지우기</small></div></div>
+    <div class="btn"><div class="ic">📋</div><div><b>브리핑</b><small>목적지 기준 출동 브리핑 열기</small></div></div>
+    <div class="btn"><div class="ic">🧯</div><div><b>용수시설</b><small>소화전, 비상소화장치 표시 켜기, 끄기</small></div></div>
+    <div class="btn"><div class="ic">📷</div><div><b>로드뷰</b><small>로드뷰 위치를 고르는 마커 표시</small></div></div>
+    <div class="btn"><div class="ic">🌬</div><div><b>기상</b><small>기상 정보 창 보기</small></div></div>
+    <div class="btn"><div class="ic">🛰️</div><div><b>위성지도</b><small>일반 지도와 위성지도 전환</small></div></div>
+    <div class="btn"><div class="ic">🎯</div><div><b>내 위치</b><small>내 위치를 따라가는 모드. 임시 출발지도 해제</small></div></div>
+    <div class="btn"><div class="ic">🚁</div><div><b>헬기장</b><small>헬기장 표시 켜기, 끄기</small></div></div>
+    <div class="btn"><div class="ic">🏛️</div><div><b>국가유산</b><small>문화재 마커 표시 켜기, 끄기</small></div></div>
+    <div class="btn"><div class="ic">⌄</div><div><b>접기</b><small>아래 메뉴 접기, 펼치기</small></div></div>
   </div>
-  <p style="margin-top:14px;color:var(--ink2);font-size:15px">지도의 소화전이나 문화재 마커를 누르면 자세한 정보 창이 열립니다.</p>
-  <div class="note"><b>주행 중 지도 방향</b> 경로안내나 주행 중에는 지도가 <b>진행 방향이 화면 위쪽</b>이 되도록 돌아갑니다. 지도 속 도로명과 건물 이름은 카카오맵이 미리 만들어 둔 지도 그림에 들어 있어서 지도와 함께 돌아가고, 진행 방향에 따라 <b>거꾸로 보일 수 있습니다</b>. 오류가 아니라 지도가 돌아가는 방식입니다. 차량 아이콘, 경고 표시, 용수시설 같은 앱이 올린 표시는 항상 바로 보이게 맞춰 두었습니다. 글자를 바로 읽으려면 오른쪽의 <b>🧭 버튼</b>을 눌러 북쪽 고정으로 바꾸세요.</div>
-</section>
-
-<section id="brief">
-  <h2>출동 브리핑 <span>카드 8개</span></h2>
-  <p>출동경로를 만든 뒤 <b>📋 브리핑</b>을 누르면 목적지 주변 정보를 카드로 모아 보여 줍니다. 출동경로가 없으면 열리지 않습니다.</p>
-  <ol class="cards">
-    <li><span class="n">1</span><div><h3>출동 경로</h3><p>총 거리와 소요 시간</p></div></li>
-    <li><span class="n">2</span><div><h3>좁은 도로 구간</h3><p>경로 위 좁은 구간의 수와 등급, 출발지에서의 거리</p></div></li>
-    <li><span class="n">3</span><div><h3>건물 정보</h3><p>건축물대장 기준 용도, 층수, 연면적, 구조. 자세히 보기로 대장 전체 확인</p></div></li>
-    <li><span class="n">4</span><div><h3>특정소방대상물<span class="tag">참고</span></h3><p>소방빅데이터에 같은 이름의 건물이 있을 때만 표시. 대상물 유형, 사용승인일, 대규모 화재취약 여부</p></div></li>
-    <li><span class="n">5</span><div><h3>다중이용업소<span class="tag">참고</span></h3><p>같은 이름의 건물에 등록된 업소를 층 / 업종 / 상호로 표시. 최대 5곳</p></div></li>
-    <li><span class="n">6</span><div><h3>가까운 용수시설</h3><p>목적지 1km 안 소화전, 비상소화장치. 방위와 직선거리</p></div></li>
-    <li><span class="n">7</span><div><h3>인접 국가유산</h3><p>반경 200m 안에 문화재가 있을 때만 표시. 종목, 지정번호, 방위와 거리</p></div></li>
-    <li><span class="n">8</span><div><h3>화학물질 취급업체<span class="tag">참고</span></h3><p>목적지의 도로명 주소가 등록된 취급업체 주소와 같을 때만 표시. 업체명과 업종. 취급 물질은 제공하지 않음</p></div></li>
-  </ol>
-  <div class="note"><b>4번, 5번 읽는 법</b> 건물 이름이 정확히 같을 때만 뜨는 참고 정보입니다. 다른 건물일 수 있고 등록 정보가 현장과 다를 수 있으니 현장에서 확인하세요. 층은 "지하 / 지상" 순서로 표시됩니다.</div>
-  <div class="note"><b>카드 번호</b> 일치하는 정보가 없는 칸은 보이지 않고, 보이는 칸만 위에서부터 차례로 번호가 붙습니다. 위 번호는 모든 칸이 보일 때의 순서입니다.</div>
-  <div class="note"><b>8번 읽는 법</b> 등록된 업체 기준이라 폐업하거나 다른 업체로 바뀐 경우에도 나올 수 있습니다. 현재 업체와 다를 수 있으니 현장에서 확인하세요.</div>
-</section>
-
-<section id="hazard">
-  <h2>좁은 도로 등급</h2>
-  <p>지도와 브리핑에서 경로 위 좁은 구간은 <b>도로 폭 자체</b>로 3단계로 나눠 표시합니다. 주행 중 경고는 아래 "경고가 울리는 기준"처럼 차종을 반영해 따로 판정합니다.</p>
-  <div class="tiers">
-    <div class="tier d"><i>위험</i><div><b>도로 폭 2m 이하</b>브리핑에 빨강으로 표시</div></div>
-    <div class="tier w"><i>경계</i><div><b>도로 폭 3m 이하</b>브리핑에 노랑으로 표시</div></div>
-    <div class="tier c"><i>관심</i><div><b>도로 폭 4m 이하</b>브리핑에 초록으로 표시</div></div>
+  <p>지도의 소화전이나 문화재 마커를 누르면 자세한 정보 창이 열립니다.</p>
+  <div class="note warn">
+    <b class="t">주행 중 글자가 거꾸로 보일 때</b>
+    <p>경로안내나 주행 중에는 진행 방향이 화면 위쪽이 되도록 지도가 돌아갑니다. 지도 속 도로명과 건물 이름은 카카오맵이 미리 만들어 둔 지도 그림에 들어 있어서 지도와 함께 돌아가고, 진행 방향에 따라 거꾸로 보일 수 있습니다. 오류가 아니라 지도가 돌아가는 방식입니다.</p>
+    <p>차량 아이콘, 경고 표시, 용수시설 같은 앱이 올린 표시는 항상 바로 보이게 맞춰 두었습니다. 글자를 바로 읽으려면 오른쪽의 <b>🧭 버튼</b>을 눌러 북쪽 고정으로 바꾸세요.</p>
   </div>
-  <p style="margin-top:14px">오른쪽 스피커 버튼으로 경고음을 켜고 끕니다. 켜져 있으면 파란색으로 보입니다.</p>
 </section>
 
-<section id="criteria">
-  <h2>경고가 울리는 기준</h2>
-  <p>주행 중 경고는 지도에 그려진 등급과 별개로, <b>선택한 차종의 크기</b>와 <b>현재 속도, 진행 방향</b>을 기준으로 판정합니다. 차종은 화면의 차종 선택에서 고릅니다.</p>
+<section id="s3" class="brk">
+  <div class="sh"><i>03</i><h2>출동 브리핑</h2></div>
+  <p class="lead">출동경로를 만든 뒤 <b>📋 브리핑</b>을 누르면 목적지 주변 정보를 카드 8개로 모아 보여 줍니다. 출동경로가 없으면 열리지 않습니다.</p>
+  <div class="cards">
+    <div class="card"><h3><span class="n">1</span>출동 경로</h3><p>총 거리와 소요 시간</p></div>
+    <div class="card"><h3><span class="n">2</span>좁은 도로 구간</h3><p>경로 위 좁은 구간의 수와 등급, 출발지에서의 거리</p></div>
+    <div class="card"><h3><span class="n">3</span>건물 정보</h3><p>건축물대장 기준 용도, 층수, 연면적, 구조. 자세히 보기로 대장 전체 확인</p></div>
+    <div class="card"><h3><span class="n">4</span>특정소방대상물<span class="tag">참고</span></h3><p>소방빅데이터에 같은 이름의 건물이 있을 때만 표시. 대상물 유형, 사용승인일, 대규모 화재취약 여부</p></div>
+    <div class="card"><h3><span class="n">5</span>다중이용업소<span class="tag">참고</span></h3><p>같은 이름의 건물에 등록된 업소를 층 / 업종 / 상호로 표시. 최대 5곳</p></div>
+    <div class="card"><h3><span class="n">6</span>가까운 용수시설</h3><p>목적지 1km 안 소화전, 비상소화장치. 방위와 직선거리</p></div>
+    <div class="card"><h3><span class="n">7</span>인접 국가유산</h3><p>반경 200m 안에 문화재가 있을 때만 표시. 종목, 지정번호, 방위와 거리</p></div>
+    <div class="card"><h3><span class="n">8</span>화학물질 취급업체<span class="tag">참고</span></h3><p>목적지의 도로명 주소가 등록된 취급업체 주소와 같을 때만 표시. 업체명과 업종. 취급 물질은 제공하지 않음</p></div>
+  </div>
+  <div class="note warn">
+    <b class="t">4번, 5번 읽는 법</b>
+    <p>건물 이름이 정확히 같을 때만 뜨는 참고 정보입니다. 다른 건물일 수 있고 등록 정보가 현장과 다를 수 있으니 현장에서 확인하세요. 층은 "지하 / 지상" 순서로 표시됩니다.</p>
+  </div>
+  <div class="note warn">
+    <b class="t">8번 읽는 법</b>
+    <p>등록된 업체 기준이라 폐업하거나 다른 업체로 바뀐 경우에도 나올 수 있습니다. 현재 업체와 다를 수 있으니 현장에서 확인하세요.</p>
+  </div>
+  <div class="note">
+    <b class="t">카드 번호</b>
+    <p>일치하는 정보가 없는 칸은 보이지 않고, 보이는 칸만 위에서부터 차례로 번호가 붙습니다. 위 번호는 모든 칸이 보일 때의 순서입니다.</p>
+  </div>
+</section>
 
-  <h3 class="sub">차종별 기준 치수</h3>
-  <div class="tbl"><table>
-    <thead><tr><th>차종</th><th>전폭</th><th>축간거리</th></tr></thead>
+<section id="s4">
+  <div class="sh"><i>04</i><h2>좁은 도로 등급</h2></div>
+  <p class="lead">지도와 브리핑에서 경로 위 좁은 구간은 <b>도로 폭 자체</b>로 3단계로 나눠 표시합니다. 주행 중 경고는 다음 장의 기준처럼 차종을 반영해 따로 판정합니다.</p>
+  <div class="grades">
+    <div class="g r"><b>위험</b><strong>도로 폭 2m 이하</strong><small>브리핑에 빨강으로 표시</small></div>
+    <div class="g a"><b>경계</b><strong>도로 폭 3m 이하</strong><small>브리핑에 노랑으로 표시</small></div>
+    <div class="g gr"><b>관심</b><strong>도로 폭 4m 이하</strong><small>브리핑에 초록으로 표시</small></div>
+  </div>
+  <p>오른쪽 스피커 버튼으로 경고음을 켜고 끕니다. 켜져 있으면 파란색으로 보입니다.</p>
+</section>
+
+<section id="s5" class="brk">
+  <div class="sh"><i>05</i><h2>경고가 울리는 기준</h2></div>
+  <p class="lead">주행 중 경고는 지도에 그려진 등급과 별개로, <b>선택한 차종의 크기</b>와 <b>현재 속도</b>, <b>진행 방향</b>을 기준으로 판정합니다. 차종은 화면의 차종 선택에서 고릅니다.</p>
+
+  <h3>차종별 기준 치수</h3>
+  <table>
+    <thead><tr><th>차종</th><th class="num">전폭</th><th class="num">축간거리</th></tr></thead>
     <tbody>
-      <tr><td>카프</td><td class="n">1.82m</td><td class="n">2.42m</td></tr>
-      <tr><td>지휘 / 구급</td><td class="n">2.04m</td><td class="n">3.67m</td></tr>
-      <tr><td>소형</td><td class="n">2.20m</td><td class="n">3.95m</td></tr>
-      <tr><td>중형</td><td class="n">2.50m</td><td class="n">4.26m</td></tr>
-      <tr><td>대형</td><td class="n">2.50m</td><td class="n">4.93m</td></tr>
-      <tr><td>고가 / 굴절</td><td class="n">2.50m</td><td class="n">5.60m</td></tr>
+      <tr><td>카프</td><td class="num">1.82m</td><td class="num">2.42m</td></tr>
+      <tr><td>지휘 / 구급</td><td class="num">2.04m</td><td class="num">3.67m</td></tr>
+      <tr><td>소형</td><td class="num">2.20m</td><td class="num">3.95m</td></tr>
+      <tr><td>중형</td><td class="num">2.50m</td><td class="num">4.26m</td></tr>
+      <tr><td>대형</td><td class="num">2.50m</td><td class="num">4.93m</td></tr>
+      <tr><td>고가 / 굴절</td><td class="num">2.50m</td><td class="num">5.60m</td></tr>
     </tbody>
-  </table></div>
-  <p style="font-size:14px;color:var(--ink2);margin-top:8px">전폭은 사이드미러를 뺀 값입니다.</p>
+  </table>
+  <p style="font-size:14px;color:var(--muted)">전폭은 사이드미러를 뺀 값입니다.</p>
 
-  <h3 class="sub">직선 도로: 도로 폭과 전폭의 차이</h3>
-  <div class="tiers">
-    <div class="tier d"><i>위험</i><div><b>도로 폭이 전폭보다 좁음</b>여유가 0m 미만</div></div>
-    <div class="tier w"><i>경계</i><div><b>여유 0.5m 이하</b>도로 폭 − 전폭이 0.5m 이하</div></div>
-    <div class="tier c"><i>관심</i><div><b>여유 0.5m 초과</b>통과는 가능, 화면 표시만</div></div>
-  </div>
+  <h3>직선 도로: 도로 폭과 전폭의 차이</h3>
+  <table>
+    <thead><tr><th>판정</th><th>조건</th><th>뜻</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pill r">위험</span></td><td>도로 폭이 전폭보다 좁음</td><td>여유가 0m 미만</td></tr>
+      <tr><td><span class="pill a">경계</span></td><td>여유 0.5m 이하</td><td>도로 폭 − 전폭이 0.5m 이하</td></tr>
+      <tr><td><span class="pill gr">관심</span></td><td>여유 0.5m 초과</td><td>통과는 가능, 화면 표시만</td></tr>
+    </tbody>
+  </table>
 
-  <h3 class="sub">급코너와 막다른 길</h3>
-  <p>진행 방향 앞쪽에 55도 이상 꺾이는 코너나 막다른 길이 있으면, 그 도로 폭에서 전폭으로 돌 수 있는 <b>최대 축간거리</b>를 계산해 선택한 차종의 축간거리와 비교합니다.</p>
-  <div class="tbl"><table>
+  <h3>급코너와 막다른 길</h3>
+  <p>진행 방향 앞쪽에 <b>55도 이상</b> 꺾이는 코너나 막다른 길이 있으면, 그 도로 폭에서 전폭으로 돌 수 있는 최대 축간거리를 계산해 선택한 차종의 축간거리와 비교합니다.</p>
+  <table>
     <thead><tr><th>판정</th><th>조건</th></tr></thead>
     <tbody>
-      <tr><td>위험</td><td>도로 폭이 전폭보다 좁거나, 통과 한계 축간거리가 차종 축간거리보다 짧음 / 막다른 길 끝점(회차 공간 확인)</td></tr>
-      <tr><td>경계</td><td>한계가 차종 축간거리보다 0.5m 안쪽으로만 여유 / 도로 폭 정보가 없음</td></tr>
-      <tr><td>관심</td><td>한계가 차종 축간거리보다 0.5m 이상 여유</td></tr>
+      <tr><td><span class="pill r">위험</span></td><td>도로 폭이 전폭보다 좁거나, 통과 한계 축간거리가 차종 축간거리보다 짧음 / 막다른 길 끝점(회차 공간 확인)</td></tr>
+      <tr><td><span class="pill a">경계</span></td><td>한계가 차종 축간거리보다 0.5m 안쪽으로만 여유 / 도로 폭 정보가 없음</td></tr>
+      <tr><td><span class="pill gr">관심</span></td><td>한계가 차종 축간거리보다 0.5m 이상 여유</td></tr>
     </tbody>
-  </table></div>
+  </table>
 
-  <h3 class="sub">어디까지 보고, 속도에 따라 어떻게 달라지나</h3>
-  <div class="tbl"><table>
+  <h3>어디까지 보나</h3>
+  <table>
     <thead><tr><th>항목</th><th>기준</th></tr></thead>
     <tbody>
       <tr><td>감시 거리</td><td>진행 방향 앞 100m. 바로 앞 8m 이내는 제외</td></tr>
       <tr><td>감시 폭</td><td>진행선 양옆 8m 안의 도로만 (건너편, 옆길 오탐 방지)</td></tr>
       <tr><td>방향</td><td>내 진행 방향과 45도 넘게 꺾여 뻗은 길은 제외</td></tr>
-      <tr><td>정지</td><td>5.4km/h 미만이면 멈춘 것으로 보고 앞쪽 경고를 하지 않음</td></tr>
-      <tr><td>25km/h 미만</td><td>급코너와 좁은 길을 집중 감시</td></tr>
-      <tr><td>30km/h 이상</td><td>"지금 좁은 길 위에 있음" 알람을 끔</td></tr>
-      <tr><td>50km/h 이상</td><td>위험 등급만 알림. 진행 방향과 30도 이내, 양옆 6m 안만 봄</td></tr>
     </tbody>
-  </table></div>
+  </table>
 
-  <h3 class="sub">경고음</h3>
-  <p><b>위험</b>은 높은 소리로 짧게 4번, <b>경계</b>는 낮은 소리로 길게 2번 울립니다. <b>관심</b>은 소리 없이 화면에만 표시합니다. 같은 경고는 5초 안에 다시 울리지 않고, 위험이 아닌 경고는 앞 경고음 뒤 2.5초 안에는 울리지 않습니다. 위험과 경계는 화면 가운데에 팝업도 함께 뜹니다.</p>
-  <p>화면 왼쪽 아래의 <b>km/h</b> 표시는 현재 주행 속도입니다.</p>
-</section>
-
-<section id="highway">
-  <h2>고속도로 목적지 주의</h2>
-  <p>목적지가 고속도로 위이면 지도에서 고른 지점의 정보창에 고속도로 이름과 <b>상행 / 하행</b> 선택이 나옵니다. 방향을 고르면 그 방향으로 들어가는 <b>진입 IC</b>와 구간별 <b>출동대</b>를 보여 주고, 진입 IC까지 경로를 만듭니다.</p>
-  <p>고속도로 지점을 검색하면 정보창 아래쪽에 <b>🧭 고속도로 제외 출동</b> 버튼이 있습니다. 고속도로 본선이 아닌 그 주소 근처 일반도로로 가는 출동경로를 만들 때 씁니다. 이때도 근처 CCTV 버튼은 그대로 보입니다.</p>
-  <div class="note"><b>앱이 직접 알리는 경고</b> "고속도로 구간은 정확한 길안내가 어렵습니다. 진입 IC만 참고하시고 AVL 단말기를 반드시 확인하세요."</div>
-
-  <h3 class="sub">잘못 갈 수 있는 경우</h3>
-  <ul class="plain">
-    <li><b>상행 / 하행을 반대로 고름.</b> 방향에 따라 진입 IC가 달라집니다. 상행은 km가 늘어나는 방향이라 사고 지점보다 앞(낮은 km) IC로, 하행은 뒤(높은 km) IC로 들어갑니다. 반대로 고르면 반대 방향 IC로 안내됩니다.</li>
-    <li><b>고속도로 본선 구간 안내.</b> 앱은 진입 IC까지 국도로 경로를 만들고, 본선 구간은 정확히 안내하지 못합니다. 본선에서는 AVL 단말기와 출동대 안내를 우선합니다.</li>
-    <li><b>목적지 위치 이동.</b> 고른 방향의 차로 쪽으로 목적지를 살짝 옮겨서 경로를 만듭니다. 쉼터나 휴게소 같은 시설을 도착점으로 쓰는 경우에도 실제 사고 지점과는 다를 수 있습니다.</li>
-    <li><b>방향 판별이 늦는 경우.</b> 도로 데이터가 다 올라오기 전에는 상행 / 하행 선택이 바로 안 뜰 수 있습니다. 잠시 기다리면 정보창이 다시 열립니다.</li>
-    <li><b>자료가 없는 고속도로.</b> 충남 고속도로 출동대 자료를 기준으로 통영대전, 경부, 당진영덕, 논산천안, 서천공주, 서해안, 서부내륙, 아산청주, 호남, 호남지선이 들어 있습니다. 그 밖의 고속도로는 IC와 출동대 안내가 나오지 않을 수 있습니다.</li>
+  <h3>속도에 따라 달라지는 점</h3>
+  <ul class="speed">
+    <li><b>5.4km/h 미만</b><span>멈춘 것으로 보고 앞쪽 경고를 하지 않음</span></li>
+    <li><b>25km/h 미만</b><span>급코너와 좁은 길을 집중 감시</span></li>
+    <li><b>30km/h 이상</b><span>"지금 좁은 길 위에 있음" 알람을 끔</span></li>
+    <li><b>50km/h 이상</b><span>위험 등급만 알림. 진행 방향과 30도 이내, 양옆 6m 안만 봄</span></li>
   </ul>
+  <p style="font-size:14px;color:var(--muted)">화면 왼쪽 아래의 km/h 표시는 현재 주행 속도입니다.</p>
+
+  <h3>경고음</h3>
+  <div class="sounds">
+    <div><span class="pill r">위험</span><br>높은 소리로 짧게 <b>4번</b> + 화면 가운데 팝업</div>
+    <div><span class="pill a">경계</span><br>낮은 소리로 길게 <b>2번</b> + 화면 가운데 팝업</div>
+    <div><span class="pill gr">관심</span><br>소리 없이 화면에만 표시</div>
+  </div>
+  <p>같은 경고는 5초 안에 다시 울리지 않고, 위험이 아닌 경고는 앞 경고음 뒤 2.5초 안에는 울리지 않습니다.</p>
 </section>
 
-<section id="weather">
-  <h2>기상 정보와 근거</h2>
-  <p><b>🌬 기상</b> 버튼을 누르면 기상 창이 열립니다. 창 제목은 "기상상황"입니다. 위쪽에는 기상청 수치와 산불위험이, 아래쪽에는 바람 지도가 나옵니다.</p>
-  <div class="tbl"><table>
+<section id="s6" class="brk">
+  <div class="sh"><i>06</i><h2>고속도로 목적지</h2></div>
+  <p class="lead">목적지가 고속도로 위이면 지도에서 고른 지점의 정보창에 고속도로 이름과 <b>상행 / 하행</b> 선택이 나옵니다. 방향을 고르면 그 방향으로 들어가는 진입 IC와 구간별 출동대를 보여 주고, 진입 IC까지 경로를 만듭니다.</p>
+  <p>고속도로 지점을 검색하면 정보창 아래쪽에 <b>🧭 고속도로 제외 출동</b> 버튼이 있습니다. 고속도로 본선이 아닌 그 주소 근처 일반도로로 가는 출동경로를 만들 때 씁니다. 이때도 근처 CCTV 버튼은 그대로 보입니다.</p>
+  <div class="note danger">
+    <b class="t">앱이 직접 알리는 경고</b>
+    <p class="quote">"고속도로 구간은 정확한 길안내가 어렵습니다. 진입 IC만 참고하시고 AVL 단말기를 반드시 확인하세요."</p>
+  </div>
+  <h3>잘못 갈 수 있는 경우</h3>
+  <table>
+    <tbody>
+      <tr><td>상행 / 하행을<br>반대로 고름</td><td>방향에 따라 진입 IC가 달라집니다. 상행은 km가 늘어나는 방향이라 사고 지점보다 앞(낮은 km) IC로, 하행은 뒤(높은 km) IC로 들어갑니다. 반대로 고르면 반대 방향 IC로 안내됩니다.</td></tr>
+      <tr><td>고속도로<br>본선 구간</td><td>앱은 진입 IC까지 국도로 경로를 만들고, 본선 구간은 정확히 안내하지 못합니다. 본선에서는 AVL 단말기와 출동대 안내를 우선합니다.</td></tr>
+      <tr><td>목적지 위치 이동</td><td>고른 방향의 차로 쪽으로 목적지를 살짝 옮겨서 경로를 만듭니다. 쉼터나 휴게소 같은 시설을 도착점으로 쓰는 경우에도 실제 사고 지점과는 다를 수 있습니다.</td></tr>
+      <tr><td>방향 판별이<br>늦는 경우</td><td>도로 데이터가 다 올라오기 전에는 상행 / 하행 선택이 바로 안 뜰 수 있습니다. 잠시 기다리면 정보창이 다시 열립니다.</td></tr>
+      <tr><td>자료가 없는<br>고속도로</td><td>충남 고속도로 출동대 자료를 기준으로 아래 고속도로가 들어 있습니다. 그 밖의 고속도로는 IC와 출동대 안내가 나오지 않을 수 있습니다.</td></tr>
+    </tbody>
+  </table>
+  <div class="label">자료가 들어 있는 고속도로</div>
+  <div class="chips"><span>통영대전</span><span>경부</span><span>당진영덕</span><span>논산천안</span><span>서천공주</span><span>서해안</span><span>서부내륙</span><span>아산청주</span><span>호남</span><span>호남지선</span></div>
+</section>
+
+<section id="s7" class="brk">
+  <div class="sh"><i>07</i><h2>기상 정보</h2></div>
+  <p class="lead"><b>🌬 기상</b> 버튼을 누르면 "기상상황" 창이 열립니다. 위쪽에는 기상청 수치와 산불위험이, 아래쪽에는 바람 지도가 나옵니다.</p>
+  <table>
     <thead><tr><th>구분</th><th>내용 / 근거</th></tr></thead>
     <tbody>
       <tr><td>실황</td><td>기상청 초단기실황. 풍속(m/s), 풍향(8방위), 기온, 강수, 습도</td></tr>
@@ -261,14 +381,17 @@ html, body { margin: 0; }
       <tr><td>기준 위치</td><td>내 위치(GPS)가 있으면 그 위치, 없으면 지도 중심. 둘 다 없으면 금산 기준</td></tr>
       <tr><td>바람 지도</td><td>Windy 지도. 위쪽 선택칸에서 바람 / 비 / 기온 / 구름 레이어를 바꿀 수 있음</td></tr>
     </tbody>
-  </table></div>
-  <p style="margin-top:12px;font-size:15px;color:var(--ink2)">실황은 관측 격자 기준이라 현장 바로 그 지점의 값과 다를 수 있습니다. 산불위험은 시군구 단위 값이라 같은 군 안에서는 어디서나 같고, 등급은 산림청이 정한 단계를 그대로 따릅니다. 불러오지 못하면 "기상청 실황을 불러오지 못했습니다"가 표시됩니다.</p>
+  </table>
+  <div class="note warn">
+    <b class="t">알아둘 점</b>
+    <p>실황은 관측 격자 기준이라 현장 바로 그 지점의 값과 다를 수 있습니다. 산불위험은 시군구 단위 값이라 같은 군 안에서는 어디서나 같고, 등급은 산림청이 정한 단계를 그대로 따릅니다. 불러오지 못하면 "기상청 실황을 불러오지 못했습니다"가 표시됩니다.</p>
+  </div>
 </section>
 
-<section id="cctv">
-  <h2>도로 CCTV</h2>
-  <p>장소나 사고 지점을 검색했을 때 반경 10km 안에 도로 CCTV가 있으면, 화면 위 배너 아래 왼쪽에 <b>📹1 📹2 📹3</b> 버튼이 나옵니다. 번호는 검색한 지점에서 가까운 순서이고, 최대 3개까지 보여 줍니다. 근처에 CCTV가 없으면 버튼이 나오지 않습니다.</p>
-  <div class="tbl"><table>
+<section id="s8">
+  <div class="sh"><i>08</i><h2>도로 CCTV</h2></div>
+  <p class="lead">장소나 사고 지점을 검색했을 때 반경 10km 안에 도로 CCTV가 있으면, 화면 위 배너 아래 왼쪽에 <b>📹1 📹2 📹3</b> 버튼이 나옵니다. 번호는 검색한 지점에서 가까운 순서이고, 최대 3개까지 보여 줍니다. 근처에 CCTV가 없으면 버튼이 나오지 않습니다.</p>
+  <table>
     <thead><tr><th>구분</th><th>내용 / 근거</th></tr></thead>
     <tbody>
       <tr><td>버튼과 핀</td><td>📹 번호가 작을수록 검색 지점에 가까운 CCTV. 지도에도 같은 번호의 핀이 찍힙니다. 버튼이나 핀을 누르면 실시간 영상이 열리고, 다른 번호를 누르면 그 CCTV로 바뀝니다</td></tr>
@@ -277,14 +400,17 @@ html, body { margin: 0; }
       <tr><td>유지</td><td>"고속도로 제외 출동"이나 출동경로 안내를 시작해도 버튼은 그대로 남습니다. 다른 곳을 새로 검색하면 그 지점 기준으로 다시 찾습니다</td></tr>
       <tr><td>자료 출처</td><td>국토교통부 국가교통정보센터 CCTV(고속도로, 국도)</td></tr>
     </tbody>
-  </table></div>
-  <p style="margin-top:12px;font-size:15px;color:var(--ink2)">상황 확인용입니다. 영상이 안 나오거나 늦을 수 있고, 보이는 곳이 사고 지점과 다를 수 있습니다. 지도의 번호 핀은 국가교통정보센터에 등록된 좌표 기준이라 실제 위치와 수십 m 다를 수 있으니 대략적인 방향 확인용으로 보세요. 고속도로 사고 지점은 다른 구간의 CCTV가 더 잘 보이는 경우가 있어, 가까운 순서와 상관없이 3개를 모두 확인해 보세요.</p>
+  </table>
+  <div class="note warn">
+    <b class="t">상황 확인용입니다</b>
+    <p>영상이 안 나오거나 늦을 수 있고, 보이는 곳이 사고 지점과 다를 수 있습니다. 지도의 번호 핀은 국가교통정보센터에 등록된 좌표 기준이라 실제 위치와 수십 m 다를 수 있으니 대략적인 방향 확인용으로 보세요. 고속도로 사고 지점은 다른 구간의 CCTV가 더 잘 보이는 경우가 있어, 가까운 순서와 상관없이 <b>3개를 모두 확인</b>해 보세요.</p>
+  </div>
 </section>
 
-<section id="ice">
-  <h2>상습결빙 구간</h2>
-  <p>출동경로를 만들면 경로 위에 있는 상습결빙 구간을 지도에 <b>파란 삼각형 결빙구역</b> 마커로 보여 주고, 가까워지면 화면 위 배너로 알려 줍니다. 11월부터 2월 말까지만 표시되며 소리는 나지 않습니다.</p>
-  <div class="tbl"><table>
+<section id="s9" class="brk">
+  <div class="sh"><i>09</i><h2>상습결빙 구간</h2></div>
+  <p class="lead">출동경로를 만들면 경로 위에 있는 상습결빙 구간을 지도에 <b>파란 삼각형 결빙구역 마커</b>로 보여 주고, 가까워지면 화면 위 배너로 알려 줍니다. <b>11월부터 2월 말까지만</b> 표시되며 소리는 나지 않습니다.</p>
+  <table>
     <thead><tr><th>구분</th><th>내용 / 근거</th></tr></thead>
     <tbody>
       <tr><td>마커</td><td>경로를 따라 구간에 들어가는 쪽 끝에 찍힙니다. 누르면 지역 / 도로 종류와 설명이 열립니다</td></tr>
@@ -294,29 +420,33 @@ html, body { margin: 0; }
       <tr><td>표시 기간</td><td>11월 1일부터 2월 말까지(폰 날짜 기준). 그 밖의 달에는 표시되지 않습니다</td></tr>
       <tr><td>자료 출처</td><td>행정안전부 생활안전지도 상습결빙구간(전국)</td></tr>
     </tbody>
-  </table></div>
-  <p style="margin-top:12px;font-size:15px;color:var(--ink2)">구간은 시작점과 끝점으로만 등록된 자료라 실제 결빙 위치와 다를 수 있습니다. 출동경로가 구간의 양 끝을 모두 지날 때만 표시되며, 날씨와 노면 상태는 현장에서 확인해야 합니다.</p>
+  </table>
+  <div class="note warn">
+    <b class="t">알아둘 점</b>
+    <p>구간은 시작점과 끝점으로만 등록된 자료라 실제 결빙 위치와 다를 수 있습니다. 출동경로가 구간의 양 끝을 모두 지날 때만 표시되며, 날씨와 노면 상태는 현장에서 확인해야 합니다.</p>
+  </div>
 </section>
 
-<section id="extra">
-  <h2>헬기장과 국가유산 보기</h2>
+<section id="s10">
+  <div class="sh"><i>10</i><h2>헬기장과 국가유산</h2></div>
   <div class="two">
     <div class="box">
       <h3>🚁 헬기장</h3>
       <p>아래 메뉴의 헬기장 버튼을 누르면 지도에 헬기장이 표시됩니다. 이름은 실제 시설 이름(예: 금산종합운동장)으로 보이도록 지도에서 찾아 보정합니다. 이송병원 검색칸에서 병원 기준으로 가까운 헬기장을 찾을 수 있고, "출동 목적지 기준으로"를 누르면 출동 목적지 기준으로 돌아갑니다.</p>
-      <p style="margin-top:10px"><b>헬기 이송 비교.</b> 장거리 이송이나 중증외상 환자가 발생했을 때 신속하게 이송할 수 있도록, 헬기와 육상 이동 속도를 비교한 결과를 제공합니다.</p>
+      <p><b>헬기 이송 비교.</b> 장거리 이송이나 중증외상 환자가 발생했을 때 신속하게 이송할 수 있도록, 헬기와 육상 이동 속도를 비교한 결과를 제공합니다.</p>
     </div>
     <div class="box">
       <h3>🏛️ 국가유산</h3>
-      <p>국가유산 버튼을 누르면 문화재가 표시됩니다. 마커를 누르면 종목, 지정번호, 시대, 수량, 소유, 관리, 소재지가 나오고 찾아가기 버튼으로 바로 경로를 만들 수 있습니다. 전국 지정 문화재(국보, 보물, 사적, 국가민속, 국가등록, 문화유산자료, 시도유형, 시도민속)가 대상이며, 마커 위치는 대표 좌표입니다.</p>
+      <p>국가유산 버튼을 누르면 문화재가 표시됩니다. 마커를 누르면 종목, 지정번호, 시대, 수량, 소유, 관리, 소재지가 나오고 <b>찾아가기</b> 버튼으로 바로 경로를 만들 수 있습니다.</p>
+      <p>전국 지정 문화재(국보, 보물, 사적, 국가민속, 국가등록, 문화유산자료, 시도유형, 시도민속)가 대상이며, 마커 위치는 대표 좌표입니다.</p>
     </div>
   </div>
 </section>
 
-<section id="report">
-  <h2>도로 제보</h2>
-  <p>좁은 도로 정보가 실제와 다르면 경고 창이나 지도 말풍선의 <b>🚨 제보</b> 버튼으로 알릴 수 있습니다. 제보할 때 아래 네 가지 중 하나를 고릅니다.</p>
-  <div class="tbl"><table>
+<section id="s11">
+  <div class="sh"><i>11</i><h2>도로 제보</h2></div>
+  <p class="lead">좁은 도로 정보가 실제와 다르면 경고 창이나 지도 말풍선의 <b>🚨 제보</b> 버튼으로 알릴 수 있습니다. 제보할 때 아래 네 가지 중 하나를 고릅니다.</p>
+  <table>
     <thead><tr><th>종류</th><th>이럴 때 선택</th></tr></thead>
     <tbody>
       <tr><td>실제로 더 좁음</td><td>앱에 표시된 폭보다 실제 도로가 더 좁을 때</td></tr>
@@ -324,42 +454,45 @@ html, body { margin: 0; }
       <tr><td>막다른 길 / 통행 불가</td><td>막혀 있거나 지나갈 수 없을 때</td></tr>
       <tr><td>경고가 안 뜸</td><td>좁은 길인데 앱이 경고하지 않았을 때</td></tr>
     </tbody>
-  </table></div>
-  <div class="note"><b>저장하는 내용</b> 도로 이름, 종류, 대략 위치만 저장하며 개인 정보는 수집하지 않습니다. 이름, 전화번호, 시간, 기기 정보는 받지 않습니다. 제보가 쌓이면 AI 분석으로 도로 자료가 없는 곳의 좁은 길도 찾아 표시하도록 발전시킬 계획입니다.</div>
+  </table>
+  <div class="note">
+    <b class="t">저장하는 내용</b>
+    <p>도로 이름, 종류, 대략 위치만 저장하며 개인 정보는 수집하지 않습니다. 이름, 전화번호, 시간, 기기 정보는 받지 않습니다. 제보가 쌓이면 AI 분석으로 도로 자료가 없는 곳의 좁은 길도 찾아 표시하도록 발전시킬 계획입니다.</p>
+  </div>
 </section>
 
-<section id="sources">
-  <h2>제공 정보와 근거</h2>
-  <p>앱이 보여 주는 정보는 모두 아래 자료를 근거로 합니다. 모든 정보는 참고용이며 실제 현장 상황을 우선 확인해야 합니다.</p>
-  <div class="tbl src"><table>
+<section id="s12" class="brk">
+  <div class="sh"><i>12</i><h2>제공 정보와 근거</h2></div>
+  <p class="lead">앱이 보여 주는 정보는 모두 아래 자료를 근거로 합니다. 모든 정보는 참고용이며 실제 현장 상황을 우선 확인해야 합니다.</p>
+  <table class="src">
     <thead><tr><th>기능</th><th>제공하는 정보</th><th>근거 자료</th></tr></thead>
     <tbody>
-      <tr><td class="k" data-l="기능">지도 / 검색</td><td data-l="제공하는 정보">지도 화면, 주소 / 장소 검색, 거리뷰, 위성 영상</td><td data-l="근거 자료">카카오맵</td></tr>
-      <tr><td class="k" data-l="기능">출동경로</td><td data-l="제공하는 정보">목적지까지 경로, 총 거리, 소요 시간</td><td data-l="근거 자료">카카오모빌리티 길찾기. 고속도로 진입 램프 구간은 OpenStreetMap 기반 경로 엔진(OSRM) 사용</td></tr>
-      <tr><td class="k" data-l="기능">좁은 도로 등급</td><td data-l="제공하는 정보">경로 위 도로 폭 2m / 3m / 4m 이하 구간과 4m 초과 도로의 폭</td><td data-l="근거 자료">행정안전부 도로명주소 전자지도 도로구간(전국). 폭은 2.0, 3.0, 4.0처럼 등급 값이라 정밀하지 않음</td></tr>
-      <tr><td class="k" data-l="기능">주행 중 경고</td><td data-l="제공하는 정보">전방 100m 안 좁은 구간, 급코너, 막다른 길에 대한 판정과 경고음</td><td data-l="근거 자료">위 도로 폭 자료 + 소방차 6종 제원(전폭, 축간거리) + 현재 속도와 진행 방향(GPS). 급코너 통과 한계는 도로 폭, 전폭, 꺾임 각도로 계산한 축간거리 한계</td></tr>
-      <tr><td class="k" data-l="기능">건물 정보</td><td data-l="제공하는 정보">건축물대장 기준 용도, 층수, 연면적, 구조, 세대수. 자세히 보기에서 대장 항목 확인</td><td data-l="근거 자료">국토교통부 건축HUB 건축물대장(표제부, 총괄표제부, 층별개요, 기본개요)</td></tr>
-      <tr><td class="k" data-l="기능">특정소방대상물</td><td data-l="제공하는 정보">이름이 같은 대상물의 유형, 사용승인일, 대규모 화재취약 여부</td><td data-l="근거 자료">소방청 소방빅데이터 개방 API(특정소방대상물). 건물 이름이 정확히 같을 때만 표시</td></tr>
-      <tr><td class="k" data-l="기능">다중이용업소</td><td data-l="제공하는 정보">같은 이름의 건물에 등록된 업소의 층, 업종, 상호</td><td data-l="근거 자료">소방청 소방빅데이터 개방 API(다중이용업소). 건물 이름이 정확히 같을 때만 표시</td></tr>
-      <tr><td class="k" data-l="기능">화학물질 취급업체</td><td data-l="제공하는 정보">화학물질을 취급하는 업체의 이름과 업종. 취급 물질은 제공하지 않음</td><td data-l="근거 자료">기후에너지환경부 화학물질안전원 화학물질 통계 공개정보. 도로명 주소가 같을 때만 표시</td></tr>
-      <tr><td class="k" data-l="기능">소방용수시설</td><td data-l="제공하는 정보">지상식 / 지하식 소화전, 비상소화장치 위치. 관리번호, 도로명 주소, 관할 안전센터, 수압, 관경</td><td data-l="근거 자료">소방청 소방용수시설 전국 자료 + 충남 소방서 용수 관리 자료(금산 포함 16개 소방서). 급수탑, 저수조, 승하강식은 제외</td></tr>
-      <tr><td class="k" data-l="기능">헬기장</td><td data-l="제공하는 정보">소방헬기 이착륙장 위치와 이름. 자주 쓰는 곳은 별표 표시</td><td data-l="근거 자료">소방청 소방헬기 주요 이착륙장(26년), 시도 소방항공대 현황, 자주 사용하는 이착륙장 목록. 이름은 카카오맵 장소 검색으로 실제 시설명 보정</td></tr>
-      <tr><td class="k" data-l="기능">헬기 이송 비교</td><td data-l="제공하는 정보">육상과 헬기 이송 소요 시간. 가까운 항공대 순위와 착륙지점</td><td data-l="근거 자료">육상 시간은 카카오모빌리티 길찾기. 헬기 시간은 이륙 소요 12분 + 순항속도 180kts 비행시간 + 환자 인계 5분(병원 쪽 지상 착륙지점은 3분). 헬기 가동 여부는 반영하지 않음</td></tr>
-      <tr><td class="k" data-l="기능">국가유산</td><td data-l="제공하는 정보">문화재 위치, 종목, 지정번호, 시대, 수량, 소유, 관리, 소재지</td><td data-l="근거 자료">국가유산청 국가유산 Open API. 마커는 대표 좌표</td></tr>
-      <tr><td class="k" data-l="기능">고속도로</td><td data-l="제공하는 정보">상행 / 하행별 진입 IC와 출동대 순위, 고속도로 위 추정 km</td><td data-l="근거 자료">한국도로공사 고속도로 이정 좌표와 IC, 영업소 위치정보 + 충남 고속도로 출동대 편성표(2026.9.26. 수정)</td></tr>
-      <tr><td class="k" data-l="기능">기상</td><td data-l="제공하는 정보">풍속, 풍향, 기온, 강수, 습도와 예보, 산불위험 등급과 지수, 바람 지도</td><td data-l="근거 자료">기상청 API허브 초단기실황 / 초단기예보, 산림청 산불위험예보 산불위험지수(시군구, 공공데이터포털), Windy 지도</td></tr>
-      <tr><td class="k" data-l="기능">CCTV</td><td data-l="제공하는 정보">검색 지점 반경 10km 안의 가까운 도로 CCTV 3개 / 실시간 영상 / 거리</td><td data-l="근거 자료">국토교통부 국가교통정보센터 CCTV(고속도로, 국도)</td></tr>
-      <tr><td class="k" data-l="기능">상습결빙 구간</td><td data-l="제공하는 정보">경로 위 상습결빙 구간 마커와 접근 배너(11월~2월)</td><td data-l="근거 자료">행정안전부 생활안전지도 상습결빙구간. 시작점 / 끝점 좌표 기준이며 실제와 다를 수 있음</td></tr>
-      <tr><td class="k" data-l="기능">제보</td><td data-l="제공하는 정보">도로 문제를 알리는 기능</td><td data-l="근거 자료">도로 이름, 종류, 대략 위치만 서버에 저장. 이름, 전화번호, 시간, 기기 정보는 수집하지 않음</td></tr>
+      <tr><td>지도 / 검색</td><td>지도 화면, 주소 / 장소 검색, 거리뷰, 위성 영상</td><td>카카오맵</td></tr>
+      <tr><td>출동경로</td><td>목적지까지 경로, 총 거리, 소요 시간</td><td>카카오모빌리티 길찾기. 고속도로 진입 램프 구간은 OpenStreetMap 기반 경로 엔진(OSRM) 사용</td></tr>
+      <tr><td>좁은 도로 등급</td><td>경로 위 도로 폭 2m / 3m / 4m 이하 구간과 4m 초과 도로의 폭</td><td>행정안전부 도로명주소 전자지도 도로구간(전국). 폭은 2.0, 3.0, 4.0처럼 등급 값이라 정밀하지 않음</td></tr>
+      <tr><td>주행 중 경고</td><td>전방 100m 안 좁은 구간, 급코너, 막다른 길에 대한 판정과 경고음</td><td>위 도로 폭 자료 + 소방차 6종 제원(전폭, 축간거리) + 현재 속도와 진행 방향(GPS). 급코너 통과 한계는 도로 폭, 전폭, 꺾임 각도로 계산한 축간거리 한계</td></tr>
+      <tr><td>건물 정보</td><td>건축물대장 기준 용도, 층수, 연면적, 구조, 세대수. 자세히 보기에서 대장 항목 확인</td><td>국토교통부 건축HUB 건축물대장(표제부, 총괄표제부, 층별개요, 기본개요)</td></tr>
+      <tr><td>특정소방대상물</td><td>이름이 같은 대상물의 유형, 사용승인일, 대규모 화재취약 여부</td><td>소방청 소방빅데이터 개방 API(특정소방대상물). 건물 이름이 정확히 같을 때만 표시</td></tr>
+      <tr><td>다중이용업소</td><td>같은 이름의 건물에 등록된 업소의 층, 업종, 상호</td><td>소방청 소방빅데이터 개방 API(다중이용업소). 건물 이름이 정확히 같을 때만 표시</td></tr>
+      <tr><td>화학물질 취급업체</td><td>화학물질을 취급하는 업체의 이름과 업종. 취급 물질은 제공하지 않음</td><td>기후에너지환경부 화학물질안전원 화학물질 통계 공개정보. 도로명 주소가 같을 때만 표시</td></tr>
+      <tr><td>소방용수시설</td><td>지상식 / 지하식 소화전, 비상소화장치 위치. 관리번호, 도로명 주소, 관할 안전센터, 수압, 관경</td><td>소방청 소방용수시설 전국 자료 + 충남 소방서 용수 관리 자료(금산 포함 16개 소방서). 급수탑, 저수조, 승하강식은 제외</td></tr>
+      <tr><td>헬기장</td><td>소방헬기 이착륙장 위치와 이름. 자주 쓰는 곳은 별표 표시</td><td>소방청 소방헬기 주요 이착륙장(26년), 시도 소방항공대 현황, 자주 사용하는 이착륙장 목록. 이름은 카카오맵 장소 검색으로 실제 시설명 보정</td></tr>
+      <tr><td>헬기 이송 비교</td><td>육상과 헬기 이송 소요 시간. 가까운 항공대 순위와 착륙지점</td><td>육상 시간은 카카오모빌리티 길찾기. 헬기 시간은 이륙 소요 12분 + 순항속도 180kts 비행시간 + 환자 인계 5분(병원 쪽 지상 착륙지점은 3분). 헬기 가동 여부는 반영하지 않음</td></tr>
+      <tr><td>국가유산</td><td>문화재 위치, 종목, 지정번호, 시대, 수량, 소유, 관리, 소재지</td><td>국가유산청 국가유산 Open API. 마커는 대표 좌표</td></tr>
+      <tr><td>고속도로</td><td>상행 / 하행별 진입 IC와 출동대 순위, 고속도로 위 추정 km</td><td>한국도로공사 고속도로 이정 좌표와 IC, 영업소 위치정보 + 충남 고속도로 출동대 편성표(2026.9.26. 수정)</td></tr>
+      <tr><td>기상</td><td>풍속, 풍향, 기온, 강수, 습도와 예보, 산불위험 등급과 지수, 바람 지도</td><td>기상청 API허브 초단기실황 / 초단기예보, 산림청 산불위험예보 산불위험지수(시군구, 공공데이터포털), Windy 지도</td></tr>
+      <tr><td>CCTV</td><td>검색 지점 반경 10km 안의 가까운 도로 CCTV 3개 / 실시간 영상 / 거리</td><td>국토교통부 국가교통정보센터 CCTV(고속도로, 국도)</td></tr>
+      <tr><td>상습결빙 구간</td><td>경로 위 상습결빙 구간 마커와 접근 배너(11월~2월)</td><td>행정안전부 생활안전지도 상습결빙구간. 시작점 / 끝점 좌표 기준이며 실제와 다를 수 있음</td></tr>
+      <tr><td>제보</td><td>도로 문제를 알리는 기능</td><td>도로 이름, 종류, 대략 위치만 서버에 저장. 이름, 전화번호, 시간, 기기 정보는 수집하지 않음</td></tr>
     </tbody>
-  </table></div>
-  <p style="margin-top:12px;font-size:14px;color:var(--ink2)">지도 일부에는 © OpenStreetMap contributors 자료가 쓰였습니다.</p>
+  </table>
+  <p style="font-size:13.5px;color:var(--muted)">지도 일부에는 © OpenStreetMap contributors 자료가 쓰였습니다.</p>
 </section>
 
-<section id="notes">
-  <h2>알아둘 점</h2>
-  <ul class="plain">
-    <li>이 앱은 공공데이터를 저장해 두고 보여 주는 참고 자료입니다. 실제 현장 상황을 우선 확인하세요.</li>
+<section id="s13">
+  <div class="sh"><i>13</i><h2>알아둘 점</h2></div>
+  <p class="lead">이 앱은 공공데이터를 저장해 두고 보여 주는 참고 자료입니다. <b>실제 현장 상황을 우선 확인하세요.</b></p>
+  <ul class="check">
     <li>좁은 도로 폭과 건물, 소방용수시설 위치는 실제와 다를 수 있습니다. 용수시설 거리는 직선거리라 담이나 건물에 막히면 실제 거리는 더 깁니다.</li>
     <li>브리핑의 특정소방대상물과 다중이용업소는 이름이 정확히 같을 때만 뜹니다. 안 뜬다고 해서 대상이 아니라는 뜻은 아닙니다.</li>
     <li>문화재 마커는 대표 좌표 기준이라 실제 건물 위치와 다를 수 있습니다. 목조 문화유산은 화재 확산과 진입 방법을 사전에 확인하세요.</li>
@@ -367,8 +500,9 @@ html, body { margin: 0; }
   </ul>
 </section>
 
-
-<footer>출동길라잡이 / 금산소방서 현장대응단</footer>
 </main>
 
-</body></html>
+<footer><span>출동길라잡이 사용 안내서</span><span>금산소방서 현장대응단</span></footer>
+</div>
+</body>
+</html>
