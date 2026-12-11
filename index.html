@@ -5292,6 +5292,14 @@
       const MARK = { danger: '🔴', warn: '🟡', caution: '🟢' };
       const cache = new Map();
       let token = 0;
+      const CHEM_SD = { 서울: '11', 부산: '26', 대구: '27', 인천: '28', 광주: '29', 대전: '30', 울산: '31', 세종: '36', 경기: '41', 강원: '42', 충북: '43', 충남: '44', 전북: '45', 전남: '46', 경북: '47', 경남: '48', 제주: '50' };
+      const CHEM_FULL = { 충청북도: '충북', 충청남도: '충남', 전라북도: '전북', 전북특별자치도: '전북', 전라남도: '전남', 경상북도: '경북', 경상남도: '경남' };
+      function chemMatch(list, reg) {
+        if (!reg.road) return [];
+        const sgg = String(reg.s2 || '').split(' ')[0], emd = reg.s3 || '';
+        const inReg = s => (!sgg && !emd) || (sgg && s.indexOf(sgg) >= 0) || (emd && s.indexOf(emd) >= 0);
+        return list.filter(o => o[2] === reg.road && inReg(o[4])).slice(0, 3);
+      }
 
       function h(tag, cls, text) {
         const e = document.createElement(tag);
@@ -5306,6 +5314,20 @@
         return c;
       }
       const row = (c, text, cls) => { const r = h('div', 'bldg-row' + (cls ? ' ' + cls : ''), text); c.appendChild(r); return r; };
+
+      // 보이는 칸만 위에서부터 1, 2, 3... 순서로 번호를 다시 매김 (숨겨진 칸은 건너뜀)
+      function renumberCards() {
+        let n = 0;
+        body.querySelectorAll('.bldg-card').forEach(c => {
+          if (c.style.display === 'none') return;
+          const t = c.querySelector('.bldg-card-title');
+          if (!t || !/^\d+\.\s/.test(t.textContent)) return;
+          n++;
+          const nt = t.textContent.replace(/^\d+\.\s/, n + '. ');
+          if (nt !== t.textContent) t.textContent = nt;
+        });
+      }
+      new MutationObserver(renumberCards).observe(body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
 
       const loadHeritage = () => getHeritage();
 
@@ -5494,6 +5516,38 @@
           });
           row(hc, '대표 좌표 기준 반경 200m / 목조 문화유산은 화재 확산·진입 방법을 사전에 확인하세요', 'brief-note');
         }).catch(() => {});
+
+        // 8. 화학물질 취급업체 (도로명 주소가 같을 때만 표시 / 취급 물질은 표시하지 않음)
+        const cc = card('8. 화학물질 취급업체 (참고)');
+        cc.style.display = 'none';
+        (async () => {
+          try {
+            const reg = await new Promise(res => {
+              new kakao.maps.services.Geocoder().coord2Address(dlng, dlat, (r, st) => {
+                const x = st === kakao.maps.services.Status.OK && r[0];
+                if (!x) return res(null);
+                const a = x.address || {}, ra = x.road_address || {};
+                const no = ra.main_building_no ? ra.main_building_no + (ra.sub_building_no && ra.sub_building_no !== '0' ? '-' + ra.sub_building_no : '') : '';
+                res({ s1: a.region_1depth_name || ra.region_1depth_name || '', s2: a.region_2depth_name || '', s3: a.region_3depth_name || '', road: ra.road_name && no ? String(ra.road_name).replace(/\s/g, '') + no : '' });
+              });
+            });
+            if (!reg || !reg.s1) return;
+            const sd = CHEM_SD[CHEM_FULL[reg.s1] || reg.s1.slice(0, 2)];
+            if (!sd) return;
+            window._chemP = window._chemP || {};
+            if (!window._chemP[sd]) window._chemP[sd] = fetch('./chem/chem_' + sd + '.json').then(r => r.ok ? r.json() : null).then(j => (j && Array.isArray(j.d)) ? j.d : []).catch(() => { delete window._chemP[sd]; return []; });
+            const list = await window._chemP[sd];
+            if (my !== token || !list.length) return;
+            const hits = chemMatch(list, reg);
+            if (!hits.length) return;
+            cc.style.display = '';
+            hits.forEach(o => {
+              row(cc, o[0] + ' / 화학물질 취급업체', 'brief-strong');
+              if (o[1]) row(cc, o[1]);
+            });
+            row(cc, '등록 업체 기준 / 현재 업체와 다를 수 있음', 'brief-note');
+          } catch (e) {}
+        })();
 
         body.appendChild(h('div', 'brief-note', '공공데이터 기준 참고용이며 현장 실황을 우선 확인하세요.'));
       }
