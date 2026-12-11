@@ -2538,6 +2538,16 @@
     // ===== 주소/장소 검색 =====
     let destMarker = null;
     const resultsEl = document.getElementById('results');
+    // 검색 결과 목록: 10초 동안 손대지 않으면 닫힘 (밀거나 누르면 다시 셈), 아래 버튼을 누르면 바로 닫힘
+    let resultsTimer = null;
+    function hideResults() { clearTimeout(resultsTimer); resultsEl.style.display = 'none'; }
+    function armResultsClose() { clearTimeout(resultsTimer); resultsTimer = setTimeout(() => { resultsEl.style.display = 'none'; }, 10000); }
+    ['touchstart', 'pointerdown', 'scroll', 'wheel'].forEach(ev => resultsEl.addEventListener(ev, () => { if (resultsEl.style.display === 'block') armResultsClose(); }, { passive: true }));
+    document.getElementById('bar').addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b || b.id === 'searchBtn' || resultsEl.contains(b)) return;
+      hideResults();
+    });
 
     function runSearch() {
       document.getElementById('q').blur();   // 검색하면 키보드 내리기
@@ -2588,6 +2598,7 @@
         });
       }
       resultsEl.style.display = 'block';
+      armResultsClose();
     }
 
     let destItem = null;
