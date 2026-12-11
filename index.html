@@ -36,6 +36,7 @@
     #banner.warn { background: #ca8a04; }
     #banner.caution { background: #16a34a; }
     #banner.danger { background: #dc2626; }
+    #banner.ice { background: #1d4ed8; }
     #centerPopup {
       position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%);
       z-index: 1200; pointer-events: none; cursor: pointer;
@@ -1704,6 +1705,7 @@
       if (!pos.__sim) savePos(lat, lng);
       ensureTilesForBox(lng - TILE_EDGE, lat - TILE_EDGE, lng + TILE_EDGE, lat + TILE_EDGE);
       checkAhead(lat, lng, accuracy, spd);
+      iceCheck(lat, lng);
     }
     setInterval(() => {
       syncMapRotation();
@@ -1937,6 +1939,89 @@
       } else {
         setBanner('ok', `전방 ${AHEAD_DIST}m 내 4m 이하 좁은 도로 없음`, accNote.replace(' / ', ''));
       }
+    }
+
+    // ===== 상습결빙 구간 (11월~2월 / 경로 위 구간만 / 소리 없음) =====
+    let iceP = null, iceSegs = [], iceCurPath = null;
+    function iceSeason() { const m = new Date().getMonth(); return m >= 10 || m <= 1; }
+    function getIce() {
+      if (!iceP) iceP = fetch('./freeze.json').then(r => r.ok ? r.json() : null).then(j => (j && Array.isArray(j.d)) ? j.d : []).catch(() => { iceP = null; return []; });
+      return iceP;
+    }
+    function iceProject(path, cum, lat, lng) {
+      const cy = Math.cos(lat * Math.PI / 180);
+      let best = 1e12, along = 0;
+      for (let i = 0; i < path.length - 1; i++) {
+        const a = path[i], b = path[i + 1];
+        const ax = (a.lng - lng) * 111320 * cy, ay = (a.lat - lat) * 110540;
+        const dx = (b.lng - lng) * 111320 * cy - ax, dy = (b.lat - lat) * 110540 - ay;
+        const L = dx * dx + dy * dy;
+        let t = L > 0 ? -(ax * dx + ay * dy) / L : 0;
+        t = Math.max(0, Math.min(1, t));
+        const d = Math.hypot(ax + dx * t, ay + dy * t);
+        if (d < best) { best = d; along = cum[i] + t * Math.sqrt(L); }
+      }
+      return { d: best, along };
+    }
+    function iceOnRoute(path) {
+      iceSegs = []; iceCurPath = path;
+      if (!iceSeason() || !Array.isArray(path) || path.length < 2) return;
+      getIce().then(list => {
+        if (iceCurPath !== path || !routePolyline || !map) return;
+        let mnLa = 90, mxLa = -90, mnLo = 180, mxLo = -180;
+        const cum = [0];
+        path.forEach((p, i) => {
+          if (p.lat < mnLa) mnLa = p.lat; if (p.lat > mxLa) mxLa = p.lat;
+          if (p.lng < mnLo) mnLo = p.lng; if (p.lng > mxLo) mxLo = p.lng;
+          if (i) cum.push(cum[i - 1] + dist(path[i - 1].lat, path[i - 1].lng, p.lat, p.lng));
+        });
+        const pad = 0.001;
+        const inBox = (la, lo) => la >= mnLa - pad && la <= mxLa + pad && lo >= mnLo - pad && lo <= mxLo + pad;
+        list.forEach(o => {
+          const a = o[0], r = o[1], sLa = o[2], sLo = o[3], eLa = o[4], eLo = o[5];
+          if (!inBox(sLa, sLo) || !inBox(eLa, eLo)) return;
+          const ps = iceProject(path, cum, sLa, sLo); if (ps.d > 40) return;
+          const pe = iceProject(path, cum, eLa, eLo); if (pe.d > 40) return;
+          const gap = Math.abs(ps.along - pe.along);
+          if (gap < 20 || gap > dist(sLa, sLo, eLa, eLo) * 1.5 + 100) return;
+          const fwd = ps.along <= pe.along;
+          const seg = { eLa: fwd ? sLa : eLa, eLo: fwd ? sLo : eLo, xLa: fwd ? eLa : sLa, xLo: fwd ? eLo : sLo, state: 0 };
+          iceSegs.push(seg);
+          const pos = new kakao.maps.LatLng(seg.eLa, seg.eLo);
+          const el = makeHazardEl('결빙구역', '#2563eb');
+          el.addEventListener('click', ev => {
+            ev.stopPropagation();
+            if (rvPickerActive) { if (typeof window.moveRvPickerTo === 'function') window.moveRvPickerTo(pos); return; }
+            infoWin.setContent('<div style="padding:8px 10px;font-size:12px;line-height:1.5;white-space:nowrap;"><b style="font-size:14px;">상습결빙 구간</b><br>' + a + ' / ' + r + '<br>눈/비 온 뒤 노면이 얼기 쉬운 구간<div style="margin-top:4px;color:#64748b;font-size:11px;">※ 생활안전지도 기준, 실제와 다를 수 있음</div></div>');
+            infoWin.setPosition(pos); infoWin.open(map);
+          });
+          const ov = new kakao.maps.CustomOverlay({ position: pos, xAnchor: 0.5, yAnchor: 0.93, zIndex: 14, content: el });
+          ov.setMap(map);
+          routeMarkers.push({ ov, el });
+        });
+      });
+    }
+    function iceCheck(lat, lng) {
+      if (!iceSegs.length || !iceSeason()) return;
+      if (banner.className === 'danger' || banner.className === 'warn') return;
+      const cy = Math.cos(lat * Math.PI / 180);
+      let inside = false, aheadD = 1e9;
+      for (const s of iceSegs) {
+        if (s.state === 2) continue;
+        const ex = (s.eLo - lng) * 111320 * cy, ey = (s.eLa - lat) * 110540;
+        const xx = (s.xLo - lng) * 111320 * cy, xy = (s.xLa - lat) * 110540;
+        const dx = xx - ex, dy = xy - ey, L = dx * dx + dy * dy;
+        const t = L > 0 ? -(ex * dx + ey * dy) / L : 0;
+        const tc = Math.max(0, Math.min(1, t));
+        const dl = Math.hypot(ex + dx * tc, ey + dy * tc);
+        if (s.state === 1 && Math.hypot(xx, xy) < 30) { s.state = 2; continue; }
+        if (dl <= 40 && t >= 0 && t <= 1) { s.state = 1; inside = true; break; }
+        if (s.state === 1) { if (dl <= 60) { inside = true; break; } s.state = 2; continue; }
+        const de = Math.hypot(ex, ey);
+        if (t < 0 && de <= 500 && de < aheadD) aheadD = de;
+      }
+      if (inside) setBanner('ice', '상습결빙 구간 통과 중', '', true);
+      else if (aheadD < 1e9) setBanner('ice', '상습결빙 구간 / ' + Math.max(10, Math.round(aheadD / 10) * 10) + 'm 앞', '', true);
     }
 
     // ===== 용수시설: 소화전·비상소화장치 + 레벨 조절 바 =====
@@ -3208,6 +3293,7 @@
         if (item.ov) item.ov.setMap(null);
       });
       routeMarkers = [];
+      iceSegs = [];
       activeRouteDest = null;
       activeRouteData = null;
       try { ['routeOptBar', 'routeChoiceBar', 'routeWarnBar'].forEach(id => { const ob = document.getElementById(id); if (ob) ob.remove(); }); (window._rcPolys || []).forEach(p => p.setMap(null)); window._rcPolys = []; } catch (e) {}
@@ -3542,6 +3628,7 @@
       });
       routePolyline.setMap(map);
       drawRouteArrows(path);
+      iceOnRoute(path);
 
       if (fitBounds && kakao.maps.LatLngBounds) {
         const bounds = new kakao.maps.LatLngBounds();
