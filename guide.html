@@ -102,7 +102,7 @@ html, body { margin: 0; }
     <h1>출동길라잡이 사용 설명서</h1>
     <p>목적지를 검색해 출동경로를 만들고, 경로 위 좁은 도로와 주변 정보를 한 번에 확인하는 방법입니다.</p>
     <nav class="toc" aria-label="목차">
-      <a href="#route">출동경로</a><a href="#buttons">화면 버튼</a><a href="#brief">브리핑</a><a href="#hazard">좁은 도로</a><a href="#criteria">경고 기준</a><a href="#highway">고속도로</a><a href="#weather">기상</a><a href="#cctv">CCTV</a><a href="#report">제보</a><a href="#extra">헬기장 / 국가유산</a><a href="#sources">제공 정보와 근거</a><a href="#notes">알아둘 점</a>
+      <a href="#route">출동경로</a><a href="#buttons">화면 버튼</a><a href="#brief">브리핑</a><a href="#hazard">좁은 도로</a><a href="#criteria">경고 기준</a><a href="#highway">고속도로</a><a href="#weather">기상</a><a href="#cctv">CCTV</a><a href="#ice">결빙구역</a><a href="#report">제보</a><a href="#extra">헬기장 / 국가유산</a><a href="#sources">제공 정보와 근거</a><a href="#notes">알아둘 점</a>
     </nav>
   </div>
 </header>
@@ -278,6 +278,23 @@ html, body { margin: 0; }
   <p style="margin-top:12px;font-size:15px;color:var(--ink2)">상황 확인용입니다. 영상이 안 나오거나 늦을 수 있고, 보이는 곳이 사고 지점과 다를 수 있습니다. 지도의 번호 핀은 국가교통정보센터에 등록된 좌표 기준이라 실제 위치와 수십 m 다를 수 있으니 대략적인 방향 확인용으로 보세요. 고속도로 사고 지점은 다른 구간의 CCTV가 더 잘 보이는 경우가 있어, 가까운 순서와 상관없이 3개를 모두 확인해 보세요.</p>
 </section>
 
+<section id="ice">
+  <h2>상습결빙 구간</h2>
+  <p>출동경로를 만들면 경로 위에 있는 상습결빙 구간을 지도에 <b>파란 삼각형 결빙구역</b> 마커로 보여 주고, 가까워지면 화면 위 배너로 알려 줍니다. 11월부터 2월 말까지만 표시되며 소리는 나지 않습니다.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>구분</th><th>내용 / 근거</th></tr></thead>
+    <tbody>
+      <tr><td>마커</td><td>경로를 따라 구간에 들어가는 쪽 끝에 찍힙니다. 누르면 지역 / 도로 종류와 설명이 열립니다</td></tr>
+      <tr><td>구간 앞</td><td>구간 500m 앞부터 배너에 "상습결빙 구간 / ○○m 앞"이 표시됩니다</td></tr>
+      <tr><td>구간 안</td><td>구간 안에서는 "상습결빙 구간 통과 중"이 표시되고, 구간을 벗어나면 사라집니다</td></tr>
+      <tr><td>도로 폭 경고와 함께</td><td>좁은 도로 위험 / 경계 배너가 떠 있는 동안에는 그 배너가 우선입니다</td></tr>
+      <tr><td>표시 기간</td><td>11월 1일부터 2월 말까지(폰 날짜 기준). 그 밖의 달에는 표시되지 않습니다</td></tr>
+      <tr><td>자료 출처</td><td>행정안전부 생활안전지도 상습결빙구간(전국)</td></tr>
+    </tbody>
+  </table></div>
+  <p style="margin-top:12px;font-size:15px;color:var(--ink2)">구간은 시작점과 끝점으로만 등록된 자료라 실제 결빙 위치와 다를 수 있습니다. 출동경로가 구간의 양 끝을 모두 지날 때만 표시되며, 날씨와 노면 상태는 현장에서 확인해야 합니다.</p>
+</section>
+
 <section id="extra">
   <h2>헬기장과 국가유산 보기</h2>
   <div class="two">
@@ -328,6 +345,7 @@ html, body { margin: 0; }
       <tr><td class="k" data-l="기능">고속도로</td><td data-l="제공하는 정보">상행 / 하행별 진입 IC와 출동대 순위, 고속도로 위 추정 km</td><td data-l="근거 자료">한국도로공사 고속도로 이정 좌표와 IC, 영업소 위치정보 + 충남 고속도로 출동대 편성표(2026.9.26. 수정)</td></tr>
       <tr><td class="k" data-l="기능">기상</td><td data-l="제공하는 정보">풍속, 풍향, 기온, 강수, 습도와 예보, 산불위험 등급과 지수, 바람 지도</td><td data-l="근거 자료">기상청 API허브 초단기실황 / 초단기예보, 산림청 산불위험예보 산불위험지수(시군구, 공공데이터포털), Windy 지도</td></tr>
       <tr><td class="k" data-l="기능">CCTV</td><td data-l="제공하는 정보">검색 지점 반경 10km 안의 가까운 도로 CCTV 3개 / 실시간 영상 / 거리</td><td data-l="근거 자료">국토교통부 국가교통정보센터 CCTV(고속도로, 국도)</td></tr>
+      <tr><td class="k" data-l="기능">상습결빙 구간</td><td data-l="제공하는 정보">경로 위 상습결빙 구간 마커와 접근 배너(11월~2월)</td><td data-l="근거 자료">행정안전부 생활안전지도 상습결빙구간. 시작점 / 끝점 좌표 기준이며 실제와 다를 수 있음</td></tr>
       <tr><td class="k" data-l="기능">제보</td><td data-l="제공하는 정보">도로 문제를 알리는 기능</td><td data-l="근거 자료">도로 이름, 종류, 대략 위치만 서버에 저장. 이름, 전화번호, 시간, 기기 정보는 수집하지 않음</td></tr>
     </tbody>
   </table></div>
