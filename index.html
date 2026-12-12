@@ -3310,7 +3310,7 @@
       activeRouteDest = null;
       activeRouteData = null;
       try { clearDetour(); } catch (e) {}
-      try { ['routeOptBar', 'routeChoiceBar', 'routeWarnBar'].forEach(id => { const ob = document.getElementById(id); if (ob) ob.remove(); }); (window._rcPolys || []).forEach(p => p.setMap(null)); window._rcPolys = []; } catch (e) {}
+      try { ['routeOptBar', 'routeChoiceBar', 'routeWarnBar', 'routeDetourBar'].forEach(id => { const ob = document.getElementById(id); if (ob) ob.remove(); }); (window._rcPolys || []).forEach(p => p.setMap(null)); window._rcPolys = []; } catch (e) {}
       activeRouteHazards = [];
     }
 
@@ -3814,10 +3814,41 @@
       }
       return out;
     }
+    // 우회 경로의 목적지 앞 500m가 도로 자료에 있는지 확인 (없으면 OSM으로 길이 있는지 / 농로인지 확인)
+    async function detourTail(d) {
+      const pts = interpolateRoutePoints(d.path, 25);
+      if (!pts.length) return null;
+      const total = pts[pts.length - 1].cumDist;
+      const tail = pts.filter(pt => pt.cumDist >= total - 500);
+      const miss = tail.filter(pt => {
+        const ky = 110540, kx = 111320 * Math.cos(toRad(pt.lat));
+        return !nearbySegs(pt.lat, pt.lng, 16).concat(nearbyWideSegs(pt.lat, pt.lng, 16)).some(sg => !isNaN(sg.bt) && segDist(sg, pt.lat, pt.lng, kx, ky) <= 12);
+      });
+      let unk = miss.length, farm = 0, road = 0;
+      if (miss.length) {
+        try {
+          const la = miss.map(m => m.lat), lo = miss.map(m => m.lng);
+          const q = new URLSearchParams({ s: Math.min(...la) - 0.0003, w: Math.min(...lo) - 0.0003, n: Math.max(...la) + 0.0003, e: Math.max(...lo) + 0.0003 });
+          const r = await fetch(ROUTE_API_BASE.replace(/\/route$/, '/osm') + '?' + q.toString());
+          const j = await r.json();
+          if (r.ok && j && Array.isArray(j.ways)) {
+            const ways = j.ways.map(w => ({ hw: w.hw, p: (w.g || []).map(a => ({ lat: a[0], lng: a[1] })) })).filter(w => w.p.length > 1);
+            for (const m of miss) {
+              let bw = null, bd = 15;
+              for (const w of ways) { const dd = distToPath(m.lat, m.lng, w.p).d; if (dd < bd) { bd = dd; bw = w; } }
+              if (bw) { unk--; if (/^(track|path|service|bridleway)$/.test(bw.hw)) farm++; else road++; }
+            }
+          }
+        } catch (e) { /* OSM을 못 받으면 자료 없음으로 둠 */ }
+      }
+      const n = tail.length || 1;
+      return { n, unk, farm, road, bad: (unk + farm) / n, unnamed: Math.round(Number(d.tailUnnamedM || 0)) };
+    }
     async function detourAi(o, valid, bad0) {
       const hz = a => a.slice(0, 4).map(h => ({ n: sumName(h), w: h.bt, t: sumKind(h) }));
       const body = { orig: { min: Math.round(o.duration / 60), bad: bad0, hz: hz(o.hazards) },
-        cands: valid.map((c, i) => ({ i, extraMin: c.extraMin, extraKm: c.extraKm, bad: c.bad, left: hz(c.hz.filter(h => h.cls === 'danger' || h.cls === 'warn')), via: { n: c.w.rn || '이름 없음', w: c.w.bt } })) };
+        cands: valid.map((c, i) => ({ i, extraMin: c.extraMin, extraKm: c.extraKm, bad: c.bad, left: hz(c.hz.filter(h => h.cls === 'danger' || h.cls === 'warn')), via: { n: c.w.rn || '이름 없음', w: c.w.bt },
+          tail: { noData: Math.round(c.tail.unk / c.tail.n * 100), farm: Math.round(c.tail.farm / c.tail.n * 100), unnamedM: c.tail.unnamed } })) };
       const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 4500);
       try {
         const r = await fetch(ROUTE_API_BASE.replace(/\/route$/, '/detour-ai'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal });
@@ -3848,25 +3879,36 @@
         } catch (er) { return null; }
       }))).filter(Boolean);
       if (seq !== detourSeq) return;
-      window._detourDbg = res.map(c => ({ via: c.w.rn, bt: c.w.bt, bad: c.bad, extraMin: c.extraMin }));
-      console.log('우회 후보', bad0, window._detourDbg);
       const better = res.filter(c => c.bad < bad0).sort((a, b) => a.bad - b.bad || a.extraMin - b.extraMin);
       const lim = Math.max(2, Math.min(DETOUR_MAX_EXTRA_MIN, Math.round(o.duration / 60 * DETOUR_MAX_EXTRA_RATIO)));
       const valid = better.filter(c => c.extraMin <= lim);
+      // 목적지 앞 500m 도로 자료 확인: 절반 이상 자료 없음(또는 농로)이면 제외, 일부면 회색(AI가 판단, AI 없으면 제외)
+      const pool = valid.slice(0, 3);
+      await Promise.all(pool.map(async c => { c.tail = (await detourTail(c.d)) || { n: 1, unk: 1, farm: 0, road: 0, bad: 1, unnamed: 0 }; }));
+      if (seq !== detourSeq) return;
+      const cand = pool.filter(c => c.tail.bad < 0.5);
+      cand.forEach(c => { c.gray = c.tail.bad >= 0.1 || c.tail.unnamed >= 250; });
+      window._detourDbg = res.map(c => ({ via: c.w.rn, bt: c.w.bt, bad: c.bad, extraMin: c.extraMin, tail: c.tail && { noData: c.tail.unk, farm: c.tail.farm, road: c.tail.road, n: c.tail.n, unnamed: c.tail.unnamed } }));
+      console.log('우회 후보', bad0, window._detourDbg);
       let best = null, why = '';
-      if (valid.length) {
-        const ai = await detourAi(o, valid, bad0);
+      if (cand.length) {
+        const ai = await detourAi(o, cand, bad0);
         if (seq !== detourSeq) return;
-        if (!ai) best = valid[0];                       // AI를 못 쓰면 가장 좋은 후보를 그대로 씀
-        else if (ai.pick !== null) { best = valid[ai.pick]; why = ai.reason; }
+        if (!ai) best = cand.find(c => !c.gray) || null;      // AI를 못 쓰면 회색 후보는 추천하지 않음
+        else if (ai.pick !== null) { best = cand[ai.pick]; why = ai.reason; }
       }
       let line, sub, cls = 'detour';
       if (best) {
-        line = `넓은 길 경로 있음 / ${best.extraMin <= 0 ? '시간 비슷' : '추가 ' + best.extraMin + '분'}`;
-        sub = `${why || ('주의 구간 ' + bad0 + '곳에서 ' + best.bad + '곳으로')} / 도로 자료 기준 참고`;
+        const t = best.extraMin <= 0 ? '시간 비슷' : '추가 ' + best.extraMin + '분';
+        line = best.bad === 0 ? `좁은 구간 없는 경로 / ${t}` : `좁은 구간 줄어든 경로 / ${t}`;
+        const left = best.hz.filter(h => h.cls === 'danger' || h.cls === 'warn').slice(0, 2).map(h => sumName(h) + ' ' + sumKind(h)).join(', ');
+        sub = [left ? '남는 구간 / ' + left : '', why, '도로 자료 기준 참고'].filter(Boolean).join(' / ');
         const ll = best.d.path.map(q => new kakao.maps.LatLng(q.lat, q.lng));
         detourPoly = new kakao.maps.Polyline({ map, path: ll, strokeWeight: 6, strokeColor: '#38bdf8', strokeOpacity: 0.9, strokeStyle: 'shortdash' });
-      } else if (better.length && !valid.length) {
+      } else if (valid.length) {
+        line = '다른 경로는 확인이 부족해 제외';
+        sub = '자료 없는 구간 / 좁은 구간 앞에서 진입 판단'; cls = 'detour none';
+      } else if (better.length) {
         line = `다른 경로는 추가 ${better[0].extraMin}분이라 제외`;
         sub = '좁은 구간 앞에서 진입 판단 / 도로 자료 기준 참고'; cls = 'detour none';
       } else {
@@ -3875,6 +3917,7 @@
       }
       detourHtml = `<div class="sbox ${cls}" data-detour="1"><div>${line}</div><small>${sub}</small></div>`;
       if (sumPanel && sumPanel.classList.contains('show')) sumPanel.insertAdjacentHTML('beforeend', detourHtml);
+      if (o.onBest) o.onBest(best);
     }
     function sumBearing(h) {
       const p = activeRouteData && activeRouteData.path;
@@ -4754,6 +4797,7 @@
             data = o0.data; kakaoPath = o0.kp; destItem.x = o0.x; destItem.y = o0.y; destItem.hwNote = o0.note;
           }
         }
+        let detourSw = false, detourDone = false, detourBest = null, detourOrig = null;
         const present = async (first) => {
           await ensureTilesForPath(kakaoPath);
           activeRouteDest = destItem;
@@ -4773,7 +4817,7 @@
             setBanner(top.cls, top.title, sub, true);
             clearDetour();
             if (!isReroute && canShowSummary(destItem)) showSummaryList(hazards);
-            if (!isReroute && !destItem.hwLeg) findDetour({ oLat: Number(originLat), oLng: Number(originLng), dLat: Number(destItem.y), dLng: Number(destItem.x), path: kakaoPath, duration: Number(data.duration || 0), distance: Number(data.distance || 0), hazards });
+            if (!isReroute && !destItem.hwLeg && !detourDone) { detourDone = true; findDetour({ onBest: b => { detourBest = b; drawDetourBar(); }, oLat: Number(originLat), oLng: Number(originLng), dLat: Number(destItem.y), dLng: Number(destItem.x), path: kakaoPath, duration: Number(data.duration || 0), distance: Number(data.distance || 0), hazards }); }
             onAlertTrigger(top.cls, top.title, `route_${top.rn}_${top.distFromStart}`);
           } else {
             setBanner(
@@ -4805,6 +4849,24 @@
             data = o2.data; kakaoPath = o2.kp; destItem.x = o2.x; destItem.y = o2.y; destItem.hwNote = o2.note; destItem.optIdx = j;
             await present(false);
             drawOptBar();
+          };
+          document.body.appendChild(b);
+        };
+        const drawDetourBar = () => {
+          const old = document.getElementById('routeDetourBar');
+          if (old) old.remove();
+          if (!detourBest || (destItem.opts && destItem.opts.length > 1)) return;
+          const b = document.createElement('button');
+          b.id = 'routeDetourBar';
+          b.style.cssText = 'position:fixed;left:8px;max-width:62%;top:calc(env(safe-area-inset-top,0px) + 158px);z-index:1050;' + btnCss('#0ea5e9', false);
+          const ex = detourBest.extraMin;
+          b.innerHTML = detourSw ? '<b>원래 경로</b><br>' + Math.max(1, Math.round(detourOrig.data.duration / 60)) + '분 / ' + (detourOrig.data.distance / 1000).toFixed(1) + 'km'
+            : '<b>' + (detourBest.bad === 0 ? '좁은 구간 없는 경로' : '좁은 구간 줄어든 경로') + '</b><br>' + (ex <= 0 ? '시간 비슷' : '+' + ex + '분') + ' / ' + (detourBest.extraKm >= 0 ? '+' : '') + detourBest.extraKm + 'km';
+          b.onclick = async () => {
+            if (!detourSw) { detourOrig = { data, kakaoPath }; data = detourBest.d; kakaoPath = detourBest.d.path; detourSw = true; }
+            else { data = detourOrig.data; kakaoPath = detourOrig.kakaoPath; detourSw = false; }
+            await present(false);
+            drawDetourBar();
           };
           document.body.appendChild(b);
         };
