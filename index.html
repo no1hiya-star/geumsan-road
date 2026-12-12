@@ -3477,6 +3477,7 @@
         }
       }
 
+      window._cornerDbg = [];
       // 4) 차종 선택 시: 경로선 자체가 꺾이는 곳(55° 이상)을 찾아 들어오는 길·나가는 길 폭으로 급코너 판정
       //    (교차로에 직진 길이 있어도, 도로선이 끊기지 않아도 경로가 실제로 꺾이면 판정)
       if (v) {
@@ -3526,13 +3527,14 @@
             const dirIn = bearing(at(peak - 2 * K).lat, at(peak - 2 * K).lng, a.lat, a.lng);
             const dirOut = bearing(c.lat, c.lng, at(peak + 2 * K).lat, at(peak + 2 * K).lng);
             const sgIn = findSeg(a, dirIn), sgOut = findSeg(c, dirOut);
-            if (!sgIn && !sgOut) continue;
+            if (!sgIn && !sgOut) { (window._cornerDbg = window._cornerDbg || []).push({ at: Math.round(b.cumDist), turn: Math.round(peakTurn), skip: '도로 못 찾음' }); continue; }
             const inB = sgIn ? sgIn.bt : ASSUMED_WIDE_M, outB = sgOut ? sgOut.bt : ASSUMED_WIDE_M;
             const dAt = Math.round(b.cumDist);
             if (hazards.some(h => h.kind === 'spot' && Math.abs(h.distFromStart - dAt) <= 30)) continue;
 
             const turn = Math.round(peakTurn);
             const ev = evalCorner(v, { kind: 'corner', turnDeg: turn, exits: [{ turn, bt: outB }] }, inB);
+            (window._cornerDbg = window._cornerDbg || []).push({ at: dAt, turn, inB, outB, inRn: sgIn && sgIn.rn, outRn: sgOut && sgOut.rn, cls: ev.cls });   // 시험용 로그
             // 150° 이상 되돌아 꺾이는 급커브: 계산식이 "여유"로 잘못 보므로 별도 기준
             //  (두 길 중 하나가 4m 이하) 중형·대형·고가는 위험, 그 외 차종은 경계
             const hairpin = turn >= 150 && Math.min(inB, outB) <= 4;
