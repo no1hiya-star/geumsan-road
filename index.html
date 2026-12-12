@@ -3858,6 +3858,7 @@
       const body = { orig: { min: Math.round(o.duration / 60), grade: detourGrade(s0), score: Math.round(s0), hz: hz(o.hazards) },
         cands: valid.map((c, i) => ({ i, extraMin: c.extraMin, extraKm: c.extraKm, grade: c.grade, score: Math.round(c.score), left: hz(c.hz.filter(h => h.cls === 'danger' || h.cls === 'warn')), via: { n: c.w.rn || '이름 없음', w: c.w.bt },
           tail: { noData: Math.round(c.tail.unk / c.tail.n * 100), farm: Math.round(c.tail.farm / c.tail.n * 100), unnamedM: c.tail.unnamed } })) };
+      window._detourAiBody = body;   // 시험용: AI에게 보내는 정보를 콘솔에서 복사할 수 있게 둠
       const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 4500);
       try {
         const r = await fetch(ROUTE_API_BASE.replace(/\/route$/, '/detour-ai'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal });
