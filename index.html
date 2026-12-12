@@ -3799,16 +3799,18 @@
       return sc;
     }
     function detourGrade(sc) { return sc >= 8 ? '높음' : sc >= 3 ? '보통' : '낮음'; }
-    // 목적지 둘레(350 / 700 / 1200m, 8방향)에서 넓은 도로 위 점을 골라 경유지 후보로 씀 (경로 선에서 80m 이상 떨어진 점만, 최대 6개)
+    // 목적지 둘레(350 / 700 / 1200m, 16방향)에서 넓은 도로 위 점을 골라 경유지 후보로 씀 (경로 선에서 80m 이상 떨어진 점만, 최대 8개)
     function detourWaypoints(dLat, dLng, path) {
       const ky = 110540, kx = 111320 * Math.cos(toRad(dLat));
       const pool = [];
-      for (const R of [350, 700, 1200]) for (let b = 0; b < 360; b += 45) {
+      for (const R of [350, 700, 1200]) for (let b = 0; b < 360; b += 22.5) {   // 16방향
         const lat = dLat + R * Math.cos(toRad(b)) / ky, lng = dLng + R * Math.sin(toRad(b)) / kx;
         let best = null, bd = 250;
         for (const sg of nearbyWideSegs(lat, lng, 250)) {
           if (isNaN(sg.bt) || sg.bt < DETOUR_WIDE_MIN || sg.bt > DETOUR_WIDE_MAX) continue;
           if (/자전거|산책/.test(sg.rn || '')) continue;
+          if (!sg.rn || sg.rn === '도로명 없음') continue;                                  // 이름 없는 길은 샛길일 가능성이 커서 제외
+          if (Math.hypot((sg.x2 - sg.x1) * kx, (sg.y2 - sg.y1) * ky) < 50) continue;       // 50m 미만 짧은 조각은 샛길·연결로일 수 있어 제외
           const mx = (sg.x1 + sg.x2) / 2, my = (sg.y1 + sg.y2) / 2;
           const d = Math.hypot((mx - lng) * kx, (my - lat) * ky);
           if (d < bd) { bd = d; best = { lat: my, lng: mx, rn: sg.rn || '', bt: sg.bt }; }
@@ -3816,7 +3818,7 @@
         if (best && distToPath(best.lat, best.lng, path).d > 80) pool.push(best);
       }
       const out = [];
-      while (pool.length && out.length < 6) {
+      while (pool.length && out.length < 8) {
         let bi = 0, bs = -1;
         pool.forEach((c, i) => {
           const s = out.length ? Math.min(...out.map(o => dist(c.lat, c.lng, o.lat, o.lng))) : 1e9;
