@@ -3888,6 +3888,7 @@
           if (dist(e.lat, e.lng, o.dLat, o.dLng) > 80) return null;                        // 목적지에 도착하는지
           await ensureTilesForPath(d.path);
           const hz = analyzeRouteBottlenecks(d.path);
+          if ((window._cornerDbg || []).some(c => c.turn >= 150)) return null;           // 150° 이상 되돌아 꺾는 경로(샛길 왕복 등)는 우회 후보에서 제외
           const sc = detourScore(hz);
           return { w, d, hz, score: sc, grade: detourGrade(sc), extraMin: Math.round((Number(d.duration || 0) - o.duration) / 60), extraKm: Math.round((Number(d.distance || 0) - Number(o.distance || 0)) / 100) / 10 };
         } catch (er) { return null; }
