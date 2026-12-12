@@ -3799,6 +3799,62 @@
       return sc;
     }
     function detourGrade(sc) { return sc >= 8 ? '높음' : sc >= 3 ? '보통' : '낮음'; }
+    // ===== 농로(임도 포함) / 비포장 자료 (OpenStreetMap, osm/o_{격자}.json) =====
+    //  자료가 없는 격자는 "모름"으로 보고 제외하지 않음 (실패해도 우회 판단은 계속)
+    let osmIdx = null;
+    const osmTiles = new Map();   // key -> [{h, u, g, b}] / null(받기 실패)
+    async function getOsmIdx() {
+      if (!osmIdx) {
+        try { const r = await fetch('./osm/index.json'); osmIdx = r.ok ? new Set((await r.json()).keys) : new Set(); }
+        catch (e) { osmIdx = new Set(); }
+      }
+      return osmIdx;
+    }
+    async function ensureOsmTiles(path) {
+      const idx = await getOsmIdx();
+      if (!idx.size || !Array.isArray(path) || !path.length) return;
+      let w = 999, s = 999, e = -999, n = -999;
+      for (const p of path) { if (p.lng < w) w = p.lng; if (p.lng > e) e = p.lng; if (p.lat < s) s = p.lat; if (p.lat > n) n = p.lat; }
+      const jobs = [];
+      for (let ix = Math.floor((w - 0.01) / TILE); ix <= Math.floor((e + 0.01) / TILE); ix++) for (let iy = Math.floor((s - 0.01) / TILE); iy <= Math.floor((n + 0.01) / TILE); iy++) {
+        const key = ix + '_' + iy;
+        if (!idx.has(key) || osmTiles.has(key)) continue;
+        osmTiles.set(key, null);
+        jobs.push(fetch('./osm/o_' + key + '.json').then(r => r.ok ? r.json() : null).then(ws => {
+          if (!ws) return;
+          ws.forEach(o => {
+            // 좌표는 앞 점만 절대값(×1e5 정수), 나머지는 앞 점과의 차이라서 풀어서 씀
+            let px = o.g[0], py = o.g[1]; o.g[0] = px / 1e5; o.g[1] = py / 1e5;
+            for (let i = 2; i < o.g.length; i += 2) { px += o.g[i]; py += o.g[i + 1]; o.g[i] = px / 1e5; o.g[i + 1] = py / 1e5; }
+            let a = 999, b = 999, c = -999, d = -999; for (let i = 0; i < o.g.length; i += 2) { if (o.g[i] < a) a = o.g[i]; if (o.g[i] > c) c = o.g[i]; if (o.g[i + 1] < b) b = o.g[i + 1]; if (o.g[i + 1] > d) d = o.g[i + 1]; } o.b = [a, b, c, d]; });
+          osmTiles.set(key, ws);
+        }).catch(() => {}));
+      }
+      if (jobs.length) await Promise.allSettled(jobs);
+    }
+    // 경로 앞쪽 uptoM(m)까지, 농로(임도 포함) / 비포장 위를 지나는 길이(m). 경로 점은 25m 간격, 12m 안이면 그 위로 봄
+    function osmFarmLen(path, uptoM) {
+      const pts = interpolateRoutePoints(path, 25).filter(p => p.cumDist <= uptoM);
+      let hit = 0;
+      for (const p of pts) {
+        const ky = 110540, kx = 111320 * Math.cos(toRad(p.lat));
+        const key = tileKey(p.lng, p.lat), ws = osmTiles.get(key);
+        if (!ws) continue;
+        let on = false;
+        for (const o of ws) {
+          if (p.lng < o.b[0] - 0.0002 || p.lng > o.b[2] + 0.0002 || p.lat < o.b[1] - 0.0002 || p.lat > o.b[3] + 0.0002) continue;
+          for (let i = 0; i + 3 < o.g.length; i += 2) {
+            const ax = (o.g[i] - p.lng) * kx, ay = (o.g[i + 1] - p.lat) * ky, bx = (o.g[i + 2] - p.lng) * kx, by = (o.g[i + 3] - p.lat) * ky;
+            const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+            const t = L > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L)) : 0;
+            if (Math.hypot(ax + t * dx, ay + t * dy) <= 12) { on = true; break; }
+          }
+          if (on) break;
+        }
+        if (on) hit++;
+      }
+      return hit * 25;
+    }
     // 목적지 둘레(350 / 700 / 1200m, 16방향)에서 넓은 도로 위 점을 골라 경유지 후보로 씀 (경로 선에서 80m 이상 떨어진 점만, 최대 8개)
     function detourWaypoints(dLat, dLng, path) {
       const ky = 110540, kx = 111320 * Math.cos(toRad(dLat));
@@ -3895,6 +3951,8 @@
           if ((window._cornerDbg || []).some(c => c.turn >= 150)) return null;           // 150° 이상 되돌아 꺾는 경로(샛길 왕복 등)는 우회 후보에서 제외
           const tot = Number(d.distance || 0);
           if (hz.some(h => h.cls === 'danger' && h.distFromStart < tot - 300)) return null;   // 위험(빨강) 구간이 남는 경로는 제외 (목적지 앞 300m는 어느 경로나 같아서 뺌)
+          await ensureOsmTiles(d.path);
+          if (osmFarmLen(d.path, tot - 300) >= 150) return null;                            // 농로(임도 포함) / 비포장 위를 150m 넘게 지나는 경로는 제외 (목적지 앞 300m는 뺌)
           const sc = detourScore(hz);
           return { w, d, hz, score: sc, grade: detourGrade(sc), extraMin: Math.round((Number(d.duration || 0) - o.duration) / 60), extraKm: Math.round((Number(d.distance || 0) - Number(o.distance || 0)) / 100) / 10 };
         } catch (er) { return null; }
