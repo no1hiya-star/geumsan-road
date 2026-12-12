@@ -3533,11 +3533,11 @@
             if (hazards.some(h => h.kind === 'spot' && Math.abs(h.distFromStart - dAt) <= 30)) continue;
 
             const turn = Math.round(peakTurn);
-            const ev = evalCorner(v, { kind: 'corner', turnDeg: turn, exits: [{ turn, bt: outB }] }, inB);
+            const ev = evalCorner(v, { kind: 'corner', turnDeg: turn, exits: [{ turn, bt: outB }] }, Math.min(inB, 8));   // 들어오는 길 폭은 8m까지만 인정
             (window._cornerDbg = window._cornerDbg || []).push({ at: dAt, turn, inB, outB, inRn: sgIn && sgIn.rn, outRn: sgOut && sgOut.rn, cls: ev.cls });   // 시험용 로그
-            // 150° 이상 되돌아 꺾이는 급커브: 계산식이 "여유"로 잘못 보므로 별도 기준
+            // 120° 이상 되돌아 꺾이는 급커브: 계산식이 "여유"로 잘못 보므로 별도 기준
             //  (두 길 중 하나가 4m 이하) 중형·대형·고가는 위험, 그 외 차종은 경계
-            const hairpin = turn >= 150 && Math.min(inB, outB) <= 4;
+            const hairpin = turn >= 120 && Math.min(inB, outB) <= 4;
             if (hairpin) {
               ev.cls = ['mid', 'large', 'ladder'].includes(vKey) ? 'danger' : 'warn';
               ev.verdict = ev.cls === 'danger' ? '협소 회전 구간' : '주의 회전 구간';
