@@ -3454,6 +3454,8 @@
                 const info = analyzeNodeAhead(endX, endY, arriveDir);
                 if (info) {
                   const ev = evalCorner(v, info, sg.bt);
+                  // 막다른 길은 경로가 그 끝점에서 끝날 때만 인정: 끝점 뒤로 경로가 40m 넘게 이어지면 도로 자료에 이어지는 길이 빠진 것이므로 제외 (꺾임은 4단계 급코너 판정이 처리)
+                  if (ev.dead && (points[points.length - 1].cumDist - pt.cumDist) > 40) continue;
                   if (ev.cls === 'danger' || ev.cls === 'warn') {
                     seenSpot.add(spotKey);
                     const typeTxt = ev.dead ? '막다른 길 끝점' : `급코너 ${ev.deg}°`;
