@@ -3777,7 +3777,7 @@
       if (!sumCard || !sumCard.classList.contains('show')) setMarkerNums(false);
     }
     // ===== 우회 추천: 좁은 구간을 피하는 경로 후보를 만들고, 주의 구간 수를 다시 세어 검증 =====
-    const DETOUR_WIDE_MIN = 6, DETOUR_WIDE_MAX = 20;   // 우회 경유지로 쓰는 도로 폭 범위(m)
+    const DETOUR_WIDE_MIN = 8, DETOUR_WIDE_MAX = 20;   // 우회 경유지로 쓰는 도로 폭 범위(m)
     const DETOUR_MAX_EXTRA_MIN = 5, DETOUR_MAX_EXTRA_RATIO = 0.35;   // 추가 시간 한도(분 / 원래 시간 대비)
     let detourHtml = '', detourPoly = null, detourSeq = 0;
     function clearDetour() {
